@@ -1,0 +1,13 @@
+{
+  "revision": "43523c2366879f6c02840dca1f0c959daebbec37ae670fe9a061fdf7c97d9720",
+  "outcome": "implemented",
+  "reason": "TypeScript 7 lacks a stable programmatic API, so template-language front ends stay on TypeScript 6. The skill keeps every component in TypeScript files with JSX and records the stack, server type contract, input-method rule, and gates from a project that passed them. Visual design stays with the design skills, and dated version pins stay in a reference that requires a fresh check.",
+  "evidence": [
+    "home/dot_agents/skills/native-tsx-frontend/SKILL.md",
+    "home/dot_agents/skills/native-tsx-frontend/references/configuration.md",
+    "home/dot_agents/skills/native-tsx-frontend/references/api-contract.md",
+    "home/dot_agents/skills/native-tsx-frontend/references/input-methods.md",
+    "docs/skills/independent-catalog-assessment.md"
+  ],
+  "revisit": null
+}
