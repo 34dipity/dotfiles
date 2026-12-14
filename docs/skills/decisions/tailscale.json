@@ -1,7 +1,7 @@
 {
-  "revision": "30ba05e1c6e5822b5d4178ce271060fa55401d25bcde18896248ef1b041c280a",
+  "revision": "8096bdc65e5ba90101b55f555b472cdb5ce20a51f5cf3b1a109eb8343a405391",
   "outcome": "implemented",
-  "reason": "Keep reachability and narrow access decisions separate from authenticated remote job transport.\nThe tool bindings are part of the catalog revision, and inventory tests reject missing coverage, changed pins, and incompatible profiles.",
+  "reason": "Keep reachability and narrow access decisions separate from authenticated remote job transport.\nThe tool bindings are part of the catalog revision, and inventory tests reject missing coverage, changed pins, and incompatible profiles.\nServe path mounts keep their prefix in the proxy target because Serve strips the mount path, and a new service takes its own path instead of another service's root.",
   "evidence": [
     "home/dot_agents/skills/tailscale/SKILL.md",
     "home/dot_agents/skills/tailscale/tools.toml",
