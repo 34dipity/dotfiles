@@ -37,7 +37,8 @@ Revisit the generator when it supports TypeScript 7, or when a maintained genera
 Treat a response as untrusted input until a schema parses it.
 Write each Zod schema by hand, and hold it to its generated type with `satisfies`.
 Under `exactOptionalPropertyTypes`, declare an optional field with `.exactOptional()`.
-`.optional()` adds `undefined` to the field's type, so the `satisfies` check refuses it:
+[Zod's optionals section](https://zod.dev/api#optionals) says that `.exactOptional()` accepts an absent key but refuses an explicit `undefined`.
+`.optional()` accepts that `undefined`, so the `satisfies` check refuses it:
 
 ```ts
 import { z } from "zod";
@@ -54,7 +55,8 @@ export const itemSchema = z.object({
 
 `satisfies` still accepts two gaps.
 A schema whose enumeration lists fewer values than the server's passes, because a narrower union fits the wider one.
-A schema that omits an optional field passes too, and `z.object` then strips that field from every response.
+A schema that omits an optional field passes too.
+[Zod's objects section](https://zod.dev/api#objects) says that `z.object` strips unrecognized keys from the parsed result, so that field disappears from every response.
 Require each object schema to match its generated type exactly, with a type that compiles only for `true`:
 
 ```ts

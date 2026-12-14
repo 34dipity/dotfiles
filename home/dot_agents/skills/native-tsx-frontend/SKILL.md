@@ -62,7 +62,7 @@ It ends with the dependency audit and the secret scan.
 Prove that each gate rejects a planted defect.
 For example, a value added to a server enumeration must fail the drift check, and after regeneration, the type check.
 React DOM defines `react.memo_cache_sentinel` once, so its presence alone proves nothing.
-Confirm that a component in the built script compares a cache slot with it, which shows that React Compiler ran.
+Confirm that a component in the built script compares a cache slot with the sentinel or with a dependency value, which shows that React Compiler ran.
 
 ## Related skills
 
