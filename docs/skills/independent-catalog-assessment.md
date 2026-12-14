@@ -48,6 +48,7 @@ Each row names an independent eligible task and the contract for its scope and f
 | multi-machine | Synchronizing and checking native hosts through existing jobs | Local topology with job transport and network diagnosis as separate responsibilities |
 | mutation-testing | Classifying survivors and repairing missed invariants | Zero survivors and unchanged budgets apart from theorem selection |
 | nas | Transferring immutable artifacts and verifying independent restores | Upload and restoration receipts apart from local cleanup |
+| native-tsx-frontend | Building a web front end whose every component the native TypeScript compiler checks | Stack, server type contract, and gates apart from visual design and dated version pins |
 | ocomment | Using maintained comment disposition without losing staging | Tool findings and legal text preservation apart from writing judgment |
 | orbstack | Running the Mac profile's Docker engine and Linux machines | New Mac skill with explicit scope for shared resources and machine deletion |
 | oss-readme | Writing metadata for a minimal usable introduction | Generator checks plus independent purpose, installation, and usage judgment |
