@@ -36,7 +36,8 @@ Read [configuration](references/configuration.md) for the compiler flags, lint r
 The server owns the API and writes its OpenAPI document, and a server check refuses a stale committed copy.
 Generate the page's types from the document, and refuse drift by comparing a fresh generation with the committed file.
 Validate every response with a Zod schema that `satisfies` its generated type.
-Hold each enumeration equal in both directions, so a value the server adds fails the type check.
+Also require the parsed type and the generated type to fit each other and to list the same keys.
+A value the server adds or an optional field the schema omits then fails the type check.
 Read [the API contract](references/api-contract.md) for the pattern and the generator's TypeScript constraint.
 
 ## Input methods
@@ -60,7 +61,8 @@ It ends with the dependency audit and the secret scan.
 
 Prove that each gate rejects a planted defect.
 For example, a value added to a server enumeration must fail the drift check, and after regeneration, the type check.
-Confirm that the built script contains `react.memo_cache_sentinel`, which shows that React Compiler ran.
+React DOM defines `react.memo_cache_sentinel` once, so its presence alone proves nothing.
+Confirm that a component in the built script compares a cache slot with it, which shows that React Compiler ran.
 
 ## Related skills
 
