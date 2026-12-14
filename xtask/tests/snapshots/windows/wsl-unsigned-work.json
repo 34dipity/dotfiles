@@ -242,7 +242,7 @@
     {"mode":"0755","path":".agents/skills/systematic-fixes","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/systematic-fixes/SKILL.md","sha256":"54b7e561ba070fb2522e72cbd1574b373a929534055a85458a9b2a375b951911","type":"file"},
     {"mode":"0755","path":".agents/skills/tailscale","sha256":null,"type":"dir"},
-    {"mode":"0644","path":".agents/skills/tailscale/SKILL.md","sha256":"fa3f635b95b67b158df8055eaae39d360b2f97aa4d1cf1bc9bc28bb60a3b0132","type":"file"},
+    {"mode":"0644","path":".agents/skills/tailscale/SKILL.md","sha256":"ac143d0fd74390aaa96aa29f885c96641e130c43163eb53078d968584102b09c","type":"file"},
     {"mode":"0644","path":".agents/skills/tailscale/tools.toml","sha256":"36d636b39ad0a64c90358d0fd08ba60b7c3873e13c58075a0e7e97be08f93b90","type":"file"},
     {"mode":"0755","path":".agents/skills/type-contracts","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/type-contracts/SKILL.md","sha256":"5fe1a06abb7b0c1912acfdc2a98a837fc6c8dd4b2085fce938d5a250a8270ed8","type":"file"},

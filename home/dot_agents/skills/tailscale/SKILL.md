@@ -33,6 +33,11 @@ Add positive and negative policy tests for the actual identities and services, a
 Never resolve a denied connection with a wildcard rule, shared administrator credentials, public service exposure, or skipped checks.
 Treat routes, exit nodes, Funnel, device tags, key expiry, and machine enrollment as explicit capabilities with their own authorized scope.
 
+Read `tailscale serve status` before changing [Serve](https://tailscale.com/docs/reference/tailscale-cli/serve#use-https-and-http-servers), because the root and each path mount of one HTTPS port can belong to different services.
+Mount a new service under its own path instead of taking another service's root.
+Serve strips the mount path before it proxies a request, so a service that lives under a prefix needs that prefix in its target, as in `tailscale serve --bg --https=443 --set-path=/app/ http://127.0.0.1:8080/app`.
+[Serve proxy implementation](https://github.com/tailscale/tailscale/blob/v1.104.5/ipn/ipnlocal/serve.go#L1271-L1286)
+
 Manage reusable installation and settings through the existing dotfiles and platform service conventions.
 Keep authentication keys and runtime state machine-local and out of version control.
 After an authorized change, verify the intended connection and a representative forbidden connection.
