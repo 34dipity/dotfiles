@@ -446,7 +446,11 @@ fn doctor_backend(root: &Path, backend: Backend) -> Environment {
                 command(&["lean", "--version"]),
             )],
             Backend::Alloy => vec![
-                component("Java", "21.", command(&["java", "--version"])),
+                component(
+                    "Java",
+                    &format!("{}.", crate::alloy::java_major()),
+                    command(&["java", "--version"]),
+                ),
                 component(
                     "Alloy",
                     crate::alloy::ALLOY_VERSION,
@@ -461,7 +465,11 @@ fn doctor_backend(root: &Path, backend: Backend) -> Environment {
                         &format!("v{}.", crate::quint::node_major()),
                         command(&["node", "--version"]),
                     ),
-                    component("Java", "21.", command(&["java", "--version"])),
+                    component(
+                        "Java",
+                        &format!("{}.", crate::quint::java_major()),
+                        command(&["java", "--version"]),
+                    ),
                     component(
                         "Quint",
                         crate::quint::quint_version(),

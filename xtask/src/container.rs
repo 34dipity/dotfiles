@@ -27,6 +27,20 @@ const ASSET_PRODUCER_INPUTS: [&str; 2] = [
 ];
 pub const ASSET_REPORT_VARIABLE: &str = "DOTFILES_MODEL_ASSET_REPORT";
 
+/// The major release in the tag of the official `image` that a `FROM` line of the Dockerfile `definition` names.
+#[must_use]
+pub(crate) fn base_image_major<'a>(definition: &'a str, image: &str) -> Option<&'a str> {
+    let tag = definition.lines().find_map(|line| {
+        line.strip_prefix("FROM docker.io/library/")?
+            .strip_prefix(image)?
+            .strip_prefix(':')
+    })?;
+    let end = tag
+        .find(|character: char| !character.is_ascii_digit())
+        .unwrap_or(tag.len());
+    (end > 0).then(|| &tag[..end])
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CorruptAsset {
     pub directory: &'static str,
@@ -582,6 +596,20 @@ mod report_tests {
             .remove("stderr");
         assert!(serde_json::from_value::<Vec<AssetControlResult>>(missing).is_err());
         Ok(())
+    }
+
+    #[test]
+    fn a_base_image_major_comes_from_the_tag_of_the_named_image() {
+        let definition = "# node:1-slim\nFROM docker.io/library/node:26-slim@sha256:0 AS web\nFROM docker.io/library/eclipse-temurin:25.0.1-jre\n";
+        assert_eq!(base_image_major(definition, "node"), Some("26"));
+        assert_eq!(base_image_major(definition, "eclipse-temurin"), Some("25"));
+        for absent in [
+            base_image_major(definition, "nod"),
+            base_image_major(definition, "debian"),
+            base_image_major("FROM docker.io/library/node:bookworm\n", "node"),
+        ] {
+            assert_eq!(absent, None);
+        }
     }
 
     #[test]

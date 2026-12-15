@@ -56,12 +56,22 @@ pub fn apalache_version() -> &'static str {
 /// Panics when the compiled-in `Dockerfile` names no Node.js base image, which the image tests refuse.
 #[must_use]
 pub fn node_major() -> &'static str {
-    include_str!("../proofs/quint/Dockerfile")
-        .lines()
-        .find_map(|line| line.strip_prefix("FROM docker.io/library/node:"))
-        .and_then(|tag| tag.split_once('-'))
-        .map(|(major, _)| major)
+    crate::container::base_image_major(include_str!("../proofs/quint/Dockerfile"), "node")
         .expect("the Quint image Dockerfile names its Node.js base image")
+}
+
+/// The major release of Java that the image's `Dockerfile` copies.
+///
+/// # Panics
+///
+/// Panics when the compiled-in `Dockerfile` names no Java image, which the image tests refuse.
+#[must_use]
+pub fn java_major() -> &'static str {
+    crate::container::base_image_major(
+        include_str!("../proofs/quint/Dockerfile"),
+        "eclipse-temurin",
+    )
+    .expect("the Quint image Dockerfile names its Java image")
 }
 
 /// The directory that defines the image of the Quint obligations.

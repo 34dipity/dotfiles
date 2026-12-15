@@ -19,6 +19,20 @@ pub use crate::container::{
 /// The Alloy release that the image's Dockerfile pins by digest.
 pub const ALLOY_VERSION: &str = "6.2.0";
 
+/// The major release of Java that the image's `Dockerfile` builds on.
+///
+/// # Panics
+///
+/// Panics when the compiled-in `Dockerfile` names no Java base image, which the image tests refuse.
+#[must_use]
+pub fn java_major() -> &'static str {
+    crate::container::base_image_major(
+        include_str!("../proofs/alloy/Dockerfile"),
+        "eclipse-temurin",
+    )
+    .expect("the Alloy image Dockerfile names its Java base image")
+}
+
 /// The directory that defines the image of the Alloy obligations.
 pub const IMAGE_DIRECTORY: &str = "xtask/proofs/alloy";
 
