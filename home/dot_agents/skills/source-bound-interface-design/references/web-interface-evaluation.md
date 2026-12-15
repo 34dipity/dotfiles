@@ -35,6 +35,8 @@ Treat a visual reference as prior art, not as an accessibility authority.
 
 Review the primary task, information priority, grouping, language, fees, prerequisites, waiting state, and next action across the whole journey.
 Keep essential information visible at the decision point.
+Give empty states enough context to show the intended next action without creating sample user data.
+Use familiar task pages and browser history when nested dialogs or disclosures obscure location and return paths.
 Use the [British government accordion guidance](https://design-system.service.gov.uk/components/accordion/) to assess whether hiding content has supporting evidence.
 A convenient disclosure doesn't justify hiding costs or service limitations.
 Preserve meaningful relationships with headings, lists, definition lists, and actual table semantics.
@@ -42,15 +44,40 @@ Use the single reading column and typography preferences in `monochrome-design`.
 Keep independently maintained facts in a shared model.
 
 Set text, line height, line length, target size, contrast, and layout thresholds before implementation.
-Distinguish the [Digital Agency typography baseline](https://design.digital.go.jp/dads/foundations/typography/) from a stronger owner text preference.
+Distinguish the [Digital Agency typography baseline](https://design.digital.go.jp/dads/foundations/typography/) from a stronger personal text preference.
 Don't select the smallest permitted size merely because an automated checker accepts it.
 The [button guidance](https://design.digital.go.jp/dads/components/button/usage/) and [icon guidance](https://design.digital.go.jp/dads/foundations/icon/accessibility/) govern applicable control and label choices.
-An icon must clarify a recognizable operation and keep a visible label and one shared interactive target.
+Apply the icon-label alternatives in `monochrome-design` and the [W3C close-control example](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA14#example-1-a-close-button-in-a-dialog).
+Check the icon's conventional placement, name for assistive technology, shared target, and actual outcome.
+Keep visible wording for unfamiliar operations.
+
+## Links and disclosures
+
+Choose link presentation from the surrounding content and the action's actual behavior.
+Keep monochrome prose links underlined so that the default state distinguishes them from ordinary text.
+The [British government link guidance](https://design-system.service.gov.uk/styles/links/#links-without-underlines) permits removing underlines only when the context already identifies the text as a link, such as grouped header navigation.
+Hover and keyboard focus must not supply the only clue that text is interactive.
+
+The [Digital Agency link guidance](https://design.digital.go.jp/dads/foundations/link-text/) excludes a trailing external-link icon from the underline while keeping it inside the clickable area.
+The user extends that treatment to decorative link icons: underline the text label, keep the icon and gap undecorated, and keep one interactive target.
+Don't add a border under the whole target merely to connect separate underline fragments.
+The [Digital Agency menu guidance](https://design.digital.go.jp/dads/components/menu-list/usage/) calls for distinct visual treatment when navigation and disclosure produce different actions.
+Use the native disclosure marker and expanded state when selecting `details` and `summary`.
+
+Choose regression fixtures that match the link and disclosure roles present in the affected interface.
+One example is a header with grouped destination links and a language disclosure, followed by an inline contact link.
+Review default, hover, keyboard focus, current-page, and expanded states at wide and narrow widths.
+Include wrapped labels and text enlargement.
+Confirm that the icon and text activate one action and that keyboard focus identifies the complete target.
 
 ## Interaction and responsive checks
 
 Check names, roles, relationships, reading order, focus order, focus visibility, target geometry, and the resulting state of each action.
+Exercise a first-use journey from an empty screen through the primary action, cancellation, secondary navigation, and return to existing input.
+Check writing position through long input, wrapping, composition, and manual scrolling when the interface centers on text entry.
 Prefer semantic HTML and verify its actual keyboard behavior.
+Check browser API availability for the deployment's origin, including private HTTP deployments.
+Exercise missing optional APIs at their call sites, following conditions such as the [Web Cryptography draft's secure context annotations](https://www.w3.org/TR/webcrypto/#crypto-interface).
 Apply the [Authoring Practices Guide disclosure navigation guidance](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/) according to its interaction conditions.
 Don't assign the menu widget role to ordinary navigation links merely because the visible label says menu.
 Read the [HTML disclosure contract](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-details-element) before choosing native disclosure behavior.
@@ -62,11 +89,25 @@ Check portrait and landscape layouts, keyboard operation, relevant contrast mode
 Add motion, authentication, input, validation, timing, and transaction checks only where the corresponding behavior exists.
 Record a reason for each exclusion.
 
+## Feedback lifetime
+
+Keep hover, selection, and keyboard focus distinguishable without relying on color alone.
+Status feedback must not steal focus under [W3C status-message guidance](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html).
+Routine completion feedback can disappear when the same result remains available without a timer, as described in [W3C timing guidance](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html).
+Pause dismissal while the message contains keyboard focus or a pointer rests on the message.
+Keep errors that need a response available for recovery and progress visible until completion.
+Give a form ownership of its validation and submission errors instead of repeating them in a global notification.
+Clear obsolete feedback when a later operation replaces it.
+Check that background refreshes keep expired messages dismissed and that replacement messages cancel earlier timers.
+
 ## Gates and direct review
 
 For implementation or publication, use the project's maintained commands to enforce observable criteria, including native controls without styling classes.
 For a proposal or review, distinguish planned checks from completed checks without introducing unrequested project tooling.
 Exercise a representative failing input and a valid example for every added checker rule.
+Automate the affected browser journey with end-to-end tests in the project's required check command.
+Exercise the controls, navigation, and keyboard behavior present in the journey.
+Review the rendered states that the tests reach.
 Check the actual outcome rather than matching a heading, selector name, or assertion count.
 Preserve diagnostics, traces, and source identity for failures and final passing checks.
 Keep semantic suitability, source interpretation, icon meaning, and the primary task as explicit direct review obligations.

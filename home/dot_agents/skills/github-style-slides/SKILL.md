@@ -11,6 +11,10 @@ Use this style when the user explicitly asks for a GitHub-style deck.
 The monochrome-design skill states that explicit requirements for the current artifact take precedence, so the request selects this style for that artifact only.
 Keep monochrome-design for every other visual task.
 Use presentation-decks for the brief, the script, the deck structure, and the talk checks.
+Treat the current brief as the authority for retaining the theme.
+When the user changes to a plain presentation, follow presentation-decks and preserve useful diagrams while removing the repository chrome.
+The canvas measurements and components below describe the GitHub composition.
+Select the components that support each slide's message.
 
 ## Interface fidelity
 
@@ -29,7 +33,9 @@ Give a Merged badge only to work with a confirmed merged pull request, and give 
 Use a 1920 by 1080 slide.
 For an editorial slide layout, use 96-pixel side margins, place the header across the top 96 pixels, the title at y 150, and the body from y 280.
 For a repository-interface composition, follow GitHub's header, navigation, and content-pane hierarchy while keeping the slide text readable.
-Right-align a reference to the appendix page at y 1010 with its right edge at x 1824.
+When appendix references help navigation, align them consistently with the selected composition.
+An editorial GitHub layout can place a reference at y 1010 with its right edge at x 1824.
+Omit repeated references when they distract from a sparse slide and provide appendix navigation through the overview or section boundary.
 Leave the area below the body empty instead of stretching content to fill it.
 
 ## Tokens
@@ -91,7 +97,8 @@ A title page identifies the topic, presenter, and period.
 An overview uses README-style prose, with status labels attached to the relevant work.
 
 Show a sequence through connected stages, and show a change through its state before and after on danger and success subtle surfaces.
-Place a Callout beneath the main figure when one supplementary point needs explanation.
+Use a Callout when a supplementary point must be visible to interpret the figure.
+Move detailed explanation into the speaker notes or appendix instead of adding a Callout by default.
 
 Show results through the actual changes and their pull request states, using a Merged badge for a merged result.
 Explain a selection through its alternatives and the documented reason for the chosen option.

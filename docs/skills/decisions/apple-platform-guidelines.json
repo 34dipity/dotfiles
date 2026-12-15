@@ -1,10 +1,10 @@
 {
-  "revision": "705eaad822ac354bf9559ed120a57462edf470cbebae034305fd7aae97682525",
+  "revision": "953f0957f1e59d5d2333a61b29dc6b83778d2939284435029279dcf2994c4e7a",
   "outcome": "implemented",
-  "reason": "Common guidance routes desktop decisions to macOS references and keeps mobile lifecycle APIs with their supported platforms. Topic references distinguish privacy declaration scope, primary sources, and empirical evidence from core proofs. This revision adds a dated reference for interface tests on a simulator, drawn from the test suite of one iPhone app, and routes an artifact that takes Apple's system design to liquid-glass-design.",
+  "reason": "Common guidance routes desktop decisions to macOS references and keeps mobile lifecycle APIs with their supported platforms. Topic references distinguish privacy declaration scope, primary sources, and empirical evidence from core proofs. The dated reference for interface tests now holds observations from the 27.2 simulator runtimes on 2026-11-16 and 2026-11-17 about launch state, drags in lists that make rows on demand, parallel simulator jobs, widgets, Live Activities, and visionOS. Each added observation names its release and date and separates the observed fact, the hypothesis, and the rule. The reference keeps the route to the audit notes of liquid-glass-design.",
   "evidence": [
     "home/dot_agents/skills/apple-platform-guidelines/SKILL.md",
     "home/dot_agents/skills/apple-platform-guidelines/references/ui-testing.md"
   ],
-  "revisit": "Repeat the simulator observations when a new Xcode or a new iOS runtime replaces Xcode 27.2 and the iOS 27.0 runtime."
+  "revisit": "Repeat the simulator observations when a new Xcode or new simulator runtimes replace Xcode 27.2 and the 27.0 and 27.2 runtimes."
 }
