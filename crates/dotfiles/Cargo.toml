@@ -58,7 +58,7 @@ regex = "=1.13.2"
 rustix = { version = "1.1.5", features = ["fs"] }
 
 [target.'cfg(windows)'.dependencies]
-jiff = "0.2.37"
+jiff = "1.1.1"
 junction = "2.0.0"
 windows-sys = { version = "0.101.0", features = [
   "Win32_UI_Accessibility",
