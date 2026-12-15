@@ -619,6 +619,53 @@ fn attachment_references_prefer_the_markdown_directory_before_the_working_direct
 }
 
 #[test]
+fn the_native_hook_checks_release_notes_and_admits_asset_operations() -> Result<()> {
+    let directory = tempfile::tempdir()?;
+    let root = directory.path();
+    std::fs::write(
+        root.join("bad.md"),
+        "The release passed. The asset is ready.\n",
+    )?;
+    std::fs::write(
+        root.join("good.md"),
+        "The release passed.\nThe asset is ready.\n",
+    )?;
+    check_publications(
+        root,
+        &[
+            (
+                "gh release create v1.2.3 --draft --verify-tag --title 'tool 1.2.3' --notes-file bad.md artifact.zip",
+                false,
+                "SentencePerLine",
+            ),
+            (
+                "gh release create v1.2.3 --draft --verify-tag --title 'tool 1.2.3' --notes-file good.md artifact.zip",
+                true,
+                "",
+            ),
+            (
+                "gh release edit v1.2.3 --notes 'The release passed. The asset is ready.'",
+                false,
+                "SentencePerLine",
+            ),
+            ("gh release edit v1.2.3 --draft=false", true, ""),
+            ("gh release upload v1.2.3 artifact.zip", true, ""),
+            ("gh release verify-asset v1.2.3 artifact.zip", true, ""),
+            (
+                "gh release create v1.2.3 --generate-notes",
+                false,
+                "generated text",
+            ),
+            (
+                "gh release delete v1.2.3",
+                false,
+                "no supported body contract",
+            ),
+        ],
+    )
+}
+
+#[test]
 fn a_missing_prose_bundle_blocks_publication_without_blocking_read_only_commands() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let output = hook(
