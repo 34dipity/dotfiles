@@ -38,6 +38,11 @@ Write reusable automation as maintained Rust tooling through `rust-tooling` and 
 Verify the destination bytes with the manifest, and test that the archive opens and its members restore.
 Record local-copy verification, client upload acknowledgment, and an independent NAS read or restore as separate evidence states.
 A local hash and a green status icon prove nothing about an independent remote restore.
+For a macOS Server Message Block (SMB) share, request a separate read-only session without file caching.
+Use `mount -t smbfs -o forcenewsession,ro,nodatacache,nomdatacache`.
+Read the installed `mount_smbfs(8)` manual for supported options.
+Reuse native authentication and unmount only the temporary readback mount after its readers finish.
+Verify restored files before opening diagnostic tools that may change restored metadata.
 Establish upload acknowledgment from per-artifact upload state or a server-side receipt, and record failures and pending status.
 Before deleting the last independent source copy, read the archive through an independent NAS access path, verify its hashes, and restore representative members.
 Keep the source when remote verification fails or waits, and never treat elapsed time as confirmation.

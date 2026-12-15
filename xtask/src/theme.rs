@@ -17,6 +17,9 @@ use std::time::{Duration, Instant};
 /// The hexadecimal digits of a `#rrggbb` literal.
 const HEX_DIGITS: usize = 6;
 
+/// The installed shared skills, relative to the home directory.
+const SHARED_SKILLS: &str = ".agents/skills/";
+
 /// Shares, rates, and ratios in thousandths.
 const MILLIS: u64 = 1000;
 
@@ -520,11 +523,15 @@ pub fn literals(text: &str) -> BTreeSet<String> {
     found
 }
 
-/// Refusals for every rendered color literal outside the palette.
+/// Refusals for every color literal outside the palette in a file that configures this host.
+/// A shared skill describes the look of other projects, so its colors belong to their palettes.
 #[must_use]
 pub fn strays(profile: &str, dump: &Value, palette: &BTreeMap<String, Vec<String>>) -> Vec<String> {
     let mut refusals = Vec::new();
     for (target, entry) in dump.as_object().into_iter().flatten() {
+        if target.starts_with(SHARED_SKILLS) {
+            continue;
+        }
         let Some(contents) = entry["contents"].as_str() else {
             continue;
         };

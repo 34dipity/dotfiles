@@ -1,7 +1,7 @@
 {
-  "revision": "9d383cd72c02c8a57e1dc57500026b37d23ef1e62d26800c9c5e70a111cabef5",
+  "revision": "5ea1e998cd30896a386f87456d63351f5ad9cc20099cfbf5cdb8f37cbf47402f",
   "outcome": "implemented",
-  "reason": "Run applicable local checks before pushing and preserve required hosted gates and publication holds.\nInspect automatic review state without manual commands or a full-review prerequisite.\nHonor explicit merges during unavailable optional CodeRabbit review.\nPersonal references now name the user without changing scope, authorization, or technical ownership.",
+  "reason": "Run every applicable check that can run locally before one final hosted round, and preserve required hosted gates and publication holds. Intermediate pushes and repeated reruns stay out of failure diagnosis when a local check can expose the cause. Inspect automatic review state without manual commands, and honor explicit merges during unavailable optional CodeRabbit review.",
   "evidence": [
     "docs/adr/honor-explicit-merges-during-optional-review-pauses.md",
     "home/dot_agents/skills/ci-budget/SKILL.md",

@@ -1,7 +1,7 @@
 {
-  "revision": "49382f4045a49c042dd8250f7fc726eecda88df83850c2d96271f07924009a51",
+  "revision": "51ccd97e11dddac001805517ab27f13ce5d9eb6b37104022e3d775e23b11d90b",
   "outcome": "implemented",
-  "reason": "The user asked to reuse the GitHub Light slide design built for an internship talk. The skill records the Primer-based semantic tokens, the type ramp, the components, the page types, and the checks from that design system. It applies only on an explicit request, because monochrome-design states that explicit requirements for the current artifact take precedence and remains the default for other visual work.\nPersonal references now name the user without changing scope, authorization, or technical ownership.",
+  "reason": "The style remains an explicit choice for GitHub-themed presentations. The revision makes the current brief govern theme retention, preserves useful diagrams when repository chrome goes away, and makes appendix references and callouts conditional on the need of the audience. General narrative and layout decisions stay in presentation-decks.",
   "evidence": [
     "home/dot_agents/skills/github-style-slides/SKILL.md",
     "home/dot_agents/skills/monochrome-design/SKILL.md"

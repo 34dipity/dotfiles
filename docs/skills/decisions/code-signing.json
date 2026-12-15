@@ -1,10 +1,11 @@
 {
-  "revision": "50ac54769c3f56f04d7b9a65f7865b5f5e93e270ccc6145cb1cf987f64272895",
+  "revision": "7d32ab862dd2f07f90ceeda4be4cca64c017439b392960564a87aad1ab34fdef",
   "outcome": "keep",
-  "reason": "Keep shared signing inputs canonical and separate retrieval authority, service operations, and public release authority.\nDeliver only the credentials each signing or completion stage needs.\nUse current native app assessments and distinguish them from fresh installation evidence.\nPersonal references now name the user without changing scope, authorization, or technical ownership.",
+  "reason": "Keep shared signing inputs canonical and separate retrieval authority, service operations, and public release authority. Deliver only the credentials each signing or completion stage needs. Use private argument files for CodeSignTool credentials, sanitize provider output, and propagate cleanup failures. Keep the signing identifier of a CLI stable so that saved Keychain access survives an update, and check an installer identity by its package-signing profile.",
   "evidence": [
     "home/dot_agents/skills/code-signing/SKILL.md",
     "home/dot_agents/skills/code-signing/references/apple.md",
+    "home/dot_agents/skills/code-signing/references/windows.md",
     "docs/adr/purpose-scoped-doppler-workload-identities.md"
   ],
   "revisit": null

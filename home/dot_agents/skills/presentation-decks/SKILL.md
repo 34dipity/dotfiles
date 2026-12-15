@@ -1,77 +1,81 @@
 ---
 name: presentation-decks
 description: >-
-  Plan, write, build, and verify a slide deck for a timed talk, with the script fixed first, spoken slides, and an appendix for details.
-  Use for talk decks and their restructuring; use github-style-slides or monochrome-design for the visual style.
+  Develop and revise talk scripts and slide decks around a clear argument, readable projected messages, and synchronized speaker notes.
+  Use for timed presentations, deck restructuring, and comparisons of manuscript revisions.
 ---
 
 # Presentation decks
 
-A spoken slide serves the listener, and an appendix serves the reader.
-A listener can either read a slide or listen to the speaker, so a spoken slide carries the words the speaker says.
-Use monochrome-design for the visual style, or github-style-slides when the user asks for the GitHub look.
-Read [Figma Slides](references/figma-slides.md) when the deck lives in Figma Slides.
+Build the explanation in the manuscript and the emphasis on the screen.
+A projected slide carries a claim, relationship, or concrete example that the audience can recognize while listening.
+The manuscript supplies the reasoning and transitions.
+The appendix supplies optional depth.
+Preserve the requested medium and stop at the manuscript when the user has asked for writing before slide production.
 
-## Brief
+Use `editorial-assurance` and `checked-arguments` for prose and reasoning.
+Use `monochrome-design` for visual defaults and `github-style-slides` when the current brief requests that style.
+Develop the narrative and compare drafts with [argument and script](references/argument-and-script.md).
+Review [projection and pacing](references/projection-and-pacing.md) when composing slides or revising their visual hierarchy.
+For Figma, read [Figma Slides](references/figma-slides.md).
 
-Record the audience, what they already know, the talk length, the question time, and whether they receive the deck in advance.
-State the one message the talk must leave and the decision or impression it should produce.
-Lead with results when the audience comes from outside the team.
-Show growth through decisions inside the work instead of self-description.
+## Establish the brief
 
-## Copy
+Identify the audience, assumed knowledge, speaking time, question time, and whether the deck must stand on its own.
+Use supplied notes, previous drafts, existing slides, screenshots, and the user's corrections before asking for missing facts.
+State the conclusion the audience should remember.
+Choose the work that supports the conclusion.
+Keep a complete inventory and less relevant work in the appendix when needed.
 
-Use direct factual copy in professional slide titles, body text, and speaker notes.
-Use [descriptive headings](https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels.html) that name the subject, problem, decision, implementation, or result.
-Don't invent conversational hooks, rhetorical questions, inner monologues, wishes, or slogans in the presenter's voice.
-State documented motivations in ordinary prose and distinguish attributed source quotations from authored narration.
+Distinguish implementation, deployment, use in operation, and measured effect.
+Preserve the exact automation boundary and the reason a human decision remains.
+Ask a focused question when an unknown status would change the claim.
+Carry confirmed corrections through the overview, figures, results, speaker notes, and appendix.
 
-## Time budget
+## Organize the argument
 
-Derive the slide count from the talk length, starting from about 25 seconds per spoken slide.
-Replace the estimate with a timed reading once the script exists.
-When a slide gains content, add its script and offset the time by merging or moving another slide.
+Organize supporting contributions under the talk's main conclusion.
+Keep sibling contributions at the same level and give each a concrete subject.
+Within a contribution, connect the problem, response, outcome, and lesson.
+Include an incident when one occurred and when it explains a decision or lesson.
+For work without an incident, use the adoption story or describe its uses.
+Preserve the actual origin and sequence of the work even when presentation order differs.
 
-## Structure
+Write a coherent spoken manuscript before designing its pages.
+Name what each sentence continues and what it adds.
+Make the relationship between topics recoverable from the titles and transitions.
+A numbered contribution or a standalone transition page can show the structure without filling content pages with navigation labels.
 
-Split the deck into a spoken main part and an appendix for reading.
-Close the argument in the main part: problem, constraint, decision criteria, actions, results, lesson, and next steps.
-A closed argument keeps the appendix details in the appendix.
-List all the work with each item's actual status, and mark the items the talk covers.
-Keep the title page, the overview, and the summary from presenting the covered items as the whole of the work.
-State each status as it stands, such as stopped before production, unmerged, or prototype.
-Keep implementation, adoption, operation, and measured effect apart, and use the same wording for an unconfirmed status on the slides, in the notes, and in the appendix.
-Put a results summary that shows each outcome side by side before the lessons, with the remaining work beside it.
-Define each specialist term on the slide where it first appears.
-Report results with measured numbers, and leave a number out instead of inventing one.
-Point each main slide to its appendix page with a small reference, and mention the appendix once at the start of the talk.
-Keep superseded slides in a separate skipped section instead of deleting them.
+## Project the message
 
-## Script first
+Choose one focal message for each content slide.
+A brief headline, a useful graph, or an actual screenshot can be sufficient.
+Keep the actors, operations, conditions, and results needed to understand the message.
+Move explanations that require sustained reading into notes or the appendix.
 
-Write the full script before building any slide.
-Use a descriptive subject title for background and setup, and a factual message title for a result or decision.
-Give each spoken slide one figure that supports its title.
-Draw the figure from words in the script, and make it readable in about three seconds.
-Read the titles in sequence and repair any gap in the argument they summarize.
-Choose the figure from the relationship it shows: a sequence, a comparison, a change, a structure, or a real example.
-Store the script in the speaker notes of each slide.
+Use factual wording by default and keep speaker-approved voice when it suits the setting and preserves the facts.
+Never invent a failure, quote, motive, or result to complete a narrative pattern.
+Introduce unfamiliar concepts through the audience's goal before naming the technique.
+Explain a necessary term at its first use without automatically adding a glossary footnote.
 
-## Building
+## Revise and verify
 
-Revise an existing deck slide by slide, and keep the figures that already express each message.
-Rebuild a page only when its figure can't carry the new message.
-Design each slide for its own content, and inspect its screenshot before building the next one.
-Don't generate a deck in bulk from a text outline through one generic page renderer.
-Keep a person in the loop for a rebuild, and hand a delegated build back for review after the first few slides.
+Inspect an existing deck before editing and preserve useful figures, screenshots, and visual conventions.
+Follow the current brief when the user changes the style or wording.
+Keep replaced slides in a separate skipped section.
+Edit the slides in coherent groups.
+Inspect the resulting composition and fix observed defects before continuing.
 
-## Verification
+Maintain one current manuscript mapped to stable slide identities.
+Update speaker notes with the complete corresponding passage after every substantive revision.
+Budget time for content pages and transitions according to their speaking demands.
+Read the actual script aloud and measure its duration.
+Reserve time for pauses and navigation.
+Identify synthetic readings as estimates.
 
-Compare every phrase on each spoken slide with that slide's script and resolve each phrase the script lacks.
-Read the script aloud and compare its duration with the slot.
-Record the method behind an estimate, and keep a synthetic reading apart from the presenter's timed reading.
-Check that the speaker notes hold the current script and that page counters follow the slide order.
-Capture each changed slide and inspect clipping, overlap, and connectors that miss their targets.
-Review the deck from distinct viewpoints, such as an outside listener, a domain reviewer, and title, figure, and script consistency.
-Repeat the review until a round finds no new issue.
-Report each check that you didn't run.
+Check the title sequence, factual scope, visible hierarchy, image meaning, and notes for consistency with the manuscript.
+Inspect changed layouts for clipping, overlaps, unintended wrapping, and broken connectors.
+Update progress indicators and links after reordering.
+Run the maintained prose checks and confirm that the saved manuscript matches the notes.
+Repeat affected checks after a correction.
+A passing unchanged proof needs no further review cycle.

@@ -1,7 +1,7 @@
 {
-  "revision": "c3e371ae2d063e6e0c6188656aa607e9236329366970d8ad8b7e85c7df091bf1",
+  "revision": "6d2d10a8ef17dd0b83c73e525369643671e3ec7025719681d640f989186c4128",
   "outcome": "implemented",
-  "reason": "Keep scheduling permission separate from the enforced bounded-tool rule and point to the shared runner without repeating its resource limits.\nPersonal references name the user without changing scope, authorization, or technical ownership.\nRemove retired messaging coordination while preserving explicit permission and bounded resource use.",
+  "reason": "Keep scheduling permission separate from the enforced bounded-tool rule and point to the shared runner without repeating its resource limits. The revision adds storage checks before and during a long campaign, the classification of retained results by cleanup policies, and the release of idle devices between stages.",
   "evidence": [
     "crates/dotfiles/src/bounded.rs",
     "home/dot_agents/skills/resource-coordination/SKILL.md"

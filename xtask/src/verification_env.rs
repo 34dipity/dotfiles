@@ -456,7 +456,11 @@ fn doctor_backend(root: &Path, backend: Backend) -> Environment {
             Backend::Quint => {
                 let jar = apalache_jar();
                 vec![
-                    component("Node", "v22.", command(&["node", "--version"])),
+                    component(
+                        "Node",
+                        &format!("v{}.", crate::quint::node_major()),
+                        command(&["node", "--version"]),
+                    ),
                     component("Java", "21.", command(&["java", "--version"])),
                     component(
                         "Quint",

@@ -15,15 +15,30 @@ Run affected contracts at the project's required stage or when the user requests
 The full campaign gates release under the project's release requirements.
 Record the native inventory, phase results, and checked source.
 Apply the bounded-tool rule in `formal-assurance` through the project's bounded container entrypoint or `dotfiles bounded run` on owner machines.
+Run mutations of process supervision in a private PID namespace or a disposable virtual machine with no access to session services.
+A timeout or CPU limit alone can't contain a mutation that changes a signal target.
+When a test simulates another platform, replace both the operating system calls and the platform selection.
 Follow `formal-assurance` for reproducible verdicts and `resource-coordination` before an expensive campaign.
 Start with a dry run or changed-contract selection when it answers the question.
+Read [Swift package input isolation](references/isolate-swift-package-inputs.md) when a package tool copies the checkout.
+
+When a mutation engine excludes a candidate before execution, check the exclusion by compiling the literal replacement with the project's compiler.
+For a Go control-flow replacement, vary the nearest loop, switch, or select, the target label, and whether the enclosing function requires a return value.
+The target of each transfer follows the Go specification's rules for [break](https://go.dev/ref/spec#Break_statements) and [continue](https://go.dev/ref/spec#Continue_statements).
 
 Investigate a surviving mutant's behavior, selected tests, execution result, and mutated source.
 Distinguish a missed behavior, an unreachable mutation, a build rejection, a timeout, an infrastructure error, and an operator outside the promised measurement.
 Keep a timeout inconclusive, never count it as a killed or surviving mutant.
+Reshape a loop whose end depends on the mutated statement, and let a test's own bounded wait fail before the tool's timeout.
 Never count an unexecuted or failed campaign as evidence.
+Don't build or test the mutated projects in the same checkout during a run, because the build can replace the mutated output and report false survivors.
+Discard a run that overlapped such a build.
 
 For a real survivor, name the invariant and add the test or stronger representation that detects the broken behavior through the supported API.
+For independent validation conditions, test each rejection while the others hold.
+A second invalid condition can hide a weakened check.
+When every element must be valid, test a collection that mixes valid and invalid elements.
+Test every supported variant at its parsing boundary, even when tests already exercise its internal representation.
 Use `systematic-fixes` to close the shared verification gap across related variants, never an assertion tailored to the mutant's text.
 Cover failure and cleanup behavior, not only the happy path.
 Use `formal-assurance` when a checked property can cover the critical mechanism.

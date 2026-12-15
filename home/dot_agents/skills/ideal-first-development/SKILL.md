@@ -10,6 +10,10 @@ description: >-
 Define the complete experience for end users, library consumers, maintainers, and people diagnosing failures.
 Derive the observable behavior, invariants, transitions, and completion evidence from that experience before optimizing around the current implementation.
 Choose a coherent design within the authorized goal without asking the user about routine details.
+The finished contract includes the user's explicit feature exclusions and current confirmed interaction choices.
+Complete the core task with the fewest concepts and operations that serve it.
+When removing a feature, remove its controls and execution paths rather than adding a setting to hide it.
+Preserve valid stored data while retiring unwanted behavior.
 
 Inspect the affected producers, consumers, variants, platforms, and verification mechanisms together.
 Find shared causes and the authoritative boundaries that remove a whole defect family.
