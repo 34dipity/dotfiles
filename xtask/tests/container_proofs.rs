@@ -1258,7 +1258,7 @@ fn the_quint_reports_yield_the_state_count_and_each_witness() {
         ),
         None
     );
-    let run = "keptReady was witnessed in 70 trace(s) out of 1000 explored (7.00%)\nrefused was witnessed in 0 trace(s) out of 1000 explored (0.00%)\n";
+    let run = "keptReady was observed in 70 trace(s) out of 1000 explored (7.00%)\nrefused was observed in 0 trace(s) out of 1000 explored (0.00%)\n";
     assert_eq!(xtask::quint::witnessed(run, "keptReady"), Some(70));
     assert_eq!(xtask::quint::witnessed(run, "refused"), Some(0));
     assert_eq!(xtask::quint::witnessed(run, "returnedToDraft"), None);

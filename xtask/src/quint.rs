@@ -175,7 +175,7 @@ pub fn witnessed(output: &str, name: &str) -> Option<u64> {
     output.lines().find_map(|line| {
         let rest = line
             .strip_prefix(name)?
-            .strip_prefix(" was witnessed in ")?;
+            .strip_prefix(" was observed in ")?;
         rest.split_once(' ')?.0.parse().ok()
     })
 }
