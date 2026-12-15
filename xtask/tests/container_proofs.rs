@@ -906,6 +906,10 @@ fn the_quint_image_pins_quint_its_apalache_and_every_base_by_digest() {
     assert!(definition.contains("sha256sum.txt"));
     assert!(definition.contains(&format!("ENV QUINT_HOME={}\n", xtask::quint::QUINT_HOME)));
     assert!(definition.contains("${QUINT_HOME}/apalache-dist-${APALACHE_VERSION}/apalache"));
+    assert!(definition.contains(&format!(
+        "FROM docker.io/library/node:{}-",
+        xtask::quint::node_major()
+    )));
     for line in definition.lines().filter(|line| line.starts_with("FROM ")) {
         assert!(line.contains("@sha256:"), "{line}");
     }
@@ -1258,7 +1262,7 @@ fn the_quint_reports_yield_the_state_count_and_each_witness() {
         ),
         None
     );
-    let run = "keptReady was witnessed in 70 trace(s) out of 1000 explored (7.00%)\nrefused was witnessed in 0 trace(s) out of 1000 explored (0.00%)\n";
+    let run = "keptReady was observed in 70 trace(s) out of 1000 explored (7.00%)\nrefused was observed in 0 trace(s) out of 1000 explored (0.00%)\n";
     assert_eq!(xtask::quint::witnessed(run, "keptReady"), Some(70));
     assert_eq!(xtask::quint::witnessed(run, "refused"), Some(0));
     assert_eq!(xtask::quint::witnessed(run, "returnedToDraft"), None);
