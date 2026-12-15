@@ -1,7 +1,7 @@
 {
-  "revision": "7b73a284bf4eb6000c55cacf2d2ae227d0cad66a10d7aaad34990efc1f4775af",
+  "revision": "95bf401857b5104cde989c0ae71c1871937c8759f7571418f3af3a58881c5974",
   "outcome": "implemented",
-  "reason": "Keep the Rust observation tied to its immutable toolchain pin and preserve the verified conversions.\nBind Docker CLI 29.10.0 to the existing bounded workflow.",
+  "reason": "Keep the Rust observation tied to its immutable toolchain pin and preserve the verified conversions.\nBind Docker CLI 29.10.0 to the existing bounded workflow.\nA protected shared advisory cache blocked the updater's hard reset, so the Rust reference keeps that cache intact and runs the advisory check from a fresh task-owned cache. Review found that cargo-deny reads db-path as the root of its own clones, so the offline route lets cargo-deny fetch the database into that root before the offline check.",
   "evidence": [
     "home/dot_agents/skills/verification-tools/SKILL.md",
     "home/dot_agents/skills/verification-tools/references/rust.md",
