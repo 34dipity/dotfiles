@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 dotguard = { path = "../crates/dotguard" }
 # The benches read their ceilings from the recorded baselines, so the runner fails with its exit status 3 the moment a budget breaks.
-gungraun = "0.20.0"
+gungraun = "0.20.1"
 xtask = { path = "../xtask" }
 
 # Valgrind reads the symbols of the measured code.

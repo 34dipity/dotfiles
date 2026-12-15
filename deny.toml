@@ -5,6 +5,8 @@
 all-features = true
 
 [advisories]
+# The default covers only direct dependencies, and a transitive crate without a maintainer carries the same risk.
+unmaintained = "all"
 yanked = "deny"
 
 [licenses]

@@ -1,7 +1,7 @@
 {
-  "revision": "6ad205226a29e5dbb663463b3f68f12115a41bae9ec22ba19f6d022fb85ae6d5",
+  "revision": "ff36018a199fa53a4977d1d9552c45a8d6f1ebd890d2c9662253ba693322b562",
   "outcome": "implemented",
-  "reason": "The skill now binds mise 2026.11.10 and distinguishes archive digests from executable digests.\nWindows and Mac commands report the pinned release after checksum verification.\nThe existing workflow still owns trust, version selection, and native rollout.",
+  "reason": "Bind the skill to mise 2026.12.7, whose release binaries carry GitHub attestations.\nThe release removes the ubi backend and deprecated directive forms, and no managed configuration uses either.\nThe existing lockfile keeps its format revision, and the existing workflow still owns trust, version selection, and native rollout.",
   "evidence": [
     "home/dot_agents/skills/mise/SKILL.md",
     "home/dot_agents/skills/mise/tools.toml",

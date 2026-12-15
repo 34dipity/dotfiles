@@ -1,5 +1,5 @@
 # Linux verification host for `xtask proofs` where Kani has no native build.
-FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+FROM docker.io/library/rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -21,7 +21,7 @@ RUN sed -i \
     && apt-get update \
     && apt-get install -y --no-install-recommends valgrind=1:3.19.0-1 \
     && rm -rf /var/lib/apt/lists/* \
-    && cargo install --locked gungraun-runner --version 0.20.0 \
+    && cargo install --locked gungraun-runner --version 0.20.1 \
     && rm -rf /usr/local/cargo/registry
 
 # Miri interprets the pure core's tests for the host and for Windows on the nightly that Kani 0.68.0 pins.

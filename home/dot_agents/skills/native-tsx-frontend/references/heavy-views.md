@@ -19,7 +19,7 @@ That example hands the `mvp` and `eh` bundles to `selectBundle`.
 Serving the `eh` bundle alone keeps one engine in the build, but a browser without WebAssembly exception handling can't run it.
 
 [DuckDB-Wasm](https://duckdb.org/docs/1.5/clients/wasm/extensions#available-extensions) fetches most extensions when a statement loads them, and [autoloading](https://duckdb.org/docs/1.5/clients/wasm/extensions#autoloading) is on by default.
-DuckDB-Wasm 1.33.1-dev57.0 fetched the JSON extension that `read_json` needs this way.
+The dev57 build of DuckDB-Wasm 1.33 fetched the JSON extension that `read_json` needs this way.
 Set `autoinstall_known_extensions` and `autoload_known_extensions` to `false` first.
 Copy each extension that the page needs for the engine's exact DuckDB version and platform.
 Serve the copy with the page, and `LOAD` it by its URL on the page's origin.
@@ -34,7 +34,7 @@ One project's tests found each of those statements refused after the two setting
 [`INSTALL` in DuckDB-Wasm](https://duckdb.org/docs/1.5/clients/wasm/extensions#install-and-load) only records where `LOAD` would fetch from, so it succeeds without a request.
 
 Measure the build before adopting the engine.
-One project ran DuckDB 1.5.4 through DuckDB-Wasm 1.33.1-dev57.0 and its `eh` bundle.
+One project ran DuckDB 1.5.4 through the dev57 build of DuckDB-Wasm 1.33 and its `eh` bundle.
 The engine grew the saved container image from 13.9 MB to 22.6 MB.
 The first visit of the SQL page fetched about 38 MB.
 
