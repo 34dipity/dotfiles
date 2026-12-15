@@ -1,12 +1,13 @@
 {
-  "revision": "509b4d4026676d3bf1ad32895792a7e7f7d6780af14650184fb2a96978cb10eb",
+  "revision": "9b45c83eed9c9d4d7ed9966f34f167e99a9d43d9decfabf56d2edf8fccc336f8",
   "outcome": "implemented",
-  "reason": "TypeScript 7 lacks a stable programmatic API, so template-language front ends stay on TypeScript 6. The skill keeps every component in TypeScript files with JSX and records the stack, server type contract, input-method rule, and gates from a project that passed them. Review found that satisfies misses omitted optional fields and that React DOM carries the memo cache sentinel, so the contract now requires exact keys and exact optional fields with cited Zod sources, and the compiler check inspects a component's cache comparisons. Visual design stays with the design skills, and dated version pins stay in a reference that requires a fresh check.",
+  "reason": "TypeScript 7 lacks a stable programmatic API, so template-language front ends stay on TypeScript 6. The skill keeps every component in TypeScript files with JSX and records the stack, server type contract, input-method rule, and gates from a project that passed them. Review found that satisfies misses omitted optional fields and that React DOM carries the memo cache sentinel, so the contract now requires exact keys and exact optional fields with cited Zod sources, and the compiler check inspects a component's cache comparisons. Visual design stays with the design skills, and dated version pins stay in a reference that requires a fresh check. The same project then added Observable Plot charts and DuckDB-Wasm queries. Those views load on their own routes, pair each chart with a table, serve the engine and its JSON extension from the page's origin, and seal the engine after loading. A page test that records every request proves the split, and the server hands out embedded bytes without copying them. The skill states those rules with their sources and keeps the measured sizes in a reference.",
   "evidence": [
     "home/dot_agents/skills/native-tsx-frontend/SKILL.md",
     "home/dot_agents/skills/native-tsx-frontend/references/configuration.md",
     "home/dot_agents/skills/native-tsx-frontend/references/api-contract.md",
     "home/dot_agents/skills/native-tsx-frontend/references/input-methods.md",
+    "home/dot_agents/skills/native-tsx-frontend/references/heavy-views.md",
     "docs/skills/independent-catalog-assessment.md"
   ],
   "revisit": null

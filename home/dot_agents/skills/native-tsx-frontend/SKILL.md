@@ -2,7 +2,7 @@
 name: native-tsx-frontend
 description: >-
   Build a browser front end whose every component the native TypeScript 7 compiler checks, with React and React Compiler, Vite, Biome, type-aware oxlint, Vitest browser mode, Playwright, TanStack Router and Query, and Zod schemas held to the server's OpenAPI types.
-  Use when starting or changing a web front end, choosing its framework or tooling, or typing its calls to a server; the design skills decide its look.
+  Use when starting or changing a web front end, choosing its framework or tooling, adding charts or in-browser SQL, or typing its calls to a server; the design skills decide its look.
 ---
 
 # Front ends that TypeScript 7 checks alone
@@ -46,17 +46,27 @@ A Japanese or Chinese input method confirms a conversion with Enter.
 Never act on an Enter that belongs to a composition.
 Read [input methods](references/input-methods.md) for the three signals to check, the sources, and the tests.
 
+## Heavy views
+
+Load a chart library or an in-browser database only on the routes that use it.
+Split each such route with TanStack Router's [`lazyRouteComponent`](https://tanstack.com/router/latest/docs/api/router/lazyRouteComponentFunction), so the entry page never fetches the library.
+Put a table of the same values beside every chart.
+Serve an in-browser engine and every extension it loads from the page's own origin, and seal the engine once it holds the data.
+Read [heavy views](references/heavy-views.md) for Observable Plot in React, a sealed DuckDB-Wasm, and the test that proves the split.
+
 ## Serving
 
 Serve the built files from the same origin as the API.
 Answer an unknown API path with a 404 error, never with the page.
 Serve hashed assets with an immutable cache, the HTML entry with `no-cache`, and every file with `nosniff`.
+When the server embeds the built files, hand each response the embedded bytes instead of a copy, as [heavy views](references/heavy-views.md#large-embedded-files) shows for rust-embed.
 
 ## Gates
 
 One project command runs every gate before a push, and CI runs the same command.
 It runs the format check, both linters, and the type check, and then the drift checks of the OpenAPI document and the generated types.
 It runs component tests in a real browser and page tests with axe in the light and dark schemes.
+A page test records every request and refuses a heavy library's file on a page that doesn't use it and any request to another origin.
 It ends with the dependency audit and the secret scan.
 
 Prove that each gate rejects a planted defect.

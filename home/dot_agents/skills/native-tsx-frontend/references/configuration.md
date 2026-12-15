@@ -68,6 +68,8 @@ A plain `vitest run` doesn't check `expectTypeOf` assertions.
 The [type testing guide](https://vitest.dev/guide/testing-types) documents a separate `--typecheck` mode.
 The observed project checked type tests with `tsc --noEmit` and `oxlint --type-check` instead, and Vitest's typecheck mode with TypeScript 7 stays untested.
 
+Pass a random source to the pure function that makes a random choice, so a test fixes the choice, and let the component supply `Math.random`.
+
 Run Playwright page tests on the built page that the server serves.
 Scan each page with `@axe-core/playwright` after `page.emulateMedia({ colorScheme })` for both schemes, and expect no violations.
 
