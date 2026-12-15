@@ -2651,138 +2651,138 @@ url = "https://github.com/astral-sh/python-build-standalone/releases/download/20
 provenance = "github-attestations"
 
 [[tools.qsv]]
-version = "29.0.0"
+version = "30.0.0"
 backend = "aqua:dathere/qsv"
-specifiers = ["29.0.0"]
+specifiers = ["30.0.0"]
 unsupported_platforms = [
     "macos-x64",
     "macos-x64-baseline",
 ]
 
 [tools.qsv."platforms.linux-arm64"]
-checksum = "sha256:d84b933fcff5a338b3afa32d652a617f15afbde25cb19934db776601099248e0"
+checksum = "sha256:8b151e53852b9a2aac628098984be18fc25724daede37ba04e797e3fcd483d0b"
 checksum_source = "mise-versions"
-url = "https://github.com/dathere/qsv/releases/download/29.0.0/qsv-29.0.0-aarch64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/749759296"
+url = "https://github.com/dathere/qsv/releases/download/30.0.0/qsv-30.0.0-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/811285034"
 
 [tools.qsv."platforms.linux-arm64-musl"]
-checksum = "sha256:d84b933fcff5a338b3afa32d652a617f15afbde25cb19934db776601099248e0"
+checksum = "sha256:8b151e53852b9a2aac628098984be18fc25724daede37ba04e797e3fcd483d0b"
 checksum_source = "mise-versions"
-url = "https://github.com/dathere/qsv/releases/download/29.0.0/qsv-29.0.0-aarch64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/749759296"
+url = "https://github.com/dathere/qsv/releases/download/30.0.0/qsv-30.0.0-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/811285034"
 
 [tools.qsv."platforms.linux-x64"]
-checksum = "sha256:cadebd89efda7e88c8fcf55ae3f9223bb186e50f76ed43193b4edc452f5bdb64"
+checksum = "sha256:a726a562d4e39452d01c5db43ec994fdeb4e71d3fe32a9404e18cdb96fa02866"
 checksum_source = "mise-versions"
-url = "https://github.com/dathere/qsv/releases/download/29.0.0/qsv-29.0.0-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/751225580"
+url = "https://github.com/dathere/qsv/releases/download/30.0.0/qsv-30.0.0-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/811740436"
 
 [tools.qsv."platforms.linux-x64-baseline"]
-checksum = "sha256:cadebd89efda7e88c8fcf55ae3f9223bb186e50f76ed43193b4edc452f5bdb64"
+checksum = "sha256:a726a562d4e39452d01c5db43ec994fdeb4e71d3fe32a9404e18cdb96fa02866"
 checksum_source = "mise-versions"
-url = "https://github.com/dathere/qsv/releases/download/29.0.0/qsv-29.0.0-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/751225580"
+url = "https://github.com/dathere/qsv/releases/download/30.0.0/qsv-30.0.0-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/811740436"
 
 [tools.qsv."platforms.linux-x64-musl"]
-checksum = "sha256:20439caaa82be28373051b70da2dc259d74b21b9ddc1c38bd1b34cee299cc435"
+checksum = "sha256:2cc5c4f8deeac79bed2d0148e12c7196caa2bb75b31247b22ef9fa9181b5638e"
 checksum_source = "mise-versions"
-url = "https://github.com/dathere/qsv/releases/download/29.0.0/qsv-29.0.0-x86_64-unknown-linux-musl.zip"
-url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/749751248"
+url = "https://github.com/dathere/qsv/releases/download/30.0.0/qsv-30.0.0-x86_64-unknown-linux-musl.zip"
+url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/811289836"
 
 [tools.qsv."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:20439caaa82be28373051b70da2dc259d74b21b9ddc1c38bd1b34cee299cc435"
+checksum = "sha256:2cc5c4f8deeac79bed2d0148e12c7196caa2bb75b31247b22ef9fa9181b5638e"
 checksum_source = "mise-versions"
-url = "https://github.com/dathere/qsv/releases/download/29.0.0/qsv-29.0.0-x86_64-unknown-linux-musl.zip"
-url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/749751248"
+url = "https://github.com/dathere/qsv/releases/download/30.0.0/qsv-30.0.0-x86_64-unknown-linux-musl.zip"
+url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/811289836"
 
 [tools.qsv."platforms.macos-arm64"]
-checksum = "sha256:63a4cfde04eff5168bba3765ebfdcf04c6b8b27002911ccd183f076bef67dd53"
+checksum = "sha256:96c1af729e4415ae554fba3937995f5facabebc5efc2f35be975a04fda05c5ad"
 checksum_source = "mise-versions"
-url = "https://github.com/dathere/qsv/releases/download/29.0.0/qsv-29.0.0-aarch64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/749947729"
+url = "https://github.com/dathere/qsv/releases/download/30.0.0/qsv-30.0.0-aarch64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/811513131"
 
 [tools.qsv."platforms.windows-x64"]
-checksum = "sha256:637b6e20428a9483a39f83e48252a627f9ec9d41df4076cc7c30383525c39e56"
+checksum = "sha256:874691f0704817ecc9f90ef6966a6a4e700a82ce1087e0bb583edfb9a616e187"
 checksum_source = "mise-versions"
-url = "https://github.com/dathere/qsv/releases/download/29.0.0/qsv-29.0.0-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/751391465"
+url = "https://github.com/dathere/qsv/releases/download/30.0.0/qsv-30.0.0-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/811888418"
 
 [tools.qsv."platforms.windows-x64-baseline"]
-checksum = "sha256:637b6e20428a9483a39f83e48252a627f9ec9d41df4076cc7c30383525c39e56"
+checksum = "sha256:874691f0704817ecc9f90ef6966a6a4e700a82ce1087e0bb583edfb9a616e187"
 checksum_source = "mise-versions"
-url = "https://github.com/dathere/qsv/releases/download/29.0.0/qsv-29.0.0-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/751391465"
+url = "https://github.com/dathere/qsv/releases/download/30.0.0/qsv-30.0.0-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/dathere/qsv/releases/assets/811888418"
 
 [[tools.rg]]
-version = "15.2.0"
+version = "16.0.0"
 backend = "aqua:BurntSushi/ripgrep"
-specifiers = ["15.2.0"]
+specifiers = ["16.0.0"]
 
 [tools.rg."platforms.linux-arm64"]
-checksum = "sha256:a740b91c82eaf9914cfedd353572f2791cbe0162c84101ee0951058f4dcbc90d"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478119579"
+checksum = "sha256:0b0bddcfaf42be1f3c56bf929d70defd1a2d96f2577aecbd7029a3734ddb4740"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739969"
+provenance = "github-attestations"
 
 [tools.rg."platforms.linux-arm64-musl"]
-checksum = "sha256:a740b91c82eaf9914cfedd353572f2791cbe0162c84101ee0951058f4dcbc90d"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478119579"
+checksum = "sha256:0b0bddcfaf42be1f3c56bf929d70defd1a2d96f2577aecbd7029a3734ddb4740"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739969"
+provenance = "github-attestations"
 
 [tools.rg."platforms.linux-x64"]
-checksum = "sha256:33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478120097"
+checksum = "sha256:165451eaf35f977c0bd6cff1fb93e4fcce0ebd87e90a4b5e976507baf50f4a03"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739448"
+provenance = "github-attestations"
 
 [tools.rg."platforms.linux-x64-baseline"]
-checksum = "sha256:33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478120097"
+checksum = "sha256:165451eaf35f977c0bd6cff1fb93e4fcce0ebd87e90a4b5e976507baf50f4a03"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739448"
+provenance = "github-attestations"
 
 [tools.rg."platforms.linux-x64-musl"]
-checksum = "sha256:33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478120097"
+checksum = "sha256:54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780740424"
+provenance = "github-attestations"
 
 [tools.rg."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478120097"
+checksum = "sha256:54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780740424"
+provenance = "github-attestations"
 
 [tools.rg."platforms.macos-arm64"]
-checksum = "sha256:3750b2e93f37e0c692657da574d7019a101c0084da05a790c83fd335bad973e4"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478118851"
+checksum = "sha256:5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739338"
+provenance = "github-attestations"
 
 [tools.rg."platforms.macos-x64"]
-checksum = "sha256:af7825fcc69a2afc7a7aea55fc9af90e26421d8f20fe59df32e233c0b8a231c1"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478119585"
+checksum = "sha256:aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739975"
+provenance = "github-attestations"
 
 [tools.rg."platforms.macos-x64-baseline"]
-checksum = "sha256:af7825fcc69a2afc7a7aea55fc9af90e26421d8f20fe59df32e233c0b8a231c1"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478119585"
+checksum = "sha256:aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739975"
+provenance = "github-attestations"
 
 [tools.rg."platforms.windows-x64"]
-checksum = "sha256:71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478119643"
+checksum = "sha256:f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739355"
+provenance = "github-attestations"
 
 [tools.rg."platforms.windows-x64-baseline"]
-checksum = "sha256:71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5"
-checksum_source = "mise-versions"
-url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478119643"
+checksum = "sha256:f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739355"
+provenance = "github-attestations"
 
 [[tools.ruff]]
 version = "0.17.7"
