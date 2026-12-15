@@ -15,6 +15,14 @@ Resource allocations and occupancy estimates govern scheduling, never the verdic
 Work that can occupy a machine for hours, saturate CPU or memory, fill storage, disturb interactive use, or spend paid signing capacity needs the steps below.
 Before launching it, inspect the maintained tool's dry run, selected scope, previous measurement, and known running jobs.
 Never start the full workload to get an estimate.
+Check free storage on the build and temporary volumes, including copied inputs, result bundles, and peak intermediate outputs.
+Check free space during a long campaign and stop the owned job before exhaustion.
+Preserve interrupted results as incomplete.
+Inspect active cleanup policies when source files or retained results disappear during a campaign.
+On 2026-11-12, an automatic reaper deleted maintained static pages from a clean worktree's `dist` directory.
+Moving the unchanged pages to a source directory and updating their consumers removed that directory from artifact classification.
+Before relying on a location, inspect its classification with `storage-scout explain` and distinguish a refused cleanup from a command failure.
+Use the cleanup tool's documented retention mechanism for required intermediate results instead of stopping a shared daemon or weakening deletion checks.
 
 Request explicit permission with the purpose, targets, machines, estimated duration and uncertainty, concurrency, and stop condition.
 Ask once for the complete useful experiment.
@@ -35,4 +43,5 @@ Keep the runner, process, and submission identities, and report progress at phas
 Honor an incoming request to pause or release resources within the tool's safe cancellation contract.
 Never launch duplicate jobs after a transport interruption or leave orphan workloads when changing scope.
 On completion or cancellation, collect the evidence, verify the final state, and release the agreed capacity.
+Release task-owned idle devices and processes between stages without touching another task's resources.
 Then continue the original task through its remaining checks and authorized integration.

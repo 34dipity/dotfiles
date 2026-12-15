@@ -1,9 +1,10 @@
 {
-  "revision": "602de0aaa2381b36d75e2917f8c39ae6082e85563742a4f0a0b68541d9a0e8dc",
+  "revision": "1e019233ca39c6e5a39c2cb3d01ec45280e6b705d947422537aed16a6bbe911b",
   "outcome": "implemented",
-  "reason": "Confirm provider feature availability before requiring native identity, and honor the user's scoped token choice.\nKeep provider key scope and lifetime distinct from protected credential delivery.\nPreparation leaves key issuance, registration, and live checks to the user's pre-release setup while preserving other consumers' verified progress.\nPersonal references now name the user without changing scope, authorization, or technical ownership.",
+  "reason": "New consumers use a Service Token limited to one config unless another authentication method is already selected, with provider identifiers and credentials managed together in Doppler. OIDC needs an explicit choice by the user. Keep provider key scope and lifetime distinct from protected credential delivery.",
   "evidence": [
     "home/dot_agents/skills/doppler/SKILL.md",
+    "home/dot_agents/skills/doppler/references/github-actions.md",
     "home/dot_agents/skills/doppler/tools.toml",
     "xtask/tests/tool_inventory.rs",
     "docs/adr/purpose-scoped-doppler-workload-identities.md",

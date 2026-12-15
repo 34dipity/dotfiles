@@ -29,21 +29,54 @@ Before an authorized removal, prove that the protected export restores the certi
 
 Without the identity, check the intended team's Account Holder access, because only the Account Holder can create a Developer ID certificate.
 
-1. Create a CSR in Keychain Access on the Mac that keeps the private key.
-2. Create a Developer ID Application certificate from that CSR in the Apple Developer account.
-3. Import the downloaded `.cer` on the same Mac, and confirm that its private key appears under the certificate.
-4. Export the certificate and private key as a password-protected `.p12` for the repository's CI credential input.
-5. Record the checked selector where the workflow expects it, and store the export and password in 1Password.
+Create a CSR in Keychain Access on the Mac that keeps the private key.
+Create a Developer ID Application certificate from that CSR in the Apple Developer account.
+Import the downloaded `.cer` on the same Mac, and confirm that its private key appears under the certificate.
+
+Export the certificate and private key as a password-protected `.p12` for the repository's CI credential input.
+Record the checked selector where the workflow expects it, and store the export and password in 1Password.
 
 When macOS distrusts a newly imported certificate, inspect its issuer, validity dates, and local chain before changing trust settings.
 Fetch a missing intermediate from [Apple's PKI directory](https://www.apple.com/certificateauthority/), check its chain up to the system Apple root, and import it normally.
 Never add the intermediate as a root or force the leaf to Always Trust.
-Require `security verify-cert -L -p codeSign -c /path/to/certificate.cer` to pass locally.
+For an app signing identity, require `security verify-cert -L -p codeSign -c /path/to/certificate.cer` to pass locally.
 Online verification can fetch a missing issuer on the fly, so it proves nothing about the local chain.
 
 Never revoke a certificate or spend a certificate slot because a local file went missing.
 
 See [Apple's Developer ID certificate guide](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) and [Keychain export instructions](https://support.apple.com/guide/keychain-access/kyca35961/mac).
+
+## Preserve CLI Keychain access across updates
+
+Keep the signing identifier stable for a macOS CLI that reads legacy Keychain items.
+Check each build's code identity with `codesign -d -r-`.
+Updates must meet the previous executable's `designated requirement`.
+Apple explains update identity in [code signing and Keychain access controls](https://developer.apple.com/library/archive/technotes/tn2206/_index.html).
+Build and sign a private staged executable, verify it, and atomically replace the installed file only after success.
+A failed build or signature check must leave the working executable intact.
+Verify access to an existing item after replacing the executable.
+A valid signature alone doesn't establish saved access.
+
+For a process that must read legacy items without dialogs, [`SecKeychainSetUserInteractionAllowed`](https://github.com/apple-oss-distributions/Security/blob/main/OSX/libsecurity_keychain/lib/SecKeychain.h) turns off optional interaction.
+Apple marks the API deprecated.
+Keep a safe wrapper's interaction guard alive for the process lifetime when dropping the guard restores interaction.
+Return an authentication failure when permission needs interaction, and reserve authorization for a separate interactive command.
+Keep existing item access controls.
+In a native test on November 15, 2026, query-level interaction flags still allowed legacy access-control dialogs.
+A process-lifetime guard suppressed dialogs, and stable Developer ID signing preserved granted access across rebuilds.
+Recheck those behaviors with the actual credential provider and supported macOS version before relying on the workaround.
+
+## Verify installer purpose
+
+An App Store installer identity needs its package-signing profile rather than an app code-signing probe.
+For a `3rd Party Mac Developer Installer` leaf, [Apple's certification practice statement, section 4.11.6](https://images.apple.com/certificateauthority/pdf/Apple_WWDR_CPS_v1.32.pdf#page=34), specifies critical digital-signature usage, package-signing usage `1.2.840.113635.100.4.9`, installer marker `1.2.840.113635.100.6.1.8`, and end-entity basic constraints.
+Use a maintained certificate decoder to inspect those extensions and reject missing, duplicate, malformed, or incompatible values.
+Keep the expected fingerprint, private-key, and native trust checks as separate requirements.
+The similarly named App Store re-signing profile in section 4.11.8 has different identifiers.
+
+Observed on macOS 27.2 on 2026-11-11: native import accepted the expected installer profile, and rejection fixtures covered app-signing purposes and incomplete extensions.
+Import and purpose checks grant no package-signing or publication authority.
+Verify the actual exported package signature at the authorized delivery stage.
 
 ## Check the import format
 
@@ -57,8 +90,9 @@ When compatibility needs a derived CI copy, use the SHA-1 MAC and `PBESv1SHA1And
 Keep the original export and password unchanged in the durable credential store.
 Give the CI copy a generated high-entropy ASCII password that ends in neither CR nor LF, because `gh` strips both from stdin.
 
-Import checks prove only import compatibility, the private key, and the leaf match.
-Trust, signing ACLs, timestamps, and notarization need a real signed-artifact rehearsal.
+A successful import alone proves format compatibility, private-key availability, and the leaf match.
+Verify trust and signing ACLs with their own checks.
+Timestamps and notarization need a signed-artifact rehearsal.
 
 See [Apple's command implementation](https://github.com/apple-oss-distributions/SecurityTool/blob/main/keychain_import.c).
 
@@ -89,8 +123,8 @@ Use a notarization-only protected config for a completion job that queries a pre
 It needs no certificate export, certificate password, or fresh signing.
 Read the workflow's `notarytool` arguments before choosing a key.
 
-- A team API key uses the `.p8` file, Key ID, and Issuer ID.
-- An individual API key omits the Issuer ID.
+A team API key uses the `.p8` file, Key ID, and Issuer ID.
+An individual API key omits the Issuer ID.
 
 A workflow that passes `--issuer` needs a team API key.
 Check the authentication options with `xcrun notarytool submit --help`.

@@ -18,7 +18,6 @@ The persistent secret differs from the six-digit OTP and the enrollment PIN.
 
 In the SSL.com account, open the certificate order's download page and find the Credential ID in its signing credentials section.
 An installed CodeSignTool also lists it through `get_credential_ids` and `credential_info`.
-Keep account passwords out of example command arguments.
 
 For an enrolled certificate, reuse the secret saved in 1Password.
 Without a saved secret, the user opens the order's download page, enters the enrollment PIN in the protected UI, and chooses **Show QR Code**.
@@ -33,6 +32,20 @@ Map those outputs to the signing tool's inputs only in its credential-bearing jo
 Use a GitHub environment secret only when the chosen delivery method still requires one.
 
 See the [signing credential guide](https://www.ssl.com/guide/esigner-signing-credential-guide/), [viewing or resetting an eSigner QR code](https://www.ssl.com/how-to/view-reset-esigner-qr-code-reset-pin/), [automated signing guide](https://www.ssl.com/how-to/automate-esigner-ev-code-signing/), and [SSL.com's GitHub signing action](https://github.com/SSLcom/esigner-codesign).
+
+## Keep credentials out of process arguments
+
+Inspect the pinned wrapper's subprocess construction before supplying private inputs.
+The reviewed [v1.3.2 wrapper](https://github.com/SSLcom/esigner-codesign/blob/cf5f6c1d38ad10f47e3ed9aca873f429b1a8d85b/dist/index.js#L833-L843) places the username, password, and TOTP secret in command arguments.
+Log masking leaves process arguments exposed.
+For CodeSignTool, use the provider's verified JAR with a maintained Java runtime and a private [Java argument file](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html#java-command-line-argument-files).
+Keep private options inside the file and pass `@PATH` to Java.
+Verify argument quoting with dummy values before connecting credentials.
+
+Capture provider output privately and return public certificate metadata or sanitized errors.
+Keep argument files and provider logs in a private temporary directory, remove them on every exit, and propagate cleanup failures.
+Verify archive hashes independently of the SDK's version banner.
+Use `credential_info` for read-only authentication checks before a signing rehearsal.
 
 ## Diagnose provider TLS failures before changing credentials
 

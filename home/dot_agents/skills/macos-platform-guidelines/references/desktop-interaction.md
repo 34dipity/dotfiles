@@ -40,3 +40,22 @@ Use system colors and native controls that adapt to appearance and contrast pref
 Verify narrow layouts and enlarged text without clipped labels or inaccessible actions.
 Test VoiceOver labels and reading order, keyboard focus, selection, Increase Contrast, Reduce Transparency, and both appearances on the shipped controls.
 Automated geometry and accessibility assertions complement human interaction checks.
+
+## App icons
+
+Use Apple's [app icon guidance](https://developer.apple.com/design/human-interface-guidelines/app-icons) and [Icon Composer workflow](https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer) for Dock and Finder icons.
+Distinguish the app icon from a menu bar template image before changing either asset.
+Compare original artwork with suitable licensed typefaces at the actual small icon sizes before choosing a letterform.
+The [font license FAQ, sections 1.1 through 1.1.2](https://openfontlicense.org/ofl-faq/) permits logos and outlined artwork without imposing the font license on the resulting graphic.
+Verify each selected font's own license and distinguish artwork from redistribution of the font software.
+Keep lettering outlined and let the native icon pipeline supply its masks and appearance effects.
+Inspect Default, Dark, Clear Light, Clear Dark, Tinted Light, and Tinted Dark without changing the user's system appearance.
+Keep a legacy `icon.icns` for supported older systems and keep the app's deployment target separate from the native catalog's compilation target.
+Verify the packaged `Assets.car`, legacy icon, `CFBundleIconName`, and `CFBundleIconFile` rather than inferring packaged support from a bitmap preview.
+
+For native preview export, locate `Contents/Executables/ictool` inside the active Xcode installation's Icon Composer app and read its own help.
+The app's renderer accepts `--export-image` and a named rendition.
+On Xcode 27.2, `xcrun ictool` resolved to an asset-compiler frontend that rejected the renderer's export arguments.
+The [reported Xcode 27 asset-compiler failure](https://github.com/tauri-apps/tauri/issues/16386) can return `Bad file descriptor` for valid Icon Composer artwork.
+Preserve the diagnostic and reproduce a direct `actool` compilation before changing valid artwork or adding a bundler workaround.
+Avoid automatic resets of a shared compiler.

@@ -1,7 +1,7 @@
 {
-  "revision": "9f3fcab8d3a2a21d7945d8645f0fa10415934620608c9c30bc5164ba6bde54f0",
+  "revision": "bb18c7f15591a3588f1104b3fd53f9799dabf75cae69f52af4f5881e80cd5a57",
   "outcome": "implemented",
-  "reason": "Prose cut to the minimum without changing the skill's instructions.",
+  "reason": "The finished contract includes explicit feature exclusions, and removing a feature removes its controls and execution paths while valid stored data stays.",
   "evidence": [
     "home/dot_agents/skills/ideal-first-development/SKILL.md",
     "home/dot_agents/skills/formal-assurance/references/scoping.md",

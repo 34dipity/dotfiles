@@ -1,0 +1,14 @@
+{
+  "revision": "1309fc1058c828e7680732d165c91a632fcffe10c239289b49af4a60a92cc983",
+  "outcome": "implemented",
+  "reason": "The skill records a look that five rounds of review settled on 2026-11-18 and that no shared skill held.\nIts trigger requires an explicit choice of the look for one artifact, so monochrome-design stays the default and the two never apply together.\nThe entrypoint carries the look, its contrast rules, the dark scheme, motion, and the checks a project gate enforces, and three references hold the values, the design tool, and the browser pitfalls.\nThe pitfalls page holds the way back from the answer of a post, the contexts a browser test leaves open, and further lessons that browser tests met on 2026-11-18.\nThis revision adds lessons of 2026-11-19: a select that one engine drew at half the target size, an audit that missed a new kind of control, browser tests for a feature that ships off, and a dev server that Linux bound to the IPv6 loopback alone.\nThe rules name tests that read a sheet and audit a browser, so a project enforces them in its own gate instead of in prose.",
+  "evidence": [
+    "home/dot_agents/skills/soft-depth-design/SKILL.md",
+    "home/dot_agents/skills/soft-depth-design/references/tokens.md",
+    "home/dot_agents/skills/soft-depth-design/references/design-tool.md",
+    "home/dot_agents/skills/soft-depth-design/references/browser-pitfalls.md",
+    "home/dot_claude/skills/symlink_soft-depth-design",
+    "home/dot_agents/skills/monochrome-design/SKILL.md"
+  ],
+  "revisit": "A second artifact adopts the look, or a review changes one of its rules."
+}

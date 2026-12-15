@@ -2,7 +2,9 @@
 
 ## Keep the credential boundary
 
-Use `gh` to inspect existing workflows, environment protections, configured secret names, and the repository's OIDC subject settings.
+Use `gh` to inspect existing workflows, environment protections, and configured secret names.
+Use a read-only Doppler Service Token limited to one config for a new consumer unless the user selects another method.
+Keep provider account identifiers and API credentials in Doppler, with only `DOPPLER_TOKEN` in the protected GitHub environment.
 Use the approved credential store, or a reviewed fixed-target import job that keeps selected values private in memory.
 Keep build and test jobs free of secrets when the repository already isolates signing or publication.
 Handle artifact downloads and other untrusted inputs first, and fetch credentials only in the protected job that consumes them.
@@ -17,6 +19,9 @@ The shared App key holds authority across all the App's installations, so every 
 See [GitHub's installation token guide](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app).
 
 ## OIDC
+
+Read this section only for an existing OIDC consumer or an explicit user request.
+Require the user's choice before introducing OIDC.
 
 Use a separate Doppler service account for each repository and credential purpose.
 Grant read-only access to the required project environments, and no workplace-wide role.
