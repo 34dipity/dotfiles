@@ -2,25 +2,29 @@
 name: delegation
 description: >-
   Choose the model tier by difficulty and consequence, and do work through project commands and dedicated tools.
-  Use when starting subagents or workflows, waiting on CI, rewriting prose, or reaching for a shell.
+  Use when choosing an operation interface, starting subagents or workflows, waiting on CI, rewriting prose, or reaching for a shell.
 ---
 
 # Delegation
 
+Use a maintained CLI for every operation it supports.
+Use a service API or dedicated connector when the CLI lacks the operation.
+Reserve browser automation for a concrete capability unavailable through those interfaces, and explain the gap before using the user's interactive account.
+Preserve authorization already given.
+Let the user handle human login and account security controls that require an interactive session.
+Don't borrow browser session cookies to authenticate a CLI.
+
+An authentication or permission failure is a prerequisite to resolve through the supported CLI flow.
+An access error leaves the CLI's capability unchanged.
+Resolve the required CLI access or ask the user to complete the blocked step.
+Continue independent CLI work while an user-managed credential input is pending.
+
 Pick the tier by difficulty and consequence, not by task type.
 
-The top tier, Opus in Claude Code, takes:
+Use the top tier, Opus in Claude Code, for implementation, refactoring, and conflict resolution that changes behavior.
+Use that tier for design, specifications, proofs, adversarial verification, security-sensitive work, and work that's hard to reverse.
 
-- implementation, refactoring, and conflict resolution that changes behavior
-- design, specifications, proofs, and adversarial verification
-- anything security-sensitive or hard to reverse
-
-The cheapest capable tier, Sonnet in Claude Code, takes:
-
-- prose fixes and rewrites
-- waiting on CI, updating branches, merge trains
-- conflict resolution that keeps both sides unchanged
-- reruns, formatting, decision-record refreshes
+Use the cheapest capable tier, Sonnet in Claude Code, for prose fixes, CI waits, branch updates, merge trains, conflict resolution that preserves both sides, reruns, formatting, and decision-record refreshes.
 
 Give the delegate the goal, the constraints, and the gate that proves completion.
 

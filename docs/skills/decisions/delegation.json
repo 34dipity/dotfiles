@@ -1,7 +1,7 @@
 {
-  "revision": "b0845e59dd58edf45c040a9120af95ca7ad6be2d98584fc2b72444041e0f3793",
+  "revision": "3205e23dfaabaf7d7096f95820b6d5d5711e69f06273b28df5598640138f3f5b",
   "outcome": "implemented",
-  "reason": "Agent hooks lint supported file mutations and script invocations immediately, while project commands keep their existing authority boundaries.\nRemove retired messaging guidance and retain native commands and optional parallel workers.",
+  "reason": "Agent hooks lint supported file mutations and script invocations immediately, while project commands keep their existing authority boundaries. Operational work uses maintained CLI commands and service APIs before an interactive browser, and it preserves the selected authentication method and existing permission boundaries.",
   "evidence": [
     "crates/dotfiles/tests/lint_hook.rs",
     "home/dot_agents/skills/delegation/SKILL.md",

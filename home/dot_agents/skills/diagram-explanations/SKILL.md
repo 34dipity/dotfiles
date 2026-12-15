@@ -2,13 +2,15 @@
 name: diagram-explanations
 description: >-
   Explain mechanisms, changes, and decisions with source-grounded diagrams.
+  Use Excalidraw for incident reports and postmortem reading notes.
   Use proactively when readers need to follow relationships, sequences, states, boundaries, or alternatives in a PR, issue, document, or reply.
 ---
 
 # Diagrams that answer a reader's question
 
-Look for useful diagrams while researching and explaining a change, before the reader asks for one.
-Use a diagram when it makes a relationship, intermediate operation, or consequential difference directly inspectable.
+Use a diagram when the user requests one or a concrete reader question needs relationships that concise prose can't explain.
+Complete the requested operational change and its checks first.
+Deployment, credential, and CI work needs no diagram as a routine prerequisite for completion or publication.
 Choose the representation with [editorial-assurance](../editorial-assurance/SKILL.md) and apply [monochrome-design](../monochrome-design/SKILL.md).
 A diagram has a purpose beyond satisfying a document gate.
 
@@ -28,6 +30,7 @@ Adapt a model to its subject instead of copying the example into unrelated chang
 Use a flowchart when decisions and branches determine the outcome.
 Use a screenshot for appearance and a chart for measured quantities.
 Use complementary diagrams when different questions need different views.
+For postmortems and requests for simple Excalidraw system diagrams, start with the [incident diagram examples](references/excalidraw-incident-diagrams.md).
 
 ## Make the relationships explicit
 
@@ -49,10 +52,16 @@ Don't use a graph as a picture of a prose list.
 
 ## Render and verify
 
-Use D2 for static technical diagrams and follow its [connection syntax](https://d2lang.com/tour/connections/).
+For a GitHub issue or blog post, export a local `.png` file without embedding the editable scene.
+Check the labels, filename, alt text, and image metadata for private hostnames, addresses, and network details.
+Reference the local image in the issue body so `pr-workflow` uploads it as a GitHub attachment.
+For a blog, upload the image to the media library or include it in the post's assets.
+Use the destination's image reference in the published text.
+
+Use D2 for other static technical diagrams and follow its [connection syntax](https://d2lang.com/tour/connections/).
 In personal PR and issue work, prepare the source with `pr-workflow diagram --repo OWNER/REPO --source FILE.d2 --alt TEXT` and include the printed local image reference and source section in the body.
 The checked document command attaches local images without creating a figure branch.
-Keep editable source with the published image.
+When a repository requires editable source, review it for the same audience as the image.
 Provide a concise alternative text and an accompanying explanation of the essential relationships, following the [W3C complex-image guidance](https://www.w3.org/WAI/tutorials/images/complex/).
 
 Export Excalidraw images with `--scale 8 --max-width 8192 --max-height 8192` so they stay sharp when enlarged while no side exceeds 8192 pixels.
@@ -62,4 +71,4 @@ Compare a representative path and the relevant failure or changed path with the 
 Read the diagram without relying on an unstated narration, then check that the surrounding prose supplies its conditions and limitations.
 Passing rendering and palette checks doesn't establish that a diagram answers its stated question.
 Repair a diagram that fails to answer its question.
-Read back a published document and verify its attachments and editable source.
+Read back the published document to verify the attachment and any accompanying source.

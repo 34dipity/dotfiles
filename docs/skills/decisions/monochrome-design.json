@@ -1,7 +1,7 @@
 {
-  "revision": "d141e09e1dc3e62be6d41b78ff877448573117d26abab85274b68f589f9f42c3",
+  "revision": "92a8a3c4c269b500aff140a544d5a3588eac72d10900b7b284dc68287c91a941",
   "outcome": "implemented",
-  "reason": "The skill connects the user's monochrome preferences to the full task, semantic grouping, readable browser typography, labeled controls, and meaningful verification. It distinguishes the user's stronger defaults from source minima and keeps browser units separate from native platform guidance.\nPersonal references now name the user without changing scope, authorization, or technical ownership.",
+  "reason": "The skill keeps the monochrome preferences, meaningful icons, and shared targets, chooses link underlines by context, and distinguishes disclosure controls. Empty screens, familiar exits, and writing journeys have their own checks. Required browser end-to-end tests exercise navigation, focus, and text enlargement.",
   "evidence": [
     "home/dot_agents/skills/monochrome-design/SKILL.md",
     "home/dot_claude/skills/symlink_monochrome-design",

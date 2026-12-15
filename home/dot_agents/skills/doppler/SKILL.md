@@ -1,7 +1,7 @@
 ---
 name: doppler
 description: >-
-  Configure and use Doppler for local commands, shared project secrets, and GitHub Actions with OIDC, scoped service tokens, or native GitHub Secrets sync.
+  Configure and use Doppler through its CLI for local commands, shared project secrets, and GitHub Actions with scoped Service Tokens or an explicitly selected authentication method.
 metadata:
   tools: "tools.toml"
 ---
@@ -14,9 +14,10 @@ Use the existing Doppler workplace through its official CLI or API.
 
 Start from the consumer's current authentication method and required authority.
 Keep or replace an existing key only when an active consumer still needs it.
-Prefer the registry's own workload identity when the actual package can use it and it fits the user's selected operating model.
-Follow a user's explicit choice of scoped token authentication when native identity remains unavailable.
-Use Doppler OIDC for delivery of credentials that still need a protected store, including a selected registry token.
+Preserve the consumer's selected authentication method.
+For new Doppler consumers, use a read-only Service Token limited to one config.
+Introduce OIDC only when the user explicitly selects it.
+Provider support for workload identity doesn't override the selected operating method.
 Treat expired, revoked, unused, and unverified credentials as distinct states.
 Never restore a retired token, generate a replacement, or add a fallback just to make a configuration look complete.
 For a user-selected token path, keep one protected input, limit provider permissions and lifetime, and pass it only to its consuming step.
@@ -67,7 +68,9 @@ Preserve unrelated fields, and make consuming commands reject empty values.
 The user fills and saves the prepared fields in Doppler.
 Inspect names and access metadata after registration without retrieving values.
 When the user authorizes another import source, check required names and nonempty values before writing to the destination.
-Write the import as a Rust adapter over the pinned official CLI or API, and keep source values and response bodies private in memory.
+Use official CLI stdin for a supported transfer.
+Keep source values and response bodies private in memory.
+Use a maintained Rust adapter when validation or batch transfer requires code.
 For uploads on Linux, pipe a selected JSON map through piped stdin to `doppler secrets upload /dev/stdin --silent --project PROJECT --config CONFIG`.
 Pass the scoped token through the child environment, never a command argument.
 Keep multiline values, compare source and destination privately, and reject missing or conflicting existing fields.
@@ -82,7 +85,10 @@ For signing, use `code-signing`.
 ## Connect CI
 
 Read [GitHub Actions authentication](references/github-actions.md) when configuring or migrating CI.
-Prefer OIDC when the runner offers an identity, with scoped read-only service tokens and native GitHub Secrets sync as supported alternatives.
+Use a read-only Service Token for the selected config unless maintaining another existing method or implementing an explicit user choice.
+Keep provider credentials and related account identifiers together in Doppler.
+For a token-based GitHub consumer, store only its Doppler Service Token in the protected GitHub environment.
+Use native GitHub Secrets sync only when the user selects credential mirroring.
 Check current plan limits for the chosen design, because identities without a seat charge still count toward limits.
 Count the final layout and its temporary migration overlap before creating identities.
 
