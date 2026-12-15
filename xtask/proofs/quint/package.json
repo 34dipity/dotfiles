@@ -6,7 +6,8 @@
   },
   "overrides": {
     "@informalsystems/quint": {
-      "adm-zip": "0.6.1"
+      "adm-zip": "0.6.1",
+      "tar": "8.1.8"
     }
   }
 }
