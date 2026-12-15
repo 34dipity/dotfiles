@@ -173,9 +173,7 @@ pub fn distinct_states(output: &str) -> Option<u64> {
 #[must_use]
 pub fn witnessed(output: &str, name: &str) -> Option<u64> {
     output.lines().find_map(|line| {
-        let rest = line
-            .strip_prefix(name)?
-            .strip_prefix(" was observed in ")?;
+        let rest = line.strip_prefix(name)?.strip_prefix(" was observed in ")?;
         rest.split_once(' ')?.0.parse().ok()
     })
 }
