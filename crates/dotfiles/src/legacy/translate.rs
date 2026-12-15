@@ -197,7 +197,7 @@ fn grep_to_rg(arguments: &[Argument<'_>]) -> Option<String> {
         if let Some(long) = argument.strip_prefix("--") {
             let (name, value) = long.split_once('=').unwrap_or((long, ""));
             match name {
-                "recursive" | "dereference-recursive" | "extended-regexp" => {
+                "recursive" | "dereference-recursive" | "extended-regexp" | "basic-regexp" => {
                     if long.contains('=') {
                         return None;
                     }
@@ -235,7 +235,7 @@ fn grep_to_rg(arguments: &[Argument<'_>]) -> Option<String> {
         let mut cluster = argument.strip_prefix('-').unwrap_or_default().chars();
         while let Some(flag) = cluster.next() {
             match flag {
-                'r' | 'R' | 'E' => {}
+                'r' | 'R' | 'E' | 'G' => {}
                 'h' => out.push(Piece::Generated("-I".to_owned())),
                 's' => out.push(Piece::Generated("--no-messages".to_owned())),
                 'L' => out.push(Piece::Generated("--files-without-match".to_owned())),
@@ -376,6 +376,8 @@ mod tests {
             ("-rn TODO src", "rg -n TODO src"),
             ("-Rni --include=*.rs foo", "rg -n -i -g '*.rs' foo"),
             ("-E 'a|b' file", "rg 'a|b' file"),
+            ("-Gn pattern file", "rg -n pattern file"),
+            ("--basic-regexp pattern file", "rg pattern file"),
             ("-e x -e y f", "rg -e x -e y f"),
             ("-A3 x f", "rg -A 3 x f"),
             ("-C 2 x", "rg -C 2 x"),
