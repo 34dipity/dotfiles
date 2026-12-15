@@ -7,25 +7,25 @@
 # A version update takes every checksum from the release's SHASUMS256.txt.
 [mise]
 # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+)$
-version = "2026.11.10"
+version = "2026.12.7"
 
 [mise.sha256]
-linux-arm64 = "86ef275d541c5243cd20b1c0fcd16810e5f3601113d8db09278d0608617a3833"
-linux-x64 = "b603a4f48563fc379a794d9ea2cf9f709ed276c9141068604cb0c59fa3e674a9"
-macos-arm64 = "3f4ba9d21c6f2170048d0870fd98ab287e04730b76a6fc8e83964d59c80eb704"
-macos-x64 = "7eab8054d301b75dcbd93440ff184bee6864d95799cfdc4a00ce858313b68783"
-windows-x64 = "9dc997718aa70280c344dd197b6d8e2315eef71604a94c24e5e07c2d09489693"
+linux-arm64 = "c62afb6a98df20fb9c874c69df6deea0e22390a47e3f5360c1a8977741307740"
+linux-x64 = "76af7c63ab8c198f9a3e071839b6b3d1b68697d39e99b9af7d3b3c103abefc1d"
+macos-arm64 = "4f0b25ff8d1278f3e4eeef6f92cc56ca350d33920378086ecfad63f1381168f7"
+macos-x64 = "d5648e63fd2abe463dd91435084382543417f47b9e0f1814b1d3e32b7e8139ad"
+windows-x64 = "185f582ebe114b87ddf1e443c14ba24882bbf4c917dfd2358d84101f78cb46f6"
 
 # The versions of the shared tools on every profile, unless a profile's own `tool_versions` names another.
 [shared_tools.versions]
-shellcheck = "0.11.0"
-shfmt = "3.14.1"
-ruff = "0.17.5"
+shellcheck = "0.12.0"
+shfmt = "3.15.0"
+ruff = "0.17.7"
 biome = "2.6.8"
 actionlint = "1.7.12"
-zizmor = "1.32.0"
+zizmor = "1.33.1"
 taplo = "0.10.0"
-hadolint = "2.15.1"
+hadolint = "2.16.1"
 just = "1.59.0"
 java = "temurin-25"
 rust = "stable"
@@ -44,7 +44,7 @@ rust = "stable"
 # renovate: datasource=github-tags depName=haskell/cabal extractVersion=^cabal-install-v(?<version>.+)$
 cabal = "3.16.1.0"
 # renovate: datasource=github-tags depName=ghc/ghc extractVersion=^ghc-(?<version>.+)-release$
-ghc = "9.14.1"
+ghc = "9.14.2"
 # renovate: datasource=github-releases depName=haskell/haskell-language-server
 haskell-language-server = "2.15.0.0"
 # renovate: datasource=github-tags depName=racket/racket extractVersion=^v(?<version>.+)$

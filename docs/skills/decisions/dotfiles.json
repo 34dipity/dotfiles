@@ -1,7 +1,7 @@
 {
-  "revision": "d9619a9ac537770488a44ea0fb1055964a7c4dc687af3e6fa3a20af62c2f14f8",
+  "revision": "22f3930ac1d2063e8c0faa12f5dd09d6b98c7ee857889356a5f21e222810e8a7",
   "outcome": "implemented",
-  "reason": "Bind the existing rollout workflow to chezmoi 2.74.1 and ansible-core 2.22.0.\nThe release review preserves native profiles, scoped previews, and local authentication.\nThe portable Ansible lock includes the complete dependency set.\nA scoped apply runs the source's pinned chezmoi and leaves targets that the first status column marks as locally edited out of the apply.",
+  "reason": "Bind the existing rollout workflow to chezmoi 2.75.0 and ansible-core 2.22.1.\nThe release adds template functions and fixes for external entries, and it changes no command that the workflow runs.\nThe portable Ansible lock includes the complete dependency set.\nA scoped apply still runs the pinned chezmoi from the source and leaves locally edited targets out of the apply.",
   "evidence": [
     "home/dot_agents/skills/dotfiles/SKILL.md",
     "home/dot_agents/skills/dotfiles/tools.toml",

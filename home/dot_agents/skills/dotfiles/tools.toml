@@ -1,6 +1,6 @@
 [tools]
 "dotfiles" = "latest"
 "dotguard" = "latest"
-"chezmoi" = "2.74.1|latest"
-"ansible-core" = "2.22.0"
+"chezmoi" = "2.75.0|latest"
+"ansible-core" = "2.22.1"
 "zsh" = "5.9.2"

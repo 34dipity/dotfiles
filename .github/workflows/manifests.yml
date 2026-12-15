@@ -21,10 +21,10 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            mise_sha256: b603a4f48563fc379a794d9ea2cf9f709ed276c9141068604cb0c59fa3e674a9
+            mise_sha256: 76af7c63ab8c198f9a3e071839b6b3d1b68697d39e99b9af7d3b3c103abefc1d
           - os: windows-latest
             # mise-action checks the extracted mise.exe, not the zip whose digest versions.toml records for the host installer.
-            mise_sha256: a448e986baedc177173b5f63c81343269eef6fef8e3e916b6151580a80e115aa
+            mise_sha256: eecd59f53cb080b368ef9e06c55b26f606a88f0f7a6494576d059204cd632c83
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@fc42bcc7ddbf51124c30f95a877a0c5168a3bfde
         with:
-          version: v2026.11.10
+          version: v2026.12.7
           sha256: ${{ matrix.mise_sha256 }}
           install_args: rust just chezmoi
           cache: false
