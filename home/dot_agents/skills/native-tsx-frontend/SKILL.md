@@ -50,7 +50,7 @@ Read [input methods](references/input-methods.md) for the three signals to check
 
 Load a chart library or an in-browser database only on the routes that use it.
 Split each such route with TanStack Router's [`lazyRouteComponent`](https://tanstack.com/router/latest/docs/api/router/lazyRouteComponentFunction), so the entry page never fetches the library.
-Put a table of the same values beside every chart.
+Put a table of the same values beside every chart, as its [long description](https://www.w3.org/WAI/tutorials/images/complex/).
 Serve an in-browser engine and every extension it loads from the page's own origin, and seal the engine once it holds the data.
 Read [heavy views](references/heavy-views.md) for Observable Plot in React, a sealed DuckDB-Wasm, and the test that proves the split.
 
