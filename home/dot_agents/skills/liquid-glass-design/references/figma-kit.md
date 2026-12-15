@@ -23,6 +23,15 @@ Give a screen frame its mode instead of drawing a second palette.
 The kit's accent resolves to system blue.
 Bind each accent paint to one local variable that refers to the chosen system color.
 
+## macOS kit
+
+These notes describe the kit named macOS 27 on 2026-11-22.
+The kit composes a window from slots: `Windows - Composed` takes the window's content in its `Content Area` slot, `Sidebars - Composed` takes rows in its `Items` slot, and `Form` takes rows in its `Rows` slot.
+Fill those slots with kit instances instead of drawing a window.
+`Trailing Accessories` holds each row control as a variant, such as a pop-up button, a stepper, a switch, and a text field.
+The kit holds a center-biased slider, which SwiftUI draws through the `neutralValue` argument of `Slider` from macOS 26.0.
+Draw a kit variant only after finding the SwiftUI declaration that draws it, and record the declaration in the local component's description.
+
 ## File structure
 
 Keep the project's own layer thin.
@@ -42,6 +51,14 @@ A dark copy of a screen lost its instance overrides when its mode changed.
 Copy the text, the visibility, and the properties from the light frame again after the change.
 The dark keyboard rendered the wrong keys through the interface, so keyboard states stayed light.
 An instance of the scroll edge effect arrived at 200 by 200 points and needed the width of the screen.
+
+A frame that a script creates starts with a white fill.
+Clear the fill of each layout frame, so the kit's window and grouped backgrounds show through, and check the dark frame for white patches.
+Text that a script creates starts in Inter.
+Apply a kit text style or set SF Pro before writing the characters, and search the file for Inter before review.
+The macOS kit's `Trailing Accessories` switch drew its knob outside the track when a script set it to Off.
+A local switch row component that places the kit's switch at mini size replaced it.
+A sheet built from the kit kept a fixed height after a resize, so set its vertical sizing back to hug the content.
 
 Figma's [rate limits](https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/) give some seats a monthly allowance of read calls.
 A Collab seat on an education plan received 20 a month.
