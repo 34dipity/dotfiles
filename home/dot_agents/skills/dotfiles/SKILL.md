@@ -33,6 +33,9 @@ Use `domyjob run` from the intended checkout for the current source snapshot, an
 Preview the affected targets in the host's native chezmoi context, and apply only the intended paths and setup actions.
 Name individual files or use `chezmoi diff --recursive` for a directory preview.
 A nonrecursive directory diff can omit changed files.
+Run chezmoi through the source's `mise` pin, because a source state can require a newer chezmoi than the global one.
+In [`chezmoi status`](https://www.chezmoi.io/reference/commands/status/), an `M` in the first column marks a target changed since chezmoi last wrote it.
+Leave such locally edited targets out of an apply that brings stale files up to the source, and report them.
 Install shared skills through the scoped installer, and verify the canonical files and native client discovery entries on every affected host.
 Keep temporary snapshot paths out of permanent aliases, service configuration, and command entry points.
 Never turn a focused change into a full profile apply, bootstrap, system provisioning, or remote agent dispatch.
