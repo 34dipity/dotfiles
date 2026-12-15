@@ -1,9 +1,11 @@
 {
-  "revision": "ac714c6b6327eae78695f84607da4597509c7e97e1f4770213aac0f88fed0e9e",
+  "revision": "02345abd07dab854cab142ba9731fe21a6c00020f585aa8dcc5965c01f4c7ee8",
   "outcome": "implemented",
-  "reason": "The user asked for a reusable slide-creation skill after building a timed internship talk. The method fixes the script before the slides, keeps each spoken slide to the words the presenter says, closes the argument in the main part, and moves details into an appendix that the audience can read in advance. Verification compares slide phrases with the script, times a reading, checks page counters and speaker notes, and repeats reviews from distinct viewpoints. Figma Slides specifics stay in a conditional reference.\nPersonal references now name the user without changing scope, authorization, or technical ownership.",
+  "reason": "The skill separates manuscript reasoning from projected emphasis and keeps claim hierarchy, factual scope, incident selection, draft comparison, pacing, and synchronization in focused references. The method preserves script-only requests and user-approved voice, treats sparse composition as a scoped preference, and records observed Figma failures without presenting them as universal API guarantees. Review scenarios cover unfamiliar methods, corrected automation boundaries, and a shared foundation with no invented incident.",
   "evidence": [
     "home/dot_agents/skills/presentation-decks/SKILL.md",
+    "home/dot_agents/skills/presentation-decks/references/argument-and-script.md",
+    "home/dot_agents/skills/presentation-decks/references/projection-and-pacing.md",
     "home/dot_agents/skills/presentation-decks/references/figma-slides.md"
   ],
   "revisit": null

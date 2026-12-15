@@ -221,7 +221,8 @@ fn a_color_outside_the_palette_or_an_illegible_pair_fails() {
     let colors = palette(&data).unwrap();
     let dump = json!({
         "kitty.conf": {"contents": "foreground #C0CAF5\nbackground #1a1b26\nurl #73daca\n"},
-        "notes.md": {"contents": "issue #123 and &#123456; and #1a1b26ff stay out"}
+        "notes.md": {"contents": "issue #123 and &#123456; and #1a1b26ff stay out"},
+        ".agents/skills/look/references/tokens.md": {"contents": "--mist: #f1eff5;"}
     });
     let refusals = strays("linux", &dump, &colors);
     assert_eq!(refusals.len(), 1, "{refusals:?}");

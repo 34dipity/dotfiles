@@ -40,6 +40,7 @@ Don't claim an implementation or external process passed without the correspondi
 
 Establish acceptance criteria before the first interface change, covering the complete affected journey, pages, responsive states, and failure outcomes.
 For browser interfaces, read [web interface evaluation](references/web-interface-evaluation.md) to derive measurable criteria and review applicability.
+For bookmark libraries, file browsers, and object lists, also read [familiar object navigation](references/familiar-object-navigation.md).
 Keep source minima, stronger personal preferences, empirical observations, and semantic judgments distinct.
 Use the project's required records and check output without creating a parallel evidence inventory.
 Use the complete criteria to find omissions before requesting visual feedback.

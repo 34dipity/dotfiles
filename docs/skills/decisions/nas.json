@@ -1,7 +1,7 @@
 {
-  "revision": "59dd5c26bbc0f4e7fcf6c47c1e4dec9f9fdc24359283f46d050773a98e25279a",
+  "revision": "11755127f70a976c2fca49c36cef5567a45dbd872e6d230fff0e5ea346f5b832",
   "outcome": "implemented",
-  "reason": "Keep independent archive verification and restoration separate from local cache cleanup.\nThe tool bindings are part of the catalog revision, and inventory tests reject missing coverage, changed pins, and incompatible profiles.",
+  "reason": "Keep independent archive verification and restoration separate from local cache cleanup. The revision adds a separate read-only session without file caching for the readback of a macOS share, so a local cache never stands in for the remote copy. The tool bindings are part of the catalog revision, and inventory tests reject missing coverage, changed pins, and incompatible profiles.",
   "evidence": [
     "home/dot_agents/skills/nas/SKILL.md",
     "home/dot_agents/skills/nas/references/synology-drive.md",
