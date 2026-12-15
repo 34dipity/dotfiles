@@ -49,6 +49,21 @@ pub fn apalache_version() -> &'static str {
         .expect("the Quint image Dockerfile names its Apalache release")
 }
 
+/// The major release of Node.js that the image's `Dockerfile` builds on.
+///
+/// # Panics
+///
+/// Panics when the compiled-in `Dockerfile` names no Node.js base image, which the image tests refuse.
+#[must_use]
+pub fn node_major() -> &'static str {
+    include_str!("../proofs/quint/Dockerfile")
+        .lines()
+        .find_map(|line| line.strip_prefix("FROM docker.io/library/node:"))
+        .and_then(|tag| tag.split_once('-'))
+        .map(|(major, _)| major)
+        .expect("the Quint image Dockerfile names its Node.js base image")
+}
+
 /// The directory that defines the image of the Quint obligations.
 pub const IMAGE_DIRECTORY: &str = "xtask/proofs/quint";
 

@@ -906,6 +906,10 @@ fn the_quint_image_pins_quint_its_apalache_and_every_base_by_digest() {
     assert!(definition.contains("sha256sum.txt"));
     assert!(definition.contains(&format!("ENV QUINT_HOME={}\n", xtask::quint::QUINT_HOME)));
     assert!(definition.contains("${QUINT_HOME}/apalache-dist-${APALACHE_VERSION}/apalache"));
+    assert!(definition.contains(&format!(
+        "FROM docker.io/library/node:{}-",
+        xtask::quint::node_major()
+    )));
     for line in definition.lines().filter(|line| line.starts_with("FROM ")) {
         assert!(line.contains("@sha256:"), "{line}");
     }
