@@ -1,5 +1,5 @@
 # The offline host of the Alloy obligations, which `just proofs` runs with `--network none`.
-FROM docker.io/library/eclipse-temurin:21-jre@sha256:6685f53f44eb3e4878625c6995e05384066e9d400df2eb18fcc7888740492ec7
+FROM docker.io/library/eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
 
 # The release publishes no checksum file, so this file pins the digest of the jar the release serves.
 ARG ALLOY_VERSION=6.2.0

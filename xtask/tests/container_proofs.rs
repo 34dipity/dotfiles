@@ -910,6 +910,10 @@ fn the_quint_image_pins_quint_its_apalache_and_every_base_by_digest() {
         "FROM docker.io/library/node:{}-",
         xtask::quint::node_major()
     )));
+    assert!(definition.contains(&format!(
+        "FROM docker.io/library/eclipse-temurin:{}-jre@",
+        xtask::quint::java_major()
+    )));
     for line in definition.lines().filter(|line| line.starts_with("FROM ")) {
         assert!(line.contains("@sha256:"), "{line}");
     }
@@ -947,6 +951,10 @@ fn the_alloy_image_pins_alloy_and_its_base_by_digest() {
         xtask::alloy::ALLOY_VERSION
     )));
     assert!(definition.contains("ADD --checksum=sha256:${ALLOY_SHA256}"));
+    assert!(definition.contains(&format!(
+        "FROM docker.io/library/eclipse-temurin:{}-jre@",
+        xtask::alloy::java_major()
+    )));
     for line in definition.lines().filter(|line| line.starts_with("FROM ")) {
         assert!(line.contains("@sha256:"), "{line}");
     }

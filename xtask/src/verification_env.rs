@@ -221,6 +221,10 @@ fn component(tool: &str, expected: &str, output: Result<Output>) -> Component {
     component_with(tool, expected, output, version_matches)
 }
 
+fn java_component(major: &str, output: Result<Output>) -> Component {
+    component("Java", &format!("{major}."), output)
+}
+
 fn kani_component(output: Result<Output>) -> Component {
     component_with(
         "Kani",
@@ -446,7 +450,7 @@ fn doctor_backend(root: &Path, backend: Backend) -> Environment {
                 command(&["lean", "--version"]),
             )],
             Backend::Alloy => vec![
-                component("Java", "21.", command(&["java", "--version"])),
+                java_component(crate::alloy::java_major(), command(&["java", "--version"])),
                 component(
                     "Alloy",
                     crate::alloy::ALLOY_VERSION,
@@ -461,7 +465,7 @@ fn doctor_backend(root: &Path, backend: Backend) -> Environment {
                         &format!("v{}.", crate::quint::node_major()),
                         command(&["node", "--version"]),
                     ),
-                    component("Java", "21.", command(&["java", "--version"])),
+                    java_component(crate::quint::java_major(), command(&["java", "--version"])),
                     component(
                         "Quint",
                         crate::quint::quint_version(),
