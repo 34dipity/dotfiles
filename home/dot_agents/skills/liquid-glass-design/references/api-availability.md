@@ -13,6 +13,8 @@ An attribute names a release as `iOS 27.0` or as `anyAppleOS 27.0`, so search fo
 The glass API starts here: `glassEffect`, `GlassEffectContainer`, `glassEffectID`, `glassEffectUnion`, and the `glass` and `glassProminent` button styles.
 The button roles `confirm` and `close` start here, with `navigationSubtitle`, `ToolbarSpacer`, and `DefaultToolbarItem`.
 The same release adds `tabBarMinimizeBehavior`, `tabViewBottomAccessory`, `searchToolbarBehavior`, `scrollEdgeEffectStyle`, and `backgroundExtensionEffect`.
+`Slider` takes a `neutralValue` from release 26.0 on every platform, which draws the center-biased slider of Apple's kits.
+Apple's documentation listed that argument on 2026-11-22.
 
 ## First available in release 27.0
 

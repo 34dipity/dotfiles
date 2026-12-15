@@ -47,6 +47,23 @@ Run that audit in the passes at the largest text size, and refuse `lineLimit`, `
 Text without an element belongs to the system where a screen shows a chart axis, a calendar, or the screen under a sheet.
 Accept such text on those screens by name, and give each chart mark a spoken label and value.
 
+## macOS
+
+These observations come from Xcode 27.2 on macOS 27.2 on 2026-11-22, in a SwiftUI app with a `NavigationSplitView`, lists, and grouped forms.
+With `continueAfterFailure` off, the first unhandled report ends the test, so each run showed one report.
+Turn it on during the audit and back off afterward to see every report of a screen at once.
+
+The audit of System Settings in its Sound and Appearance panes reported unlabeled groups, unlabeled slider value indicators, pop-up buttons without an action, and an unlabeled outline.
+The app got the same four kinds on its own screens.
+Accept the first three by element type and audit type, and label the app's own lists with `accessibilityLabel`, because a list can carry a label.
+The unlabeled groups in the app were the groups around a split view and its columns, and the section headers of a list.
+A list also got a parent and child mismatch for the section header it pinned at its top edge, and scrolling moved that report to the newly pinned header.
+Match a header by its single text inside a list's frame, and a split view group by the frames read before the audit, rather than accepting every group.
+
+The screenshot that the audit attached showed the whole display with other apps and desktop widgets.
+Keep result bundles out of commits, issues, and pull requests, and share window screenshots instead.
+System Settings opens a pane through a URL such as `x-apple.systempreferences:com.apple.Sound-Settings.extension`, which a test can pass to `NSWorkspace` before activating the app.
+
 ## Probe of a system app
 
 Before accepting a report, run the same audit on one of Apple's apps that uses the same components.

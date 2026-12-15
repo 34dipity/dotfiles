@@ -29,5 +29,15 @@ Check locked dependencies with maintained [RustSec tooling](https://github.com/r
 Record its revision or digest so every contributor checks the same input.
 Enforce dependency source, license, and version policy when the project's distribution or threat boundary requires it.
 Treat current advisory freshness as a separate observation, and never report a cached snapshot as a current audit.
+If Git protection blocks the updater's hard reset of an advisory cache, leave a dirty shared cache intact.
+For public dependencies, run the project gate with a fresh task-owned `CARGO_HOME` so the updater can clone its database without resetting an existing checkout.
+Use a fresh cache for each command that fetches advisories.
+The normal dependency check and full project gate passed with a fresh cache for each run on 2026-11-11.
+If a check must reuse its registry cache, clone the official RustSec database into a task-owned cache and fetch the current index and standard-library replacement data with `cargo deny fetch index std-replacement`.
+Use the project's policy with only `advisories.db-path` changed, verify that configuration difference, and run the checks with `cargo deny --offline` using the fresh inputs.
+The [cargo-deny configuration](https://embarkstudios.github.io/cargo-deny/checks/advisories/cfg.html) defines the cache path and offline freshness limit.
+Keep the clone revision and fetch result in the normal check output.
+Report the default updater's failure and the equivalent check's result.
+
 For input-heavy APIs, maintain bounded property or fuzz checks with preserved seeds and minimized regressions.
 Use `mutation-testing` to establish that important assertions detect representative broken behavior.
