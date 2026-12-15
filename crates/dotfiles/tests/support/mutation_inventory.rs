@@ -36,7 +36,7 @@ fn function_bodies(source: &str) -> Result<BTreeMap<String, String>> {
             syn::Item::Impl(implementation) if !test_only(&implementation.attrs) => {
                 let ty = implementation.self_ty.to_token_stream();
                 let owner = match &implementation.trait_ {
-                    Some((_, interface, _)) => {
+                    Some((interface, _)) => {
                         format!("<impl {} for {ty}>", interface.to_token_stream())
                     }
                     None => ty.to_string(),
@@ -110,7 +110,7 @@ pub fn module_methods(source: &str) -> Result<BTreeSet<String>> {
         {
             continue;
         }
-        let (_, interface, _) = item.trait_.context("module visitor has no trait")?;
+        let (interface, _) = item.trait_.context("module visitor has no trait")?;
         let owner = format!(
             "<impl {} for {}>",
             interface.to_token_stream(),

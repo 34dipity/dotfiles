@@ -98,6 +98,30 @@ fn a_metric_refuses_a_regression_and_an_unrecorded_improvement() {
 }
 
 #[test]
+fn unsafe_sites_count_each_unsafe_item_and_no_safe_foreign_function() {
+    let scope = tempfile::tempdir().unwrap();
+    for directory in ["crates", "xtask"] {
+        fs::create_dir_all(scope.path().join(directory)).unwrap();
+    }
+    for (source, sites) in [
+        ("fn plain() {}", 0),
+        ("unsafe fn declared() {}", 1),
+        ("fn block() { unsafe { call() } }", 1),
+        ("unsafe trait Marker {}", 1),
+        ("unsafe impl Marker for Type {}", 1),
+        ("unsafe extern \"C\" { safe fn checked(); }", 0),
+        ("unsafe extern \"C\" { unsafe fn raw(); }", 1),
+    ] {
+        fs::write(scope.path().join("crates/sites.rs"), source).unwrap();
+        assert_eq!(
+            xtask::obligations::unsafe_sites(scope.path()).unwrap(),
+            sites,
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn an_exemption_needs_a_closed_reason_its_evidence_and_a_reconsideration() {
     let found = exemption(
         "Exempt as no-decision: maps a key. Evidence: `crates/rules/src/a_rules.rs::tests::keys`. Reconsider when it branches.",
