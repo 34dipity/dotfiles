@@ -202,6 +202,7 @@ struct Target<'a> {
     verb: &'a str,
     arguments: &'a [String],
     api: bool,
+    release: bool,
 }
 
 /// A decoded publication request whose file inputs still require an external read.
@@ -460,7 +461,39 @@ fn api_target(arguments: &[String]) -> Option<Target<'_>> {
         verb: "api",
         arguments,
         api: true,
+        release: false,
     })
+}
+
+fn release_target(arguments: &[String]) -> Result<Option<Target<'_>>> {
+    let Some(verb) = arguments.first() else {
+        return Ok(None);
+    };
+    if matches!(
+        verb.as_str(),
+        "help"
+            | "--help"
+            | "-h"
+            | "view"
+            | "list"
+            | "download"
+            | "upload"
+            | "verify"
+            | "verify-asset"
+    ) {
+        return Ok(None);
+    }
+    ensure!(
+        matches!(verb.as_str(), "create" | "edit"),
+        "GitHub command has no supported body contract"
+    );
+    Ok(Some(Target {
+        channel: prose::Channel::Document,
+        verb,
+        arguments: &arguments[1..],
+        api: false,
+        release: true,
+    }))
 }
 
 fn target(arguments: &[String]) -> Result<Option<Target<'_>>> {
@@ -487,12 +520,8 @@ fn target(arguments: &[String]) -> Result<Option<Target<'_>>> {
         }
         break;
     }
-    if group == "release"
-        && arguments
-            .get(index)
-            .is_some_and(|verb| matches!(verb.as_str(), "view" | "list" | "upload" | "download"))
-    {
-        return Ok(None);
+    if group == "release" {
+        return release_target(&arguments[index..]);
     }
     // pr-workflow publishes stacks, so an agent may only read a stack or drop its local tracking.
     if group == "stack" {
@@ -562,6 +591,7 @@ fn target(arguments: &[String]) -> Result<Option<Target<'_>>> {
         verb,
         arguments: &arguments[index + 1..],
         api: false,
+        release: false,
     }))
 }
 
@@ -625,6 +655,15 @@ fn publication_input(target: &Target<'_>, index: &mut usize) -> Result<ArgumentI
     if target.api {
         return api_input(target.arguments, index);
     }
+    if target.release {
+        if let Some(text) = option(target.arguments, index, "--notes", Some("-n"))? {
+            return Ok(ArgumentInput::Body(Input::Text(text)));
+        }
+        if let Some(path) = option(target.arguments, index, "--notes-file", Some("-F"))? {
+            return Ok(ArgumentInput::Body(Input::File { path, json: false }));
+        }
+        return Ok(ArgumentInput::Unmatched);
+    }
     if let Some(text) = option(target.arguments, index, "--body", Some("-b"))? {
         return Ok(ArgumentInput::Body(Input::Text(text)));
     }
@@ -684,6 +723,66 @@ fn metadata_option(arguments: &[String], index: &mut usize) -> Result<Option<&'s
     Ok(None)
 }
 
+fn release_metadata_option(target: &Target<'_>, index: &mut usize) -> Result<Option<&'static str>> {
+    let options = match target.verb {
+        "create" => ["--discussion-category", "--notes-start-tag", "--target"].as_slice(),
+        "edit" => ["--discussion-category", "--tag", "--target"].as_slice(),
+        _ => [].as_slice(),
+    };
+    for long in options {
+        if option(target.arguments, index, long, None)?.is_some() {
+            return Ok(Some(long));
+        }
+    }
+    Ok(None)
+}
+
+fn release_metadata_flag(target: &Target<'_>, argument: &str) -> bool {
+    if matches!(argument, "-d" | "-p") {
+        return true;
+    }
+    let (name, value) = argument
+        .split_once('=')
+        .map_or((argument, None), |(name, value)| (name, Some(value)));
+    let supported = match target.verb {
+        "create" => matches!(
+            name,
+            "--draft" | "--fail-on-no-commits" | "--latest" | "--prerelease" | "--verify-tag"
+        ),
+        "edit" => matches!(
+            name,
+            "--draft" | "--latest" | "--prerelease" | "--verify-tag"
+        ),
+        _ => false,
+    };
+    supported && (value.is_none() || matches!(value, Some("true" | "false")))
+}
+
+fn consume_release_metadata(
+    target: &Target<'_>,
+    argument: &str,
+    index: &mut usize,
+    implicit: &mut bool,
+) -> Result<bool> {
+    if !target.release {
+        return Ok(false);
+    }
+    if release_metadata_option(target, index)?.is_some() {
+        if target.verb == "edit" {
+            *implicit = false;
+        }
+        return Ok(true);
+    }
+    if release_metadata_flag(target, argument) {
+        if target.verb == "edit" {
+            *implicit = false;
+        }
+        *index += 1;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 fn reject_implicit_source(argument: &str) -> Result<()> {
     ensure!(
         !matches!(
@@ -695,11 +794,39 @@ fn reject_implicit_source(argument: &str) -> Result<()> {
                 | "--fill"
                 | "--fill-first"
                 | "--fill-verbose"
+                | "--generate-notes"
+                | "--notes-from-tag"
                 | "--recover"
         ),
         "GitHub body depends on an editor, generated text, or recovery input"
     );
     Ok(())
+}
+
+fn consume_pr_flag(
+    target: &Target<'_>,
+    argument: &str,
+    review_approval: &mut bool,
+    review_comment: &mut bool,
+) -> bool {
+    if target.api || target.release {
+        return false;
+    }
+    match target.verb {
+        "review" if matches!(argument, "-a" | "--approve") => {
+            *review_approval = true;
+            true
+        }
+        "review" if matches!(argument, "-c" | "--comment" | "-r" | "--request-changes") => {
+            *review_comment = true;
+            true
+        }
+        "merge" => matches!(
+            argument,
+            "-r" | "--rebase" | "-m" | "--merge" | "-s" | "--squash"
+        ),
+        _ => false,
+    }
 }
 
 fn inputs(target: &Target<'_>) -> Result<Vec<Input>> {
@@ -742,31 +869,12 @@ fn body_inputs(target: &Target<'_>) -> Result<Vec<Input>> {
             ArgumentInput::Metadata => continue,
             ArgumentInput::Unmatched => {}
         }
-        if !target.api {
-            if target.verb == "review" && matches!(argument.as_str(), "-a" | "--approve") {
-                review_approval = true;
-                index += 1;
-                continue;
-            }
-            if target.verb == "review"
-                && matches!(
-                    argument.as_str(),
-                    "-c" | "--comment" | "-r" | "--request-changes"
-                )
-            {
-                review_comment = true;
-                index += 1;
-                continue;
-            }
-            if target.verb == "merge"
-                && matches!(
-                    argument.as_str(),
-                    "-r" | "--rebase" | "-m" | "--merge" | "-s" | "--squash"
-                )
-            {
-                index += 1;
-                continue;
-            }
+        if consume_pr_flag(target, argument, &mut review_approval, &mut review_comment) {
+            index += 1;
+            continue;
+        }
+        if consume_release_metadata(target, argument, &mut index, &mut implicit)? {
+            continue;
         }
         if let Some(long) = metadata_option(target.arguments, &mut index)? {
             if target.verb == "edit" && long != "--repo" {
@@ -1180,10 +1288,8 @@ mod tests {
     }
 
     #[test]
-    fn release_description_changes_and_unknown_operations_remain_refused() {
+    fn release_deletions_and_unknown_operations_remain_refused() {
         for verb in [
-            "create",
-            "edit",
             "delete",
             "delete-asset",
             "unknown",
@@ -1230,6 +1336,76 @@ mod tests {
             [Body::Text { text, .. }] if text == "The release passed its checks.\n"
         ));
         Ok(())
+    }
+
+    #[test]
+    fn release_notes_use_a_literal_checked_source() -> Result<()> {
+        let request = decode(&[
+            "gh",
+            "release",
+            "create",
+            "v1.2.3",
+            "--draft",
+            "--verify-tag",
+            "--title",
+            "'tool 1.2.3'",
+            "--notes-file",
+            "notes.md",
+            "artifact.zip",
+        ])?
+        .expect("release publication");
+        assert_eq!(request.channel, prose::Channel::Document);
+        assert!(
+            matches!(&request.inputs[..], [Input::File { path, json: false }] if path == "notes.md")
+        );
+
+        let request = decode(&[
+            "gh",
+            "release",
+            "edit",
+            "v1.2.3",
+            "--notes",
+            "'The release is ready.'",
+        ])?
+        .expect("release publication");
+        assert!(
+            matches!(&request.inputs[..], [Input::Text(text)] if text == "The release is ready.")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn release_operations_without_authored_prose_need_no_body() -> Result<()> {
+        for arguments in [
+            vec!["gh", "release"],
+            vec!["gh", "release", "--help"],
+            vec!["gh", "release", "view", "v1.2.3"],
+            vec!["gh", "release", "list"],
+            vec!["gh", "release", "download", "v1.2.3"],
+            vec!["gh", "release", "verify", "v1.2.3"],
+            vec!["gh", "release", "verify-asset", "v1.2.3", "artifact.zip"],
+            vec!["gh", "release", "upload", "v1.2.3", "artifact.zip"],
+        ] {
+            assert!(decode(&arguments)?.is_none(), "{arguments:?}");
+        }
+        let request = decode(&["gh", "release", "edit", "v1.2.3", "--draft=false"])?
+            .expect("release metadata update");
+        assert!(request.inputs.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn implicit_or_destructive_release_commands_remain_refused() {
+        for arguments in [
+            vec!["gh", "release", "create", "v1.2.3"],
+            vec!["gh", "release", "create", "v1.2.3", "--generate-notes"],
+            vec!["gh", "release", "create", "v1.2.3", "--notes-from-tag"],
+            vec!["gh", "release", "edit", "v1.2.3"],
+            vec!["gh", "release", "delete", "v1.2.3"],
+            vec!["gh", "release", "delete-asset", "v1.2.3", "artifact.zip"],
+        ] {
+            assert!(decode(&arguments).is_err(), "{arguments:?}");
+        }
     }
 
     #[test]
