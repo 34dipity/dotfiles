@@ -1,9 +1,10 @@
 {
-  "revision": "c6b3b282d007bf414f942e93ee6ff6d0031ab0d6c14ad5bf2ca5640ea91110e4",
+  "revision": "a8e8aeb7ed530266afbc1d75f314349b90e9325a98563c7b885598cd46bfb8c3",
   "outcome": "implemented",
-  "reason": "The skill reviews applicability across the affected journey, source conditions, observable requirements, and semantic judgments. A browser reference covers reading, controls, responsive behavior, and proposal boundaries without requiring a parallel evidence submission. Primary-source recommendations keep their normative status under the user's stronger completion policy.\nPersonal references now name the user without changing scope, authorization, or technical ownership.",
+  "reason": "Primary-source conditions distinguish underlined prose links, grouped navigation, and native disclosures. A new reference covers names, hierarchy, metadata, and pointer actions for object libraries. Browser end-to-end tests exercise the affected journey and rendered states, and regression fixtures match the controls present in the interface. Primary-source recommendations keep their normative status under the stronger completion policy of the user.",
   "evidence": [
     "home/dot_agents/skills/source-bound-interface-design/SKILL.md",
+    "home/dot_agents/skills/source-bound-interface-design/references/familiar-object-navigation.md",
     "home/dot_claude/skills/symlink_source-bound-interface-design",
     "home/.chezmoitemplates/partials/agent_policy",
     "docs/agent-instruction-audit.md",

@@ -19,6 +19,9 @@ Organize information by its actual relationships and the decisions the reader ne
 Use headings, lists, definition lists, and groups with matching semantics instead of concatenating structured data into repeated strings.
 Keep repeated facts consistent through a shared model.
 Make the primary action, prerequisites, costs, and resulting state clear.
+Keep enough guidance for a person entering an empty screen to recognize the primary action.
+Use examples or short instructions when the task needs them, and keep examples separate from saved user content.
+Preserve familiar navigation, control placement, and exits instead of hiding every secondary action inside nested disclosures.
 Default reading interfaces to one column, especially on narrow screens.
 Extra width alone doesn't justify parallel cards, independent reading paths, or columns of metadata.
 Keep a table when the data relationships require its rows and columns.
@@ -47,29 +50,47 @@ Remove ornamental badges, decorative symbols, and visual effects that communicat
 Keep selected, inactive, error, and focus states explicit through text, typography, boundaries, or shape instead of color or fading.
 Keep labels readable and focus indicators visible.
 
+Choose link decoration by role and context using the [link and disclosure criteria](../source-bound-interface-design/references/web-interface-evaluation.md#links-and-disclosures).
+Keep prose links recognizable before hover or focus, and underline the label without extending the line across its icon or gap.
+Give navigation links and disclosure controls distinct visible cues.
+
 ## Copy
 
-Use the literal service or artifact name as the primary heading.
+Make the primary heading identify the current task, content, or location.
+Repeat a product name only when the surrounding window or navigation doesn't identify it.
 Write short labels that name the content, operation, or state.
 Exclude slogans, poetic hero copy, vague promises, motivational language, and decorative introductory text.
 Add explanatory text only when it helps the reader understand the information or make a concrete decision.
 Treat icons and imagery as communication, and use them only when their meaning is clear.
-Pair icons with visible labels for browser interfaces unless a governing source supports a necessary exception.
+Use visible labels for unfamiliar actions.
+Familiar controls can use a named icon in its conventional position when the task and primary guidance support it.
+The [W3C close-button example](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA14#example-1-a-close-button-in-a-dialog) uses a top-right × with `aria-label="Close"`.
 Keep an icon and its label in one interactive target, and hide a redundant decorative icon from assistive technology.
-An icon never substitutes for readable wording or information structure.
+Apply the user's rule that every interactive control has a meaningful icon.
+Use an adjacent icon for fields and editing surfaces that can't contain one.
+Native checkboxes, radio buttons, and media controls can supply their own recognizable icon.
+An icon alone doesn't explain an unfamiliar operation or repair unclear information structure.
+For object lists, the user's default is a recognizable type icon beside every entry's name.
+Use familiar folder and link icons, and keep the link icon while a site image is missing, loading, or invalid.
+Reserve consistent icon space across rows instead of generating initials or numbers that can resemble counts.
+The user applies the per-entry icon default to object lists.
+Form labels and prose use icons when their task calls for them.
 Cite the primary sources in `source-bound-interface-design` for structure, form controls, accessibility behavior, and copy.
 
 ## Verification
 
 Inspect desktop and narrow layouts with the primary task visible immediately.
+Exercise starting from an empty state, the first complete action, cancellation, and return to in-progress work without relying on an explanation outside the interface.
+For writing interfaces, exercise long text, line wrapping, composition, and scrolling with the actual input position visible.
 Review the full task, information relationships, visible labels, action outcomes, and relevant states using the source requirements.
 Check text resizing, text spacing, keyboard focus, and target size for browser interfaces.
 Applicable requirements remain mandatory even when a palette scanner can't check them.
-When implementing a browser interface, add design assertions to the project's required check command and its existing browser tests.
+When implementing a browser interface, run end-to-end browser tests through the project's required check command.
+Include design assertions and actual interactions in those tests.
 Inspect parsed style sheet rules and computed styles, including relevant states and pseudo-elements.
 Reject authored colors other than black and white, gradients, shadows, partial opacity, filters, and blending.
 Run prohibited fixtures and a valid black-and-white fixture to check that the scanner rejects each prohibited style and accepts the valid example.
-Require the primary heading to name the service.
+Confirm that the primary heading identifies the task or location without redundant branding.
 Use native object properties for other artifact formats and state any inspection limit.
 
 Don't test screenshots for exactly two pixel values, because text antialiasing creates intermediate pixels.
