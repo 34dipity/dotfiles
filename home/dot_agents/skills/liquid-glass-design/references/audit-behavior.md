@@ -55,7 +55,9 @@ Turn it on during the audit and back off afterward to see every report of a scre
 
 The audit of System Settings in its Sound and Appearance panes reported unlabeled groups, unlabeled slider value indicators, pop-up buttons without an action, and an unlabeled outline.
 The app got the same four kinds on its own screens.
-Accept the first three by element type and audit type, and label the app's own lists with `accessibilityLabel`, because a list can carry a label.
+Accept a slider value indicator or pop-up button report only for a standard SwiftUI control that the test names by its identifier.
+A custom control with the same defect then still fails.
+Label the app's own lists with `accessibilityLabel`, because a list can carry a label.
 The unlabeled groups in the app were the groups around a split view and its columns, and the section headers of a list.
 A list also got a parent and child mismatch for the section header it pinned at its top edge, and scrolling moved that report to the newly pinned header.
 Match a header by its single text inside a list's frame, and a split view group by the frames read before the audit, rather than accepting every group.
