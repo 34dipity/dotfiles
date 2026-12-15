@@ -13,6 +13,6 @@
 		"typescript": "7.0.2"
 	},
 	"patchedDependencies": {
-		"@opencode/ai@2.3.2": "xtask/patches/opencode-ai-exact-optional-properties.patch"
+		"@opencode/ai@2.5.1": "xtask/patches/opencode-ai-exact-optional-properties.patch"
 	}
 }
