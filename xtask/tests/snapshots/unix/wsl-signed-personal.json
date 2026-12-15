@@ -153,7 +153,7 @@
     {"mode":"0644","path":".agents/skills/macos-platform-guidelines/references/verification-and-distribution.md","sha256":"7814b59d1c07875f5fb525b0dcbf37860dae4950181c82f9f4bd9a512a9738e6","type":"file"},
     {"mode":"0755","path":".agents/skills/mise","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/mise/SKILL.md","sha256":"f8200da784ac44ef800a8a591e3eeb07cfcceefb2c4138c8deb8546a6a0ec7eb","type":"file"},
-    {"mode":"0644","path":".agents/skills/mise/tools.toml","sha256":"5edb4cc8c525f13914391c0080d8d2be48ea8fc6ed10cabeba741c0914fbeec9","type":"file"},
+    {"mode":"0644","path":".agents/skills/mise/tools.toml","sha256":"5469eb47be1dfdbd03debf8fc5808fbefb27fb5e7f2f8395e8a27b225a79c926","type":"file"},
     {"mode":"0755","path":".agents/skills/monochrome-design","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/monochrome-design/SKILL.md","sha256":"669185d67eeaa5b73369a045f58593ae47200a816ef995ad1f796af5eb3c9b4d","type":"file"},
     {"mode":"0755","path":".agents/skills/multi-machine","sha256":null,"type":"dir"},
@@ -671,7 +671,7 @@
     {"mode":"0755","path":".local/bin/session-reaper","sha256":"e28971aa410fd798cb50414c6591d3f68cf919cf5ff94ae52b6fafbe55c0c7bb","type":"file"}
   ],
   "scripts": [
-    {"condition":"always","phase":"before","position":0,"sha256":"7ec62b892f1ac69bad8f07d4cfce951271102a2404600bbd1c8480db66ff562d","target":".chezmoiscripts/unix/00-mise.sh"},
+    {"condition":"always","phase":"before","position":0,"sha256":"11062dfa14e5281453f88e562a5edbe62c7e4348a7982c1873c83ec463992e09","target":".chezmoiscripts/unix/00-mise.sh"},
     {"condition":"always","phase":"before","position":1,"sha256":"18c93726e5cc04bf6abcc0170fca31fb549c3cc49bb64b0642b4dcd7aea297f6","target":".chezmoiscripts/unix/01-runtime.sh"},
     {"condition":"onchange","phase":"before","position":2,"sha256":"6d7ed7f72a136550609bd1e627c210694053116696033e4bb990511bac94d455","target":".chezmoiscripts/unix/02-github.sh"},
     {"condition":"onchange","phase":"after","position":3,"sha256":"f4e4b486576307b96047a2d6e95ddff70d3e094de923f259cfd8a84b93e3100f","target":".chezmoiscripts/unix/05-tools.sh"},
