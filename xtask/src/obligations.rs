@@ -1182,7 +1182,7 @@ impl<'ast> Visit<'ast> for UnsafeSites {
         syn::visit::visit_expr_unsafe(self, block);
     }
     fn visit_signature(&mut self, signature: &'ast syn::Signature) {
-        if signature.unsafety.is_some() {
+        if matches!(signature.safety, syn::Safety::Unsafe(_)) {
             self.0 += 1;
         }
         syn::visit::visit_signature(self, signature);

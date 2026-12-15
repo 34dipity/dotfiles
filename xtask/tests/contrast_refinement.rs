@@ -48,6 +48,7 @@ fn unmodeled_operations_are_refused() {
         ("lighter * MILLIS / darker", "lighter - MILLIS / darker"),
         ("lighter: u64", "lighter: i64"),
         ("FLARE + first", "external::FLARE + first"),
+        ("fn ratio_luminances(", "unsafe fn ratio_luminances("),
     ] {
         assert!(
             translate(&source.replace(before, after)).is_err(),

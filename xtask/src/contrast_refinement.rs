@@ -224,7 +224,7 @@ pub fn translate(source: &str) -> Result<String> {
         let signature = &function.sig;
         ensure!(
             signature.asyncness.is_none()
-                && signature.unsafety.is_none()
+                && matches!(signature.safety, syn::Safety::Default)
                 && signature.abi.is_none()
                 && signature.generics.params.is_empty()
                 && signature.generics.where_clause.is_none()
