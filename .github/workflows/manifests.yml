@@ -21,10 +21,10 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            mise_sha256: b603a4f48563fc379a794d9ea2cf9f709ed276c9141068604cb0c59fa3e674a9
+            mise_sha256: 78c52668fc94bc7e4b82a902f9a192f80296edd7a04990c4ff4da47d174ccdef
           - os: windows-latest
             # mise-action checks the extracted mise.exe, not the zip whose digest versions.toml records for the host installer.
-            mise_sha256: a448e986baedc177173b5f63c81343269eef6fef8e3e916b6151580a80e115aa
+            mise_sha256: a0daf3f9b8db4e7e5ca1dd73df347dd536cecdaf4ec35e9f23418d080b8f9751
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

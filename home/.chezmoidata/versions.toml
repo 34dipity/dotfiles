@@ -10,22 +10,22 @@
 version = "2026.12.6"
 
 [mise.sha256]
-linux-arm64 = "86ef275d541c5243cd20b1c0fcd16810e5f3601113d8db09278d0608617a3833"
-linux-x64 = "b603a4f48563fc379a794d9ea2cf9f709ed276c9141068604cb0c59fa3e674a9"
-macos-arm64 = "3f4ba9d21c6f2170048d0870fd98ab287e04730b76a6fc8e83964d59c80eb704"
-macos-x64 = "7eab8054d301b75dcbd93440ff184bee6864d95799cfdc4a00ce858313b68783"
-windows-x64 = "9dc997718aa70280c344dd197b6d8e2315eef71604a94c24e5e07c2d09489693"
+linux-arm64 = "1ce80ad2b79f13e322c33ae25ecb221b1951fc25c85d5c52a19d05d5d6772395"
+linux-x64 = "78c52668fc94bc7e4b82a902f9a192f80296edd7a04990c4ff4da47d174ccdef"
+macos-arm64 = "ce877812153add3e39f0263480e6f28629fd49716716d6d114759a4cc5232860"
+macos-x64 = "43ddd9877d44137517b23df6a7b12af3f4912544166584eff8a1595804fe4886"
+windows-x64 = "fb7f1e496c64343c94170e21a21a2d8ec944df98930c3b608d043ed4281a85b2"
 
 # The versions of the shared tools on every profile, unless a profile's own `tool_versions` names another.
 [shared_tools.versions]
-shellcheck = "0.11.0"
-shfmt = "3.14.1"
-ruff = "0.17.5"
+shellcheck = "0.12.0"
+shfmt = "3.15.0"
+ruff = "0.17.7"
 biome = "2.6.8"
 actionlint = "1.7.12"
-zizmor = "1.32.0"
+zizmor = "1.33.1"
 taplo = "0.10.0"
-hadolint = "2.15.1"
+hadolint = "2.16.1"
 just = "1.59.0"
 java = "temurin-25"
 rust = "stable"

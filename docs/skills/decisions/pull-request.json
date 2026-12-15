@@ -1,7 +1,7 @@
 {
-  "revision": "4ff369cbd103f84864a86c54d4b132a0a97aea93e1f20a2718b1219c6ddacf47",
+  "revision": "080dd094b7e1e9a8cc96a35aa5000bb30d7986f515f6b53aaa54dc15674287ec",
   "outcome": "implemented",
-  "reason": "Bind the existing PR workflow to GitHub CLI 2.105.0.\nLive repository and issue checks pass with the pinned client.\nThe existing entrypoint retains the conditional authoring references and review requirements.",
+  "reason": "Bind the existing PR workflow to GitHub CLI 2.107.0, whose 2.106.0 predecessor fixes seven security defects.\nLive repository and issue checks pass with the pinned client.\nThe existing entrypoint retains the conditional authoring references and review requirements.",
   "evidence": [
     "docs/adr/merge-after-coderabbit-review-limits.md",
     "docs/adr/scope-contribution-exceptions-to-upstream-sources.md",

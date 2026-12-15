@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The gungraun release of the library, its runner, and the proof image.
-pub const GUNGRAUN_VERSION: &str = "0.20.0";
+pub const GUNGRAUN_VERSION: &str = "0.20.1";
 
 /// The gungraun workspace of the repository, which holds the library and binary benchmarks.
 pub const BENCHES: &str = "benchmarks";

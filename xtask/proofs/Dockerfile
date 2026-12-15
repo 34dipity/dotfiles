@@ -21,7 +21,7 @@ RUN sed -i \
     && apt-get update \
     && apt-get install -y --no-install-recommends valgrind=1:3.19.0-1 \
     && rm -rf /var/lib/apt/lists/* \
-    && cargo install --locked gungraun-runner --version 0.20.0 \
+    && cargo install --locked gungraun-runner --version 0.20.1 \
     && rm -rf /usr/local/cargo/registry
 
 # Miri interprets the pure core's tests for the host and for Windows on the nightly that Kani 0.68.0 pins.

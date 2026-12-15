@@ -2184,7 +2184,7 @@ mod tests {
         "DYLD_FALLBACK_LIBRARY_PATH",
     ];
     const KANI_VERSION: &str = "0.68.0";
-    const RUST_VERSION: &str = "1.100.0";
+    const RUST_VERSION: &str = "1.100.1";
     const BUNDLE_CHANNEL: &str = "nightly-2026-08-21";
     const BUNDLE_RUSTC: &str = "rustc 1.100.0-nightly (8925ea358 2026-08-20)";
     const UNIX_TARGETS: [Target; 4] = [
@@ -2273,8 +2273,8 @@ mod tests {
         let mut components: Vec<_> = CORE_COMPONENTS.into_iter().map(str::to_owned).collect();
         components.extend(["clippy".into(), "rustfmt".into()]);
         let stable = preflight_manifest(
-            "2026-11-12",
-            &format!("{RUST_VERSION} (0ef1bc386 2026-11-09)"),
+            "2026-11-27",
+            &format!("{RUST_VERSION} (20ddd0171 2026-11-25)"),
             &components,
         );
         let nightly_components: Vec<_> = CORE_COMPONENTS
