@@ -76,7 +76,7 @@
     {"mode":"0644","path":".agents/skills/doppler/references/github-actions.md","sha256":"9288dd323fdbf34ac5ad1d605bea6e637ea1ad3d0abdba594f4c1004842052ca","type":"file"},
     {"mode":"0644","path":".agents/skills/doppler/tools.toml","sha256":"2efdffbdecb90e1af2343595a62e82fcf9904e0088a0311391e93345070d34c2","type":"file"},
     {"mode":"0755","path":".agents/skills/dotfiles","sha256":null,"type":"dir"},
-    {"mode":"0644","path":".agents/skills/dotfiles/SKILL.md","sha256":"8e134cae049af55a74f093b3a1bc18356b50a35078cb696b0286518c73bcd420","type":"file"},
+    {"mode":"0644","path":".agents/skills/dotfiles/SKILL.md","sha256":"ddf4583a503a696aded0bd206a5641c8d0f6cb97444aaba9a43abfb150f63905","type":"file"},
     {"mode":"0644","path":".agents/skills/dotfiles/tools.toml","sha256":"21fa6f440c25a56f0dfbaf16feef13fc76e654ad86e70a1646cd7682085cd3ea","type":"file"},
     {"mode":"0755","path":".agents/skills/editorial-assurance","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/editorial-assurance/SKILL.md","sha256":"87c8ed36c9d305acf18198ed4cf752a55060eb46820313a199fcc4f23dd2f8c1","type":"file"},
