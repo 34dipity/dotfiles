@@ -28,5 +28,8 @@ Use `oom-verify` for the read-only check.
 After installation, sign in to the native 1Password app and turn on its SSH agent and CLI integrations in the Developer settings.
 Tailscale enrollment, subnet routes, exit-node selection, and app logins stay manual.
 The desktop tag removes the retired `orca-ide` package and keeps the `orca` screen reader.
-After a native user-profile apply selects Fcitx 5, log out and back in.
+The desktop tag keeps an installed Fcitx 4 runtime and installs its Mozc and Pinyin engines.
+On other hosts, it installs Fcitx 5 with Mozc.
+After a native user profile selects Fcitx 5, log out and back in.
+Run `mise x -- ansible-playbook -i localhost, tests/desktop-input.yml --check` from `ops/` to test both package selections without changing the host.
 See [the Windows VM runbook](runbooks/windows-vm.md) for the VM setup.

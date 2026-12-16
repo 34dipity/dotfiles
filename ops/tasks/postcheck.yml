@@ -34,14 +34,7 @@
   ansible.builtin.assert:
     that: item in ansible_facts.packages
     fail_msg: "{{ item }} is missing; run `ansible-playbook -K site.yml --tags desktop`."
-  loop:
-    - 1password
-    - 1password-cli
-    - code
-    - fcitx5
-    - fcitx5-config-qt
-    - fcitx5-frontend-all
-    - fcitx5-mozc
+  loop: "{{ ['1password', '1password-cli', 'code'] + desktop_input_packages }}"
 
 - name: Confirm retired Orca ADE is absent
   ansible.builtin.assert:
@@ -49,6 +42,7 @@
     fail_msg: orca-ide is still installed; run `ansible-playbook -K site.yml --tags desktop`.
 
 - name: Confirm legacy input method packages are absent
+  when: not desktop_uses_fcitx4
   ansible.builtin.assert:
     that: item not in ansible_facts.packages
     fail_msg: "{{ item }} is still installed; run `ansible-playbook -K site.yml --tags desktop`."
