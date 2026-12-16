@@ -1,0 +1,12 @@
+{
+  "revision": "903e8e0542e2152d29327eaa4e0f9ceeecfd2406c774270c108dd375bc44ae3c",
+  "outcome": "implemented",
+  "reason": "No shared skill said which command or service API answers an operational check, or when a check may open a browser or a desktop window.\nThe skill leaves the captures themselves to screenshots and the choice of an interface for a task to delegation.\nThe foldable simulator stays in the entrypoint because three sentences cover it, and the simulator commands alone fail on it.\nOnly the user can grant a graphical check, so no gate can decide it.",
+  "evidence": [
+    "home/dot_agents/skills/command-line-verification/SKILL.md",
+    "home/dot_claude/skills/symlink_command-line-verification",
+    "home/dot_agents/skills/screenshots/SKILL.md",
+    "home/dot_agents/skills/delegation/SKILL.md"
+  ],
+  "revisit": "Xcode gains a command for the hinge angle, or a gate can tell a requested graphical check from an unrequested one."
+}

@@ -1,0 +1,19 @@
+{
+  "revision": "fcc37bd4f822d9bcf057b64f43aaab399bff4b32ebf243dc3c69ed574cd8a24d",
+  "outcome": "implemented",
+  "reason": "Editorial-assurance covers prose of every kind, and no shared skill covered an article that investigates a question or reads an incident report.\nThe skill adds the roles of headings, the path from an observed fact to a conclusion, the removal of editorial asides, and the proofread of figures.\nIt leaves drawing and export to diagram-explanations, so one skill holds those rules.\nThe two references hold the reconstruction of an incident and the tests of a causal explanation, with a primary source beside each method.\nThese rules judge meaning, so a review applies them after the prose gate passes.",
+  "evidence": [
+    "home/dot_agents/skills/exploratory-technical-writing/SKILL.md",
+    "home/dot_agents/skills/exploratory-technical-writing/references/incident-reconstruction.md",
+    "home/dot_agents/skills/exploratory-technical-writing/references/incident-controls.md",
+    "home/dot_claude/skills/symlink_exploratory-technical-writing",
+    "home/dot_agents/skills/editorial-assurance/SKILL.md",
+    "home/dot_agents/skills/diagram-explanations/SKILL.md"
+  ],
+  "revisit": "An article of another kind needs rules that contradict these, or diagram-explanations changes how it handles incident figures.",
+  "size": {
+    "outcome": "keep",
+    "reason": "Every article passes through headings, reasoning, asides, and the proofread, so the entrypoint keeps them together.\nThe methods that only an incident needs already live in two references.",
+    "revisit": null
+  }
+}
