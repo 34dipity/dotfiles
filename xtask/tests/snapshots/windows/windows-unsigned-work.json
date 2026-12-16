@@ -655,7 +655,7 @@
     {"mode":"0644","path":"AppData/Local/lazygit/config.yml","sha256":"46cc7bd2d4a088d78977074d9dac9b646e7f071a4d305efaaac0209db7a7d5f2","type":"file"},
     {"mode":"0755","path":"AppData/Roaming","sha256":null,"type":"dir"},
     {"mode":"0755","path":"AppData/Roaming/alacritty","sha256":null,"type":"dir"},
-    {"mode":"0644","path":"AppData/Roaming/alacritty/alacritty.toml","sha256":"2ef032158c4de22aa0ab1c4505ef57891939df276a9910f31f536ce7036f0ad8","type":"file"},
+    {"mode":"0644","path":"AppData/Roaming/alacritty/alacritty.toml","sha256":"820670d0b62026a726248e8749054451e7bbe7a05c89683e6a5e8ce9055fcfca","type":"file"},
     {"mode":"0755","path":"AppData/Roaming/herdr","sha256":null,"type":"dir"},
     {"mode":"0644","path":"AppData/Roaming/herdr/config.toml","sha256":"199592df825b9a7ea6de9ea9ab94eb45e583ac0a9ff7a3b7d0e0fedec797830e","type":"file"},
     {"mode":"0700","path":"Documents","sha256":null,"type":"dir"},
