@@ -129,29 +129,34 @@
       Pin: origin "packages.microsoft.com"
       Pin-Priority: 9999
 
+- name: Identify the installed input method runtime
+  ansible.builtin.package_facts:
+    manager: apt
+
 - name: Install desktop applications, input method, and runtime dependencies
   become: true
-  ansible.builtin.apt:
-    name:
+  vars:
+    desktop_applications:
       - 1password
       - 1password-cli
       - code
       - debsig-verify
       - desktop-file-utils
-      - fcitx5
-      - fcitx5-config-qt
-      - fcitx5-frontend-all
-      - fcitx5-mozc
       - ffmpeg
       - fontconfig
       - im-config
       - unzip
       - xdg-utils
+  ansible.builtin.apt:
+    name: "{{ desktop_applications + desktop_input_packages }}"
     state: present
     update_cache: true
+    force_apt_get: true
+    fail_on_autoremove: true
 
 # Fcitx 5's Mozc package still uses fcitx-mozc-data, so keep that shared data package while removing the Fcitx 4 runtime and the duplicate IBus Mozc engine.
 - name: Remove legacy input method packages
+  when: not desktop_uses_fcitx4
   become: true
   ansible.builtin.apt:
     name:
