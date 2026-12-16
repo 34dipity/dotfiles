@@ -3,3 +3,9 @@ nix_version: "2.35.2"
 nix_sha256:
   x86_64: 0c3960a9792331a22081c3c7a5d8465db9b17c50b3acdf18587fa4c6f2cb1158
   aarch64: 4d0302a2910f5eec1c33b8deef634f04899a75737e7001ec49908d003ae5efda
+
+# Fcitx 5 frontends can coexist with the Fcitx 4 runtime.
+desktop_uses_fcitx4: "{{ 'fcitx-bin' in ansible_facts.packages }}"
+desktop_input_packages: >-
+  {{ ['fcitx-bin', 'fcitx-mozc', 'fcitx-pinyin'] if desktop_uses_fcitx4
+     else ['fcitx5', 'fcitx5-config-qt', 'fcitx5-frontend-all', 'fcitx5-mozc'] }}

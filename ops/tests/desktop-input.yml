@@ -1,0 +1,29 @@
+---
+- name: Check input packages for existing and fresh desktops
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../group_vars/all.yml
+  tasks:
+    - name: Keep the installed runtime even when both generations have frontend packages
+      vars:
+        ansible_facts:
+          packages: "{{ item.installed }}"
+      ansible.builtin.assert:
+        that:
+          - desktop_uses_fcitx4 == item.preserve
+          - desktop_input_packages == item.expected
+      loop:
+        - installed: [fcitx-bin, fcitx-pinyin, fcitx5-frontend-all]
+          preserve: true
+          expected: &shared [fcitx-bin, fcitx-mozc, fcitx-pinyin]
+        - installed: *shared
+          preserve: true
+          expected: *shared
+        - installed: [fcitx5, fcitx-mozc-data]
+          preserve: false
+          expected: &default [fcitx5, fcitx5-config-qt, fcitx5-frontend-all, fcitx5-mozc]
+        - installed: []
+          preserve: false
+          expected: *default

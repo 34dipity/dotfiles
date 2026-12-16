@@ -28,7 +28,7 @@
       ansible.builtin.import_tasks: tasks/base.yml
       tags: [base]
 
-    - name: Desktop developer tools (VS Code, 1Password, Fcitx 5, and terminal dependencies)
+    - name: Desktop developer tools (VS Code, 1Password, Fcitx, and terminal dependencies)
       ansible.builtin.import_tasks: tasks/desktop.yml
       tags: [desktop]
 
