@@ -38,6 +38,8 @@ const USER_ADDRESS_PATH: &str = "styles/Dotfiles/UserAddress.yml";
 const USER_ADDRESS_SOURCE: &str =
     include_str!("../../../home/dot_config/prose/styles/Dotfiles/UserAddress.yml");
 
+/// The textlint installations of source checkouts under the user's cache folder, which macOS doesn't clean by age as it does the temporary folder.
+const TEXTLINT_CACHE: &str = "dotfiles/prose-textlint";
 /// The digest digits that name a cached textlint installation.
 const CACHE_DIGEST_DIGITS: usize = 16;
 /// Git's shortest default abbreviation of a commit hash.
@@ -156,17 +158,16 @@ impl Bundle {
     ///
     /// # Errors
     ///
-    /// Returns an error when reading the pinned textlint lockfile fails.
+    /// Returns an error when the system reports no user directory or reading the pinned textlint lockfile fails.
     pub fn source(root: &Path) -> Result<Self> {
         let config = root.join(SOURCE_CONFIG);
         let lock = fs::read(config.join("textlint/bun.lock"))
             .context("read the pinned textlint lockfile")?;
         let digest = hex(&Sha256::digest(&lock));
         Ok(Self {
-            textlint: std::env::temp_dir().join(format!(
-                "dotfiles-prose-textlint-{}",
-                &digest[..CACHE_DIGEST_DIGITS]
-            )),
+            textlint: platform::home::cache_home(&home()?)
+                .join(TEXTLINT_CACHE)
+                .join(&digest[..CACHE_DIGEST_DIGITS]),
             config,
             vale: None,
             bun: None,
@@ -1976,6 +1977,22 @@ mod runtime_tests {
             toml::from_str(&fs::read_to_string(runtime.path().join(COPYEDIT_TOOLS))?)?;
         assert!(copyedit.uv.is_some_and(|path| path.is_file()));
         assert!(copyedit.xh.is_some_and(|path| path.is_file()));
+        Ok(())
+    }
+
+    #[test]
+    fn each_lockfile_keeps_its_textlint_packages_in_the_user_cache() -> Result<()> {
+        let cache = platform::home::cache_home(&home()?);
+        let mut directories = std::collections::BTreeSet::new();
+        for lock in ["first lockfile", "second lockfile"] {
+            let root = tempfile::tempdir()?;
+            let package = root.path().join(SOURCE_CONFIG).join("textlint");
+            fs::create_dir_all(&package)?;
+            fs::write(package.join("bun.lock"), lock)?;
+            let textlint = Bundle::source(root.path())?.textlint;
+            assert!(textlint.starts_with(&cache), "{}", textlint.display());
+            assert!(directories.insert(textlint));
+        }
         Ok(())
     }
 }
