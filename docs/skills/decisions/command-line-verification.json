@@ -1,7 +1,7 @@
 {
-  "revision": "903e8e0542e2152d29327eaa4e0f9ceeecfd2406c774270c108dd375bc44ae3c",
+  "revision": "3456d840779213329a32c0bcfbf9e4d5cd71947f7b4f283b3bf8449c581cc23b",
   "outcome": "implemented",
-  "reason": "No shared skill said which command or service API answers an operational check, or when a check may open a browser or a desktop window.\nThe skill leaves the captures themselves to screenshots and the choice of an interface for a task to delegation.\nThe foldable simulator stays in the entrypoint because three sentences cover it, and the simulator commands alone fail on it.\nOnly the user can grant a graphical check, so no gate can decide it.",
+  "reason": "No shared skill said which command or service API answers an operational check, or when a check may open a browser or a desktop window.\nA table names one command for each common check, and each command ran on 2026-12-16 before it entered the table.\nThe skill leaves captures to screenshots and the choice of an interface for a task to delegation.\nThe foldable simulator stays in the entrypoint because a few sentences cover it, and the simulator commands alone fail on it.\nOnly the user can grant a graphical check, so no gate can decide it.",
   "evidence": [
     "home/dot_agents/skills/command-line-verification/SKILL.md",
     "home/dot_claude/skills/symlink_command-line-verification",

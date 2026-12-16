@@ -51,7 +51,7 @@
     {"mode":"0644","path":".agents/skills/coderabbit/references/finishing-touches.md","sha256":"67b9dc8802f8ca8d5677dc7abe339945123245669a84867a6e439eb70757b515","type":"file"},
     {"mode":"0644","path":".agents/skills/coderabbit/tools.toml","sha256":"7a4e133b57af06ca7de2aa19888d20e84a9ba49875fa19b4425b79f004a82861","type":"file"},
     {"mode":"0755","path":".agents/skills/command-line-verification","sha256":null,"type":"dir"},
-    {"mode":"0644","path":".agents/skills/command-line-verification/SKILL.md","sha256":"866d96fbe70fcf85db1339637e1c1bbb73206c2e1c75aa14398ddfc1f0937abb","type":"file"},
+    {"mode":"0644","path":".agents/skills/command-line-verification/SKILL.md","sha256":"22041465d3a979e848b4a92cdcffe36e66892fc3b35506706f702e6893303829","type":"file"},
     {"mode":"0755","path":".agents/skills/concise-source","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/concise-source/SKILL.md","sha256":"6790181f675e539913ac8aea5af3d858851abc2b5ce68f146a5343c7920a7e3e","type":"file"},
     {"mode":"0755","path":".agents/skills/decision-naming","sha256":null,"type":"dir"},

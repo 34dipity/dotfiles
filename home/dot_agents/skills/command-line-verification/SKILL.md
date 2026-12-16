@@ -8,7 +8,18 @@ description: >-
 # Command-line verification
 
 Use the project's maintained commands and the provider's documented CLI or API to inspect the intended resource.
-Check a deployment through its public protocol, an app bundle through its metadata and signature, and user workflows through the project's automated tests.
+Verify user workflows through the project's automated tests.
+Where the project has no command of its own, start from these:
+
+| Check | Command |
+| --- | --- |
+| Domain record | `doggo DOMAIN TYPE @NAMESERVER` |
+| Deployment | `xh --headers --follow URL` |
+| macOS app signature | `codesign --verify --strict --verbose=2 APP` |
+| macOS app metadata | `plutil -p APP/Contents/Info.plist` |
+| GitHub repository setting | `gh api repos/OWNER/REPO` |
+
+For another service, read the setting back through the CLI or API that the provider documents.
 Capture a requested simulator screenshot with the test runner or the simulator command, as [screenshots](../screenshots/SKILL.md) describes.
 
 Open a browser, inspect a desktop window, or automate a graphical session only when the user explicitly requests that graphical check.
@@ -18,5 +29,6 @@ Name the exact operation and the access it needs, keep credentials in the projec
 ## Foldable simulator
 
 Change the simulated hinge angle of iPhone Duo with the [hinge CLI](https://github.com/artemnovichkov/hinge/tree/v0.3.1), because `simctl` and `devicectl` offer no command for it.
-Capture the display that shows the app with `hinge screenshot FILE`.
+The active display can switch up to 2.5 seconds after the angle changes, so wait until `hinge posture` names the expected display.
+Then capture that display with `hinge screenshot FILE`.
 A foldable has two displays, so `xcrun simctl io DEVICE screenshot` fails until `--display` names one.
