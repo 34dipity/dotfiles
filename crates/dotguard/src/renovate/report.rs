@@ -196,6 +196,7 @@ fn parse_inner(
         .and_then(Value::as_object)
         .ok_or_else(|| invalid("repositories.local.packageFiles", "expected an object"))?;
     let records = dependency_records(managers)?;
+    let packages = super::workspace::packages(managers);
     let bindings =
         super::cargo::bind(&records, found).map_err(|reason| invalid("Cargo workspace", reason))?;
     let mut updates = Vec::new();
@@ -210,17 +211,10 @@ fn parse_inner(
         let skip = skip(dependency);
         let facts = LookupFacts {
             skip,
-            selection: if dependency.current_value.is_some()
-                || dependency.current_digest.is_some()
-                || dependency.locked_version.is_some()
-            {
-                VersionSelection::Present
-            } else {
-                VersionSelection::Absent
-            },
+            selection: selection(dependency),
             updates: !dependency.updates.is_empty(),
             warnings: !dependency.warnings.is_empty(),
-            covered: covered(&records, record, found),
+            covered: covered(&records, &packages, record, found),
         };
         match lookup_evidence(facts) {
             LookupEvidence::Missing => {
@@ -425,6 +419,17 @@ pub(super) fn skip(dependency: &Dependency) -> LookupSkip {
     }
 }
 
+const fn selection(dependency: &Dependency) -> VersionSelection {
+    if dependency.current_value.is_some()
+        || dependency.current_digest.is_some()
+        || dependency.locked_version.is_some()
+    {
+        VersionSelection::Present
+    } else {
+        VersionSelection::Absent
+    }
+}
+
 fn lookup_failure(dependency: &Dependency) -> &'static str {
     match dependency.skip_reason.as_deref() {
         Some("invalid-value") => "invalid-value",
@@ -439,7 +444,12 @@ fn lookup_failure(dependency: &Dependency) -> &'static str {
     }
 }
 
-fn covered(records: &[Record], record: &Record, found: Option<&super::Found>) -> bool {
+fn covered(
+    records: &[Record],
+    packages: &[super::workspace::Package],
+    record: &Record,
+    found: Option<&super::Found>,
+) -> bool {
     let dependency = &record.dependency;
     if !dependency.updates.is_empty() || !dependency.warnings.is_empty() {
         return false;
@@ -469,6 +479,7 @@ fn covered(records: &[Record], record: &Record, found: Option<&super::Found>) ->
         || covered_backend(records, record, found)
         || super::ci_pin::covers(records, record, found)
         || super::tarball::covers(records, record, found)
+        || super::workspace::covers(packages, record)
 }
 
 fn matrix_input(value: &str) -> bool {
