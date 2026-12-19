@@ -1,7 +1,7 @@
 {
-  "revision": "76657f47edc348783ce204573e965e9c5fb8b1fc5bb7111ea3b530e94867a04a",
+  "revision": "737d4817d0dee3c2ebd49068bbd4055a3b51fe6a56bbeb66758507ca2f65d418",
   "outcome": "implemented",
-  "reason": "Keep TDD and project verification authoritative, preserve stage-specific check timing, and provide an explicit execution runner without mandatory parallel plans or detailed task submissions.",
+  "reason": "Require test doubles to act on received values, fixtures to run shipped settings, and a check of every output variant, because a telephone server sent an unusable address while its call tests, proofs, and fuzz targets passed.",
   "evidence": [
     "home/dot_agents/skills/development-assurance/SKILL.md",
     "home/dot_agents/skills/development-assurance/references/verification-contract.md",

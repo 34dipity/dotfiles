@@ -31,6 +31,9 @@ Genuine semantic or empirical boundaries need checked, justified alternatives.
 Use `mutation-testing` for affected behavior when the project requires it or the user requests it, and complete its full inventory at the project's release gate.
 Use `resource-coordination` before a campaign that occupies a shared machine.
 Keep mocks faithful to the external contract, and check on the real system what a mock leaves unproven.
+Make a test double act on each address, identifier, and token that the system under test sends it, and fail on an unusable value.
+Run the shipped setting in a fixture, and compare any value that isolation forces you to replace.
+Declare what each boundary may send and check every output variant, because core proofs and input fuzzing leave outputs unchecked.
 Coverage percentages, snapshots of internal structure, repeated green runs, and a successful compile never stand in for the promised behavior.
 
 Use structured typed errors and trace events with stable operation or correlation identities, explicit phases and outcomes, and causal context.
