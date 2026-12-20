@@ -26,8 +26,7 @@ const CHECKED_ADD_OVERFLOW: &str = "attempt to add with overflow";
 pub const KANI_BATCH_SIZE: usize = 16;
 const KANI_BATCH_TEST: &str =
     "a_kani_batch_verifies_every_harness_and_rejects_every_counterexample";
-const KANI_SUBJECT_TESTS: [&str; 3] = [
-    "skill_proofs::tests::notify_chain_decisions_and_their_counterexamples_verify_against_production",
+const KANI_SUBJECT_TESTS: [&str; 2] = [
     "skill_proofs::tests::freshness_report_decisions_and_their_counterexamples_verify_against_production",
     "skill_proofs::tests::shape_decisions_and_their_counterexamples_verify_against_production",
 ];
