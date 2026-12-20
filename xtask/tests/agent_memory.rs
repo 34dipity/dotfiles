@@ -963,7 +963,8 @@ fn claude_settings_drop_spoken_handlers_and_keep_foreign_ones() {
     }
 }
 
-fn codex_notify_fixtures() -> (Vec<String>, Vec<Vec<String>>) {
+/// Each `notify` command of a host with the command that applying the profile leaves.
+fn codex_notify_cases() -> Vec<(Vec<String>, Option<Vec<String>>)> {
     let dotfiles = vec![
         "/synthetic/.local/bin/dotfiles".to_owned(),
         "notifications".into(),
@@ -990,35 +991,51 @@ fn codex_notify_fixtures() -> (Vec<String>, Vec<Vec<String>>) {
             wrap(app.clone(), "--previous-notify", &deep)
         };
     }
+    let words = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
+    let plain = words("plain-notifier argument");
+    let kept = |command: Vec<String>| (command.clone(), Some(command));
+    let mut trailing = wrap(app.clone(), "--previous-notify", &dotfiles);
+    trailing.push("--".into());
     let mut cases = vec![
-        Vec::new(),
-        dotfiles.clone(),
-        app.clone(),
-        third.clone(),
-        wrap(app.clone(), "--previous-notify", &dotfiles),
-        wrap(dotfiles.clone(), "--forward-notify", &app),
-        vec![
-            app[0].clone(),
-            "turn-ended".into(),
-            "--previous-notify".into(),
-            serde_json::to_string(&dotfiles).unwrap(),
-            "--".into(),
-        ],
-        wrap(dotfiles.clone(), "--forward-notify", &third),
-        wrap(
-            app.clone(),
-            "--previous-notify",
-            &wrap(dotfiles.clone(), "--forward-notify", &third),
+        kept(Vec::new()),
+        (dotfiles.clone(), None),
+        (
+            words(r"C:\bin\dotfiles.exe notifications agent codex"),
+            None,
         ),
-        wrap(
+        kept(app.clone()),
+        kept(third.clone()),
+        (
+            wrap(app.clone(), "--previous-notify", &dotfiles),
+            Some(app.clone()),
+        ),
+        (
+            wrap(dotfiles.clone(), "--forward-notify", &app),
+            Some(app.clone()),
+        ),
+        (trailing, Some([app.clone(), words("--")].concat())),
+        (
+            wrap(dotfiles.clone(), "--forward-notify", &third),
+            Some(third.clone()),
+        ),
+        (
+            wrap(
+                app.clone(),
+                "--previous-notify",
+                &wrap(dotfiles.clone(), "--forward-notify", &plain),
+            ),
+            Some(wrap(app.clone(), "--previous-notify", &plain)),
+        ),
+        kept(wrap(
             third.clone(),
             "--previous-notify",
             &wrap(app.clone(), "--previous-notify", &third),
-        ),
-        vec!["dotfiles".into(), "unrelated-command".into()],
-        vec!["--forward-notify".into(), "[]".into()],
-        vec!["x".into(); 33],
-        deep,
+        )),
+        kept(words("dotfiles unrelated-command")),
+        kept(words("mydotfiles notifications agent codex")),
+        kept(words("--forward-notify []")),
+        kept(vec!["x".into(); 33]),
+        (deep, Some(app.clone())),
     ];
     for invalid in [
         "bad-json",
@@ -1033,27 +1050,42 @@ fn codex_notify_fixtures() -> (Vec<String>, Vec<Vec<String>>) {
         "\u{c}[]",
         "[]",
     ] {
-        cases.push(wrap(
-            app.clone(),
-            "--previous-notify",
-            &[
-                "third-notifier".into(),
-                "--forward-notify".into(),
-                invalid.into(),
-            ],
-        ));
+        let tail = ["--forward-notify".to_owned(), invalid.to_owned()];
+        cases.push((dotfiles.iter().chain(&tail).cloned().collect(), None));
+        let broken: Vec<String> = plain.iter().chain(&tail).cloned().collect();
+        cases.push(kept(wrap(app.clone(), "--previous-notify", &broken)));
     }
     for json in [
         r#"["\ud83d\ude00"]"#,
         r#"["\uD83D\uDE00"]"#,
         r#"["\u0041\t\b\f\r\n\\\"\/"]"#,
     ] {
-        cases.push(vec![
+        cases.push(kept(vec![
             app[0].clone(),
             "turn-ended".into(),
             "--previous-notify".into(),
             json.into(),
-        ]);
+        ]));
     }
-    (app, cases)
+    cases
+}
+
+#[test]
+fn codex_notify_loses_only_the_spoken_link() {
+    for profile in ["mac", "linux", "windows", "wsl"] {
+        for (previous, expected) in codex_notify_cases() {
+            let host = format!("notify = {}\n", serde_json::to_string(&previous).unwrap());
+            let rendered = render_merged(
+                profile,
+                "dot_codex/modify_config.toml",
+                ".codex/config.toml",
+                &host,
+            );
+            let parsed: toml::Value = toml::from_str(&rendered).unwrap();
+            let actual: Option<Vec<String>> = parsed
+                .get("notify")
+                .map(|notify| notify.clone().try_into().unwrap());
+            assert_eq!(actual, expected, "{profile}: {previous:?}");
+        }
+    }
 }
