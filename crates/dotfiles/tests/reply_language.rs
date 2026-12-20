@@ -348,6 +348,10 @@ fn commands_that_nushell_misreads_return_to_the_agent() -> Result<()> {
     let misread = [
         ("echo a\nls \"$HOME/x\"", 4, "Nushell.Expansion"),
         ("ls $((1 + 2))", 3, "Nushell.Expansion"),
+        ("ls \"$(date)\"", 3, "Nushell.Substitution"),
+        ("cargo build && cargo test", 3, "Nushell.List"),
+        ("export A=1", 3, "Nushell.Declaration"),
+        ("if true; then ls; fi", 3, "Nushell.Compound"),
     ];
     let (command, ..) = misread[0];
     let payload = input("claude", reply("sh", command), false);

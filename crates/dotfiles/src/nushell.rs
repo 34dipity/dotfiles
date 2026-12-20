@@ -3,7 +3,9 @@
 use crate::lint_hook::shell_syntax_tree;
 use anyhow::Result;
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
+use rules::nushell_rules::{Form, Node, advice, misread};
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::path::Path;
 
 const CONFIGURATION: &str = ".config/nushell/config.nu";
@@ -39,24 +41,28 @@ fn blocks(reply: &str) -> Vec<Block> {
     blocks
 }
 
-fn expansions(node: &Value, lines: &mut Vec<u64>) {
-    if let Some("ParamExp" | "ArithmExp") = node.get("Type").and_then(Value::as_str) {
-        lines.extend(node.pointer("/Pos/Line").and_then(Value::as_u64));
-    }
+fn walk(node: &Value, forms: &mut BTreeSet<(u64, Form)>) {
+    let text = |name| node.get(name).and_then(Value::as_str).unwrap_or_default();
+    let line = node.pointer("/Pos/Line").and_then(Value::as_u64);
+    let syntax = Node::Syntax {
+        kind: text("Type"),
+        operator: text("Op"),
+    };
+    forms.extend(line.zip(misread(syntax)));
     match node {
-        Value::Object(fields) => fields.values().for_each(|value| expansions(value, lines)),
-        Value::Array(nodes) => nodes.iter().for_each(|node| expansions(node, lines)),
+        Value::Object(fields) => fields.values().for_each(|value| walk(value, forms)),
+        Value::Array(nodes) => nodes.iter().for_each(|node| walk(node, forms)),
         _ => {}
     }
 }
 
-fn lines(text: &str) -> Result<Vec<u64>> {
-    let mut lines = Vec::new();
-    expansions(
+fn forms(text: &str) -> Result<BTreeSet<(u64, Form)>> {
+    let mut forms = BTreeSet::new();
+    walk(
         &serde_json::from_str(&shell_syntax_tree(text)?)?,
-        &mut lines,
+        &mut forms,
     );
-    Ok(lines)
+    Ok(forms)
 }
 
 /// The corrections for the shell blocks of a reply on a host whose user works in Nushell.
@@ -67,9 +73,12 @@ pub fn reasons(home: &Path, reply: &str) -> Vec<String> {
     }
     let mut reasons = Vec::new();
     for block in blocks(reply) {
-        for line in lines(&block.text).unwrap_or_default() {
+        for (line, form) in forms(&block.text).unwrap_or_default() {
             let line = block.line as u64 + line;
-            reasons.push(format!("Reply line {line}: Nushell.Expansion: Nushell refuses `$NAME` and leaves it as text inside double quotes, so write the value."));
+            reasons.push(format!(
+                "Reply line {line}: Nushell.{form:?}: {}",
+                advice(form)
+            ));
         }
     }
     reasons
