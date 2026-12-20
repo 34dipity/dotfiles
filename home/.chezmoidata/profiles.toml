@@ -13,3 +13,4 @@ native = ["mac", "linux", "windows"]
 desktop = ["mac", "linux"]
 # Linux hosts that run systemd user units.
 systemd = ["linux", "wsl"]
+every = ["mac", "linux", "windows", "wsl"]

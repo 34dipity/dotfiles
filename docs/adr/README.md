@@ -73,13 +73,13 @@
 | [2026-10-13 Require every fixed proof partition in hosted CI](require-every-fixed-proof-partition-in-hosted-ci.md) | superseded | [2026-10-19](native-verification-with-lightweight-ci.md) |
 | [2026-10-13 Retain Miri sysroots with fresh interpretation](retain-miri-sysroots-with-fresh-interpretation.md) | amended | [2026-10-20](proof-verdicts-never-depend-on-time.md) |
 | [2026-10-13 Route CodeRabbit by current PR importance](route-coderabbit-by-current-pr-importance.md) | amended | [2026-10-20](keep-workflow-evidence-local.md), [2026-10-26](require-pr-review-by-repository-policy.md) |
-| [2026-10-13 Speak fixed development events through an optional desktop queue](speak-fixed-development-events-through-an-optional-desktop-queue.md) | amended | [2026-10-14](report-optional-notification-failures-with-fixed-warnings.md) |
+| [2026-10-13 Speak fixed development events through an optional desktop queue](speak-fixed-development-events-through-an-optional-desktop-queue.md) | superseded | [2026-10-14](report-optional-notification-failures-with-fixed-warnings.md), [2026-12-21](remove-the-spoken-development-notifications.md) |
 | [2026-10-13 Validate Renovate reports before classifying freshness](validated-renovate-reports.md) | proposed |  |
 | [2026-10-14 Partition Cargo artifacts by physical source root](partition-cargo-artifacts-by-physical-source-root.md) | proposed |  |
-| [2026-10-14 Report optional notification failures with fixed warnings](report-optional-notification-failures-with-fixed-warnings.md) | proposed |  |
+| [2026-10-14 Report optional notification failures with fixed warnings](report-optional-notification-failures-with-fixed-warnings.md) | superseded | [2026-12-21](remove-the-spoken-development-notifications.md) |
 | [2026-10-15 Prove portable component scans with erased witnesses](prove-portable-component-scans-with-erased-witnesses.md) | amended | [2026-10-20](proof-verdicts-never-depend-on-time.md) |
 | [2026-10-16 Evaluate fixed parser domains before symbolic selection](finite-shell-parser-ctfe.md) | amended | [2026-10-20](proof-verdicts-never-depend-on-time.md) |
-| [2026-10-17 Run spoken Git commands in the matching policy companion](isolate-spoken-git-in-the-matching-companion.md) | proposed |  |
+| [2026-10-17 Run spoken Git commands in the matching policy companion](isolate-spoken-git-in-the-matching-companion.md) | amended | [2026-12-21](remove-the-spoken-development-notifications.md) |
 | [2026-10-19 Bind inherited Renovate Cargo records to committed workspace metadata](cargo-workspace-renovate-bindings.md) | proposed |  |
 | [2026-10-19 Make native verification authoritative and keep hosted CI lightweight](native-verification-with-lightweight-ci.md) | amended | [2026-10-19](optional-native-verification-before-publication.md), [2026-10-20](gate-pull-requests-that-skip-local-hooks.md), [2026-10-22](run-heavy-verification-at-the-release-gate.md) |
 | [2026-10-19 Make native verification optional before publication](optional-native-verification-before-publication.md) | amended | [2026-10-20](gate-pull-requests-that-skip-local-hooks.md), [2026-10-22](run-heavy-verification-at-the-release-gate.md) |
@@ -162,3 +162,4 @@
 | [2026-12-08 Keep dirty paths selected across local selections](keep-dirty-paths-selected-across-local-selections.md) | proposed |  |
 | [2026-12-08 Run heavy verifiers only on explicit invocation](run-heavy-verifiers-only-on-explicit-invocation.md) | accepted |  |
 | [2026-12-19 Accept pnpm declarations without a registry release](accept-pnpm-declarations-without-a-registry-release.md) | proposed |  |
+| [2026-12-21 Remove the spoken development notifications](remove-the-spoken-development-notifications.md) | accepted |  |

@@ -925,21 +925,13 @@ pub fn conform(profile: &str, dump: &Value, contracts: &mut [Contract]) -> Resul
 }
 
 /// Checks every rendered target of one profile and returns the shell targets it checked.
-pub(crate) fn rendered(
-    root: &Path,
-    dump: &Value,
-    directory: &Path,
-    speech: &crate::profile_snapshot::PreparedSpeech,
-) -> Result<Vec<String>> {
+pub(crate) fn check_rendered(root: &Path, dump: &Value, directory: &Path) -> Result<Vec<String>> {
     let targets = dump.as_object().context("profile dump must be a mapping")?;
     fs::create_dir(directory)?;
     let mut shells = Vec::new();
     let mut powershell = Vec::new();
     for (index, (name, target)) in targets.iter().enumerate() {
         if target["type"] != "file" && target["type"] != "script" {
-            continue;
-        }
-        if speech.contains(name) {
             continue;
         }
         let contents = target["contents"]
@@ -1781,29 +1773,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_pcm_allowance_keeps_ordinary_text_encoding_closed() {
+    fn a_rendered_target_with_broken_text_encoding_is_refused() {
         let scope = tempfile::tempdir().unwrap();
-        let speech = crate::profile_snapshot::rendered_speech(
-            scope.path(),
-            &serde_json::json!({}),
-            |_| unreachable!(),
-        )
-        .unwrap();
         for (index, contents) in ["missing newline", "\u{feff}text\n"].iter().enumerate() {
             let dump = serde_json::json!({"ordinary.txt": {"type": "file", "contents": contents}});
-            assert!(
-                rendered(
-                    scope.path(),
-                    &dump,
-                    &scope.path().join(format!("bad-{index}")),
-                    &speech
-                )
-                .is_err()
-            );
+            let directory = scope.path().join(format!("bad-{index}"));
+            assert!(check_rendered(scope.path(), &dump, &directory).is_err());
         }
         let dump = serde_json::json!({"ordinary.txt": {"type": "file", "contents": "valid UTF-8 日本語\n"}});
         assert_eq!(
-            rendered(scope.path(), &dump, &scope.path().join("valid"), &speech).unwrap(),
+            check_rendered(scope.path(), &dump, &scope.path().join("valid")).unwrap(),
             Vec::<String>::new()
         );
     }

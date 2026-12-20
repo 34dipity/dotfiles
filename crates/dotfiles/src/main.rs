@@ -96,11 +96,6 @@ enum Commands {
         #[command(subcommand)]
         request: codex_hooks::Request,
     },
-    /// Fixed Japanese desktop notifications, independent of experimental skill maintenance.
-    Notifications {
-        #[command(subcommand)]
-        action: dotfiles::notifications::Action,
-    },
     /// Remind agents to verify work, check reply prose, or explicitly inspect repository verification gaps.
     Assure {
         point: dotfiles::assure::AgentPoint,
@@ -372,7 +367,6 @@ fn run(mut cli: Cli) -> Result<()> {
         Commands::IssueGuard => std::process::exit(dotfiles::issue_guard::hook()?),
         Commands::LintHook => std::process::exit(dotfiles::lint_hook::run()?),
         Commands::CodexHooks { request } => std::process::exit(codex_hooks::run(request)?),
-        Commands::Notifications { action } => dotfiles::notifications::run(action)?,
         Commands::Assure { point, language } => assure(point, language)?,
         Commands::Upstream { request } => upstream(request)?,
         Commands::Health { session } => health(session)?,
@@ -525,7 +519,6 @@ fn agent_hook() -> Option<&'static str> {
         "claude-timing" => Some("claude-timing"),
         "issue-guard" => Some("issue-guard"),
         "lint-hook" => Some("lint-hook"),
-        "notifications" => Some("notifications"),
         "assure" => Some("assure"),
         "health" if session => Some("health"),
         _ => None,

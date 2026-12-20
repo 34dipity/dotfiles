@@ -64,12 +64,9 @@ Unrelated handlers remain in their existing groups.
 {{- $_ := set $hooks "Stop" (concat (dig "Stop" (list) $hooks) (list (dict "hooks" (list $hold)))) -}}
 {{- end -}}
 {{- $managed := dict "autoMemoryEnabled" false "hooks" $hooks -}}
-{{- $notify := dict "type" "command" "command" (printf "%s notifications agent claude" (includeTemplate "partials/sh_quote" (joinPath .chezmoi.homeDir $tool))) "timeout" 1 "async" true -}}
-{{- $groups := includeTemplate "partials/without_runtime_handlers" (dict "groups" (dig "Notification" (list) $hooks) "suffixes" (list " notifications agent claude")) | fromJson -}}
-{{- $_ := set $hooks "Notification" (concat $groups (list (dict "matcher" "permission_prompt|idle_prompt|elicitation_dialog" "hooks" (list $notify)))) -}}
-{{- range $event := list "UserPromptSubmit" "PostToolUse" "PostToolUseFailure" -}}
-{{- $groups := includeTemplate "partials/without_runtime_handlers" (dict "groups" (dig $event (list) $hooks) "suffixes" (list " notifications agent claude")) | fromJson -}}
-{{- $_ := set $hooks $event (concat $groups (list (dict "hooks" (list $notify)))) -}}
+{{- range $event := list "Notification" "UserPromptSubmit" "PostToolUse" "PostToolUseFailure" -}}
+{{-   $groups := includeTemplate "partials/without_runtime_handlers" (dict "groups" (dig $event (list) $hooks) "suffixes" (list " notifications agent claude")) | fromJson -}}
+{{-   if $groups -}}{{- $_ := set $hooks $event $groups -}}{{- else -}}{{- $_ := unset $hooks $event -}}{{- end -}}
 {{- end -}}
 {{- range $key, $value := (includeTemplate "partials/claude_settings" . | fromJson) -}}
 {{-   if or (eq $key "permissions") (eq $key "autoMemoryEnabled") -}}

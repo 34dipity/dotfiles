@@ -159,6 +159,8 @@ fn every_rule_module_and_only_those_are_registered_for_proof() {
             _ => None,
         })
         .collect();
+    let unproved: Vec<&String> = found.difference(&registered).collect();
+    assert_eq!(unproved, Vec::<&String>::new());
     assert_eq!(found, registered);
 }
 

@@ -398,10 +398,11 @@ pub fn absent_targets(data: &Value, profile: Profile, dump: &Value) -> Vec<Strin
         .collect()
 }
 
-/// Refusals for profile sets that name an unknown profile or hold every profile, and for targets and retired entries that name no set.
+/// Refusals for profile sets that name an unknown profile, for targets whose set holds every profile, and for targets and retired entries that name no set.
 #[must_use]
 pub fn manifest_findings(data: &Value) -> Vec<String> {
     let mut found = Vec::new();
+    let mut complete = Vec::new();
     let sets = data["profiles"].as_object();
     for (name, members) in sets.into_iter().flatten() {
         let members: Vec<&str> = members
@@ -421,19 +422,19 @@ pub fn manifest_findings(data: &Value) -> Vec<String> {
             .iter()
             .all(|profile| members.contains(&profile.name()))
         {
-            found.push(format!(
-                "profiles.toml: set {name} holds every profile, so an entry that uses it restricts nothing"
-            ));
+            complete.push(name.as_str());
         }
     }
     for listing in ["targets", "scripts", "retired"] {
         for (target, set) in data[listing].as_object().into_iter().flatten() {
-            if set
-                .as_str()
-                .is_none_or(|set| sets.is_none_or(|sets| !sets.contains_key(set)))
-            {
+            let set = set.as_str().unwrap_or_default();
+            if sets.is_none_or(|sets| !sets.contains_key(set)) {
                 found.push(format!(
                     "{listing}.toml: {target} names no set of profiles.toml"
+                ));
+            } else if listing != "retired" && complete.contains(&set) {
+                found.push(format!(
+                    "{listing}.toml: {target} names the set {set}, which holds every profile and restricts nothing"
                 ));
             }
         }
@@ -898,21 +899,7 @@ impl<'a> Fixture<'a> {
             "{} profile renders no source for these targets of targets.toml: {missing:?}",
             profile.name()
         );
-        let speech = crate::profile_snapshot::rendered_speech(self.root, &dump, |paths| {
-            let mut command = self.chezmoi();
-            command
-                .env_remove("SSH_AUTH_SOCK")
-                .env_remove("DOTFILES_SSH_AUTH_SOCK")
-                .env_remove("SSH_CONNECTION")
-                .env_remove("SSH_CLIENT")
-                .env_remove("SSH_TTY")
-                .env("DOTFILES_ONEPASSWORD_APP", self.scope.join("absent-app"))
-                .args(["cat", "--"])
-                .args(paths.iter().map(|path| self.destination.join(path)));
-            Ok(output(&mut command, "raw prepared speech rendering")?.stdout)
-        })?;
-        let shells =
-            crate::quality::rendered(self.root, &dump, &self.scope.join("syntax"), &speech)?;
+        let shells = crate::quality::check_rendered(self.root, &dump, &self.scope.join("syntax"))?;
         println!(
             "Checked the {} shell targets of {}: {}",
             shells.len(),
@@ -1065,30 +1052,6 @@ impl<'a> Fixture<'a> {
                 &format!("{} render {target}", profile.name()),
             )?;
             let rendered = String::from_utf8_lossy(&rendered.stdout).into_owned();
-            if target == ".codex/config.toml" {
-                let config: toml::Table = toml::from_str(&rendered)?;
-                let notify: Vec<String> = config
-                    .get("notify")
-                    .context("Codex has no notify command")?
-                    .clone()
-                    .try_into()?;
-                let executable = if profile == Profile::Windows {
-                    "dotfiles.exe"
-                } else {
-                    "dotfiles"
-                };
-                let tool = self.destination.join(".local").join("bin").join(executable);
-                let canonical = rules::notify_chain_rules::normalize(
-                    rules::notify_chain_rules::Command(notify.clone()),
-                    &tool.to_string_lossy(),
-                );
-                ensure!(
-                    notify == canonical.0,
-                    "{} profile has a noncanonical Codex notify chain: actual={notify:?}; expected={:?}",
-                    profile.name(),
-                    canonical.0
-                );
-            }
             ensure!(
                 keeps_host_keys(&target, &host, &rendered)?,
                 "{}",

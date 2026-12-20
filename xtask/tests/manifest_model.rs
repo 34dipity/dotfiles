@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use xtask::manifest_model::{
-    HOST_STATE, Manifest, instance, over_broad_ignores, removed_and_managed, rendered_hooks,
-    restricted_hooks, skip_findings, unprovided,
+    HOST_STATE, Manifest, alloy_instance, instance, over_broad_ignores, removed_and_managed,
+    rendered_hooks, restricted_hooks, skip_findings, unprovided,
 };
 use xtask::profile_rules::Profile;
 
@@ -78,6 +78,14 @@ fn a_planted_over_broad_ignore_names_the_entry_and_the_profile() {
             .starts_with("linux: the retired entry .config/herdr/config.toml removes")),
         "{found:?}"
     );
+}
+
+#[test]
+fn each_path_atom_of_the_alloy_instance_carries_its_path() {
+    let text = alloy_instance(&manifest(&data()), &[]).unwrap();
+    let parent = "P_config__dotfiles__signing_toml -> P_config__dotfiles";
+    assert!(text.contains(parent));
+    assert!(!text.contains("// P"), "an atom needs no legend");
 }
 
 /// The counterexample of `UniformHookMaskUnchecked` in `specs/manifest.als`: a restricted entry over a rendered hook.
