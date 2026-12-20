@@ -1,5 +1,5 @@
-//! Every `.chezmoiignore` pattern must ignore something the source declares or appear in the shared host state listing.
-//! No `.chezmoiremove` pattern may remove a managed target, and neither listing may repeat a pattern.
+//! Every `.chezmoiignore` pattern must ignore something the source declares, appear in the shared host state listing, or free a retired target from that listing.
+//! No `.chezmoiremove` pattern may remove a managed target or name an ignored path, which chezmoi never removes, and neither listing may repeat a pattern.
 
 use crate::ignore_rules::{Verdict, matches, verdict};
 use crate::profile_rules::Profile;
@@ -150,7 +150,17 @@ pub fn audit(listing: &[String], keep: impl Fn(&str) -> bool) -> Vec<(String, Ve
     findings
 }
 
-/// Refuses an ignore pattern that matches no source target, a remove pattern that matches a managed target, and any repeated pattern.
+/// Whether chezmoi ignores `target`, where a `!` pattern wins over every other one.
+fn hides(listing: &[String], target: &str) -> bool {
+    let covers = |pattern: &str| matches(pattern.as_bytes(), target.as_bytes());
+    listing.iter().any(|pattern| covers(pattern))
+        && !listing
+            .iter()
+            .filter_map(|pattern| pattern.strip_prefix('!'))
+            .any(covers)
+}
+
+/// Refuses an ignore pattern that matches no source target, a remove pattern that matches a managed target or that an ignore pattern hides, and any repeated pattern.
 ///
 /// # Errors
 ///
@@ -169,9 +179,16 @@ pub fn check(root: &Path) -> Result<()> {
             &fs::read(source.join(".chezmoiignore"))?,
         )?);
         let host_state = patterns(&render(command(), HOST_STATE.as_bytes())?);
+        let remove = patterns(&render(
+            command(),
+            &fs::read(source.join(".chezmoiremove"))?,
+        )?);
         for (pattern, result) in audit(&ignore, |pattern| {
             let negated = pattern.strip_prefix('!').unwrap_or(pattern);
             host_state.iter().any(|state| state == pattern)
+                || (negated != pattern
+                    && hides(&host_state, negated)
+                    && remove.iter().any(|retired| retired == negated))
                 || targets
                     .iter()
                     .any(|target| matches(negated.as_bytes(), target.as_bytes()))
@@ -190,14 +207,11 @@ pub fn check(root: &Path) -> Result<()> {
             String::from_utf8_lossy(&listed.stderr)
         );
         let managed = managed_paths(&listed.stdout)?;
-        let remove = patterns(&render(
-            command(),
-            &fs::read(source.join(".chezmoiremove"))?,
-        )?);
         for (pattern, result) in audit(&remove, |pattern| {
-            !managed
-                .iter()
-                .any(|target| matches(pattern.as_bytes(), target.as_bytes()))
+            !hides(&ignore, pattern)
+                && !managed
+                    .iter()
+                    .any(|target| matches(pattern.as_bytes(), target.as_bytes()))
         }) {
             findings.push(format!(
                 "{} .chezmoiremove {pattern}: {result:?}",
@@ -207,7 +221,7 @@ pub fn check(root: &Path) -> Result<()> {
     }
     ensure!(
         findings.is_empty(),
-        "delete each repeated pattern, each ignore pattern that matches no source target, and each remove pattern that matches a managed target:\n{}",
+        "delete each repeated pattern, each ignore pattern that matches no source target, and each remove pattern that matches a managed target or that an ignore pattern hides:\n{}",
         findings.join("\n")
     );
     println!("Every ignore and remove pattern is distinct and earns its place");

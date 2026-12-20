@@ -229,6 +229,24 @@ fn an_ignore_pattern_that_matches_nothing_is_refused() {
     }
 }
 
+#[test]
+fn a_retired_target_that_an_ignore_pattern_hides_is_refused() {
+    let snapshot = source_snapshot();
+    let retired = snapshot.path().join("home/.chezmoidata/retired.toml");
+    let mut text = fs::read_to_string(&retired).unwrap();
+    text.push_str("\".cache/retired-fixture\" = \"every\"\n");
+    fs::write(&retired, text).unwrap();
+    let error = xtask::ignore_audit::check(snapshot.path())
+        .map_or_else(|error| format!("{error:#}"), |()| String::new());
+    let refused = Profile::ALL.map(|profile| {
+        error.contains(&format!(
+            "{} .chezmoiremove .cache/retired-fixture: Unjustified",
+            profile.name()
+        ))
+    });
+    assert_eq!(refused, Profile::ALL.map(|_| true), "{error}");
+}
+
 #[cfg(unix)]
 #[test]
 fn an_aliased_checkout_keeps_the_ignore_and_remove_verdicts() {
