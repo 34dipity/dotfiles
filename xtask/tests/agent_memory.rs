@@ -468,14 +468,48 @@ fn canonical_codex_bash_events_reach_the_shared_shell_guard() {
 
 #[test]
 fn codex_runtime_hooks_have_native_windows_commands() {
+    let foreign = json!({"type": "command", "command": "custom line-endings hook"});
+    let host = json!({"keep": true, "hooks": {"PostToolUse": [
+        {"matcher": "Write", "metadata": 7, "hooks": [
+            foreign,
+            {"type": "command", "command": "dotfiles line-endings hook"},
+            {"type": "command", "command": "dotfiles-xtask line-endings hook"}
+        ]},
+        {"hooks": [{"type": "command", "command": "'/previous home/dotfiles' line-endings hook"}]}
+    ]}});
     for profile in ["mac", "linux", "windows", "wsl"] {
         let rendered: Value = serde_json::from_str(&render_merged(
             profile,
             "dot_codex/modify_hooks.json",
             ".codex/hooks.json",
-            "{}",
+            &host.to_string(),
         ))
         .unwrap();
+        let post = rendered["hooks"]["PostToolUse"].as_array().unwrap();
+        assert_eq!(rendered["keep"], true);
+        assert_eq!(
+            post[0],
+            json!({"matcher": "Write", "metadata": 7, "hooks": [foreign]}),
+            "{profile}"
+        );
+        let normalizer = &post[1];
+        assert_eq!(normalizer["matcher"], dotfiles::line_endings::HOOK_MATCHER);
+        let handler = &normalizer["hooks"][0];
+        assert_eq!(handler["timeout"], 30);
+        let runtime = post[2]["hooks"][0]["command"]
+            .as_str()
+            .unwrap()
+            .strip_suffix(" claude-timing --client codex")
+            .unwrap();
+        assert_eq!(handler["command"], format!("{runtime} line-endings hook"));
+        assert_eq!(
+            post.iter()
+                .flat_map(|group| group["hooks"].as_array().unwrap())
+                .filter_map(|hook| hook["command"].as_str())
+                .filter(|command| command.ends_with(" line-endings hook"))
+                .count(),
+            2
+        );
         let handlers: Vec<_> = rendered["hooks"]
             .as_object()
             .unwrap()
@@ -485,7 +519,7 @@ fn codex_runtime_hooks_have_native_windows_commands() {
             .filter(|hook| hook["command"].as_str().is_some_and(runs_the_runtime))
             .collect();
         // Windows adds the process-start probe at session start.
-        let expected = if profile == "windows" { 8 } else { 7 };
+        let expected = if profile == "windows" { 9 } else { 8 };
         assert_eq!(handlers.len(), expected, "{profile}: {rendered}");
         for handler in handlers {
             assert_eq!(
