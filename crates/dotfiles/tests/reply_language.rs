@@ -356,6 +356,7 @@ fn commands_that_nushell_misreads_return_to_the_agent() -> Result<()> {
         ("rg x > out.txt", 3, "Nushell.Redirection"),
         ("cargo run &", 3, "Nushell.Background"),
         ("ls a\\ b", 3, "Nushell.Escape"),
+        ("cargo build \\\n  --release", 3, "Nushell.Continuation"),
         ("source ~/.zshrc", 3, "Nushell.Builtin"),
         ("mkdir -p a/b", 3, "Nushell.Shadowed"),
         ("open https://example.invalid", 3, "Nushell.Shadowed"),
@@ -380,6 +381,22 @@ fn commands_that_nushell_misreads_return_to_the_agent() -> Result<()> {
             reason.contains(&format!("Reply line {line}: {rule}: ")),
             "{command}: {blocked}"
         );
+    }
+    let quoted = json!("OK\n> ```sh\n> export A=1\n> ```\n");
+    let admitted = [
+        ("sh", "bash -c 'cd /tmp && ls \"$HOME\" > out \\\n  x'"),
+        ("sh", "#!/bin/sh\nexport A=1"),
+        ("sh", "A=1 just check --all | rg 'a$' # $HOME && \\\nls ~/x"),
+        ("sh", "^find . -name x; mkdir a; cp a b"),
+        ("sh", "codex-discipline test -- <command>"),
+        ("nu", "ls $env.HOME"),
+        ("yaml", "run: a && b"),
+    ]
+    .map(|(language, block)| reply(language, block));
+    for reply in admitted.into_iter().chain([quoted]) {
+        let payload = input("claude", reply.clone(), false);
+        let answered = answer(&stop(home.path(), "Japanese", &payload)?)?;
+        assert_eq!(answered, json!({}), "{reply}");
     }
     Ok(())
 }

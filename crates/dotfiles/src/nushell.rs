@@ -3,7 +3,7 @@
 use crate::lint_hook::shell_syntax_tree;
 use anyhow::{Context, Result};
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
-use rules::nushell_rules::{Form, Node, advice, misread};
+use rules::nushell_rules::{Form, Node, advice, handed_over, misread};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -17,24 +17,33 @@ struct Block {
 
 fn blocks(reply: &str) -> Vec<Block> {
     let mut blocks = Vec::new();
-    let mut open: Option<Block> = None;
+    let mut open: Option<(String, Block)> = None;
+    let mut quotes = 0_usize;
     for (event, range) in Parser::new(reply).into_offset_iter() {
         match event {
-            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(information)))
-                if matches!(&*information, "sh" | "bash" | "zsh" | "shell") =>
-            {
+            Event::Start(Tag::BlockQuote(_)) => quotes += 1,
+            Event::End(TagEnd::BlockQuote(_)) => quotes = quotes.saturating_sub(1),
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(information))) if quotes == 0 => {
+                let language = information.split_whitespace().next().unwrap_or_default();
                 let before = reply.get(..range.start).unwrap_or_default();
-                open = Some(Block {
+                let block = Block {
                     line: before.matches('\n').count() + 1,
                     text: String::new(),
-                });
+                };
+                open = Some((language.to_ascii_lowercase(), block));
             }
             Event::Text(text) => {
-                if let Some(block) = &mut open {
+                if let Some((_, block)) = &mut open {
                     block.text.push_str(&text);
                 }
             }
-            Event::End(TagEnd::CodeBlock) => blocks.extend(open.take()),
+            Event::End(TagEnd::CodeBlock) => {
+                if let Some((language, block)) = open.take()
+                    && handed_over(&language, &block.text)
+                {
+                    blocks.push(block);
+                }
+            }
             _ => {}
         }
     }
@@ -65,6 +74,7 @@ fn literal(word: &Value) -> &str {
 #[derive(Default)]
 struct Reading {
     forms: BTreeSet<(usize, Form)>,
+    verbatim: Vec<std::ops::Range<usize>>,
 }
 
 impl Reading {
@@ -84,6 +94,9 @@ impl Reading {
         );
         match kind {
             "Lit" if !quoted => self.record(line, Node::Unquoted(text("Value"))),
+            "SglQuoted" => self
+                .verbatim
+                .push(number(node, "Pos", "Offset")?..number(node, "End", "Offset")?),
             "CallExpr" => {
                 let words: Vec<&str> = node
                     .get("Args")
@@ -112,6 +125,10 @@ impl Reading {
                 if let Some(kind) = kind {
                     self.typed(node, kind, quoted)?;
                 }
+                if fields.contains_key("Hash") {
+                    self.verbatim
+                        .push(number(node, "Pos", "Offset")?..number(node, "End", "Offset")?);
+                }
                 if fields.contains_key("OpPos") && fields.contains_key("Word") {
                     self.record(number(node, "Pos", "Line")?, Node::Redirection);
                 }
@@ -131,11 +148,25 @@ impl Reading {
         }
         Ok(())
     }
+
+    fn joins(&mut self, text: &str) {
+        let mut offset = 0;
+        for (index, line) in text.split_inclusive('\n').enumerate() {
+            let end = offset + line.trim_end_matches('\n').len();
+            if text.get(..end).is_some_and(|before| before.ends_with('\\'))
+                && !self.verbatim.iter().any(|range| range.contains(&(end - 1)))
+            {
+                self.record(index + 1, Node::LineJoin);
+            }
+            offset += line.len();
+        }
+    }
 }
 
 fn forms(text: &str) -> Result<BTreeSet<(usize, Form)>> {
     let mut reading = Reading::default();
     reading.walk(&serde_json::from_str(&shell_syntax_tree(text)?)?, false)?;
+    reading.joins(text);
     Ok(reading.forms)
 }
 

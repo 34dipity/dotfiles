@@ -10,6 +10,7 @@ pub enum Node<'a> {
     Assignment,
     Redirection,
     Background,
+    LineJoin,
     Unquoted(&'a str),
     Call {
         name: &'a str,
@@ -27,8 +28,15 @@ pub enum Form {
     Redirection,
     Background,
     Escape,
+    Continuation,
     Builtin,
     Shadowed,
+}
+
+/// Whether the user would paste a fenced block into the interactive shell.
+#[must_use]
+pub fn handed_over(language: &str, text: &str) -> bool {
+    matches!(language, "sh" | "bash" | "zsh" | "shell") && !text.starts_with("#!")
 }
 
 /// The measured difference between Bash and Nushell 0.116 at one node.
@@ -47,6 +55,7 @@ pub fn misread(node: Node<'_>) -> Option<Form> {
         Node::Assignment => Some(Form::Declaration),
         Node::Redirection => Some(Form::Redirection),
         Node::Background => Some(Form::Background),
+        Node::LineJoin => Some(Form::Continuation),
         Node::Unquoted(text) => text.contains('\\').then_some(Form::Escape),
         Node::Call { name, arguments } => {
             let shadowed = match name {
@@ -88,6 +97,7 @@ pub const fn advice(form: Form) -> &'static str {
         }
         Form::Background => "Nushell passes `&` to the command as text, so remove it.",
         Form::Escape => "Nushell keeps a backslash outside quotes, so quote the word.",
+        Form::Continuation => "Nushell doesn't join lines at a backslash, so write one line.",
         Form::Builtin => "Nushell doesn't have this Bash built-in.",
         Form::Shadowed => {
             "A Nushell command of the same name takes other arguments, so write `^` before the name."
