@@ -176,6 +176,7 @@ fn render_merged_with_mode(
         ".chezmoitemplates/partials/skill_ops_experimental",
         ".chezmoitemplates/partials/claude_settings",
         ".chezmoitemplates/partials/reply_language",
+        ".chezmoidata/shared.toml",
         ".chezmoidata/signing.toml",
     ] {
         let copy = source.join(file);
@@ -223,6 +224,52 @@ fn render_merged_with_mode(
     std::fs::write(&path, &first).unwrap();
     assert_eq!(render(), first, "reapplication must be idempotent");
     first
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_noninteractive_mac_login_finds_managed_codex_tools() -> anyhow::Result<()> {
+    use std::fs;
+    use std::path::PathBuf;
+
+    let scope = tempfile::tempdir()?;
+    let home = scope.path().join("home with spaces");
+    fs::create_dir_all(&home)?;
+    let profile = render_merged("mac", "dot_zprofile.tmpl", ".zprofile", "");
+    fs::write(home.join(".zprofile"), profile)?;
+    fs::write(home.join(".zshrc"), "exit 1\n")?;
+    let expected = [
+        ".local/share/mise/shims/shfmt",
+        ".local/bin/git",
+        ".local/bin/mise",
+        ".local/bin/dotfiles",
+        ".local/bin/codex-discipline",
+    ]
+    .map(|path| home.join(path));
+    for path in &expected {
+        fs::create_dir_all(path.parent().unwrap())?;
+        std::os::unix::fs::symlink(std::env::current_exe()?, path)?;
+    }
+    let login = xtask::tool::Tool::Zsh
+        .command()
+        .env_clear()
+        .env("HOME", &home)
+        .env("ZDOTDIR", &home)
+        .env("PATH", "/usr/bin:/bin")
+        .args([
+            "-lc",
+            "[[ -o login && ! -o interactive ]] && whence -p shfmt git mise dotfiles codex-discipline",
+        ])
+        .output()?;
+    assert!(
+        login.status.success(),
+        "{}",
+        String::from_utf8_lossy(&login.stderr)
+    );
+    let stdout = String::from_utf8(login.stdout)?;
+    let paths: Vec<_> = stdout.lines().map(PathBuf::from).collect();
+    assert_eq!(paths, expected);
+    Ok(())
 }
 
 #[test]
