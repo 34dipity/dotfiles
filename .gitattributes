@@ -7,6 +7,8 @@ xtask/tests/fixtures/njutest/*.json -text
 # A fuzzer reads each corpus entry byte for byte, so no conversion or text check may change it.
 fuzz/corpus/** binary
 xtask/proofs/fuzz-fixture/corpus/** binary
+# The profile snapshot command writes every manifest.
+xtask/tests/snapshots/** linguist-generated
 # Compressed consumer schemas keep their original bytes and both recorded digests.
 schemas/vendor/*.gz binary
 # The copyediting fixtures and tests hold real Chinese and Japanese text in the language they check.

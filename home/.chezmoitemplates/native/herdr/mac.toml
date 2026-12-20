@@ -12,6 +12,9 @@ directory = "~/.local/share/herdr/worktrees"
 [theme]
 name = "tokyo-night"
 
+[ui]
+status_indicators = "symbols"
+
 [ui.toast]
 delivery = "terminal"
 

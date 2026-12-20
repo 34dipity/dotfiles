@@ -1,6 +1,6 @@
 [select]
 roots = [
-    "{{ .chezmoi.homeDir }}/projects",
+    {{ dig "paths" "projects" (joinPath .chezmoi.homeDir "projects") . | quote }},
     "{{ .chezmoi.homeDir }}/.cache",
 {{- if eq .chezmoi.os "darwin" }}
     {{ dig "paths" "temp" (default "/tmp" (env "TMPDIR")) . | trimSuffix "/" | quote }},
@@ -9,6 +9,9 @@ roots = [
     "/tmp",
 {{- end }}
 ]
+{{- with dig "storage_scout" "exclude" (list) . }}
+exclude = {{ . | toJson }}
+{{- end }}
 
 [report]
 log_file = "{{ .chezmoi.homeDir }}/.local/state/storage-scout/auto.jsonl"

@@ -461,7 +461,7 @@
     {"mode":"0755","path":".config/herdr","sha256":null,"type":"dir"},
     {"mode":"0755","path":".config/herdr-agent","sha256":null,"type":"dir"},
     {"mode":"0644","path":".config/herdr-agent/keys","sha256":"10ed2b5dcb108beaa49f2fedfbd18e7778a2b21caae36d1122efe61334b94e1b","type":"file"},
-    {"mode":"0644","path":".config/herdr/config.toml","sha256":"e7da3ad2b812077de98611e5f1d166144a018f7a2f391ff3a477a7a04b1bf2bd","type":"file"},
+    {"mode":"0644","path":".config/herdr/config.toml","sha256":"d375c3936edc86c1041273637b0eddd4dd870d4e617b37a0c34d12318374f428","type":"file"},
     {"mode":"0755","path":".config/jj","sha256":null,"type":"dir"},
     {"mode":"0644","path":".config/jj/config.toml","sha256":"5cbd89499df16573d4325adc74a8f1ff3fcfd399652985957f85c3f12be0a23d","type":"file"},
     {"mode":"0755","path":".config/kitty","sha256":null,"type":"dir"},
