@@ -237,6 +237,14 @@ pub fn skip_findings(manifest: &Manifest, profile: Profile, skipped: &[&str]) ->
     found
 }
 
+/// The atom of a path, spelled from the path so that a new entry leaves every other atom alone.
+fn path_atom(path: &str) -> String {
+    let words = path
+        .replace('/', "__")
+        .replace(|character: char| !character.is_ascii_alphanumeric(), "_");
+    format!("P{words}")
+}
+
 /// The atoms `<prefix>0` up to `<prefix><count - 1>`, joined by `separator`.
 fn atoms(prefix: &str, count: usize, separator: &str) -> String {
     (0..count)
@@ -342,10 +350,11 @@ impl<'a> Instance<'a> {
     }
 
     fn path(&self, name: &str) -> String {
-        self.paths
-            .iter()
-            .position(|known| known == name)
-            .map_or_else(|| "none".to_owned(), |index| format!("P{index}"))
+        if self.paths.iter().any(|known| known == name) {
+            path_atom(name)
+        } else {
+            "none".to_owned()
+        }
     }
 
     fn profiles(&self, set: Option<&String>) -> String {
@@ -480,11 +489,9 @@ impl<'a> Instance<'a> {
         let mut text = String::from(
             "// The real target manifest of `home/.chezmoidata` and the rendered Git hooks, which `just gen` writes from `xtask/src/manifest_model.rs`.\nmodule manifest_instance\nopen manifest_checks[Profile, Path, Target, Retired, Hook] as checks\n\nabstract sig Profile {}\none sig mac, linux, windows, wsl extends Profile {}\nabstract sig Path {}\nabstract sig Target {}\nabstract sig Retired {}\nabstract sig Hook {}\n\n",
         );
-        for (index, name) in self.paths.iter().enumerate() {
-            writeln!(text, "// P{index} is {name}")?;
-        }
+        let paths: Vec<String> = self.paths.iter().map(|path| path_atom(path)).collect();
+        writeln!(text, "one sig {} extends Path {{}}", paths.join(", "))?;
         for (prefix, count, sig) in [
-            ("P", self.paths.len(), "Path"),
             ("T", self.targets.len(), "Target"),
             ("R", self.retired.len(), "Retired"),
             ("H", self.hooks.len(), "Hook"),
