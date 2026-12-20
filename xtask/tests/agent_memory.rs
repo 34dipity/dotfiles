@@ -516,13 +516,18 @@ fn canonical_codex_bash_events_reach_the_shared_shell_guard() {
 #[test]
 fn codex_runtime_hooks_have_native_windows_commands() {
     let foreign = json!({"type": "command", "command": "custom line-endings hook"});
+    let pinned = json!({"matcher": "NotebookEdit", "hooks": [
+        {"type": "command", "command": "'/previous home/dotfiles' line-endings hook"},
+        {"type": "command", "command": "/opt/pinned/dotfiles-xtask line-endings hook"},
+        {"type": "command", "command": "'C:\\Pinned Tools\\dotfiles.exe' line-endings hook"}
+    ]});
     let host = json!({"keep": true, "hooks": {"PostToolUse": [
         {"matcher": "Write", "metadata": 7, "hooks": [
             foreign,
             {"type": "command", "command": "dotfiles line-endings hook"},
             {"type": "command", "command": "dotfiles-xtask line-endings hook"}
         ]},
-        {"hooks": [{"type": "command", "command": "'/previous home/dotfiles' line-endings hook"}]}
+        pinned
     ]}});
     for profile in ["mac", "linux", "windows", "wsl"] {
         let rendered: Value = serde_json::from_str(&render_merged(
@@ -539,29 +544,32 @@ fn codex_runtime_hooks_have_native_windows_commands() {
             json!({"matcher": "Write", "metadata": 7, "hooks": [foreign]}),
             "{profile}"
         );
-        let normalizer = &post[1];
+        assert_eq!(post[1], pinned, "{profile}");
+        let normalizer = &post[2];
         assert_eq!(normalizer["matcher"], dotfiles::line_endings::HOOK_MATCHER);
         let handler = &normalizer["hooks"][0];
         assert_eq!(handler["timeout"], 30);
-        let runtime = post[2]["hooks"][0]["command"]
+        let runtime = post[3]["hooks"][0]["command"]
             .as_str()
             .unwrap()
             .strip_suffix(" claude-timing --client codex")
             .unwrap();
         assert_eq!(handler["command"], format!("{runtime} line-endings hook"));
         assert_eq!(
-            post.iter()
+            post[2..]
+                .iter()
                 .flat_map(|group| group["hooks"].as_array().unwrap())
                 .filter_map(|hook| hook["command"].as_str())
                 .filter(|command| command.ends_with(" line-endings hook"))
                 .count(),
-            2
+            1
         );
         let handlers: Vec<_> = rendered["hooks"]
             .as_object()
             .unwrap()
             .values()
             .flat_map(|groups| groups.as_array().unwrap())
+            .filter(|group| *group != &pinned)
             .flat_map(|group| group["hooks"].as_array().unwrap())
             .filter(|hook| hook["command"].as_str().is_some_and(runs_the_runtime))
             .collect();
