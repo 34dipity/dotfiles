@@ -129,15 +129,15 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
 fn the_target_manifest_refuses_unknown_profiles_and_sets() {
     let data = serde_json::json!({
         "profiles": {"mac": ["mac"], "all": ["mac", "linux", "windows", "wsl"], "typo": ["macos"]},
-        "targets": {".zshrc": "mac", ".bashrc": "unix"},
-        "retired": {".gitconfig": "mac"},
+        "targets": {".zshrc": "mac", ".bashrc": "unix", ".profile": "all"},
+        "retired": {".gitconfig": "mac", ".config/removed": "all"},
     });
     let found = profiles::manifest_findings(&data);
     assert_eq!(found.len(), 3, "{found:?}");
     assert!(
         found
             .iter()
-            .any(|line| line.contains("set all holds every profile"))
+            .any(|line| line.contains("targets.toml: .profile names the set all"))
     );
     assert!(
         found

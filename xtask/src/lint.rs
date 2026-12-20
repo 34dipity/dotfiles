@@ -475,9 +475,6 @@ fn head(root: &Path, path: &str) -> Vec<u8> {
 ///
 /// Returns an error when a linter can't start, or when Git can't list the text files.
 pub fn findings(root: &Path, stage: Stage, paths: &[String]) -> Result<Counts> {
-    if stage == Stage::Encoding {
-        crate::profile_snapshot::validate_source_speech(root, paths)?;
-    }
     let links = symlinks(root, paths)?;
     let files: Vec<String> = paths
         .iter()
@@ -902,6 +899,20 @@ exit 1
             cache.apply(&mut command);
             command
         }
+    }
+
+    #[test]
+    fn the_encoding_stage_admits_the_removal_of_a_managed_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let removed = "home/dot_config/dotfiles/notifications/materials.tsv".to_owned();
+        let git = Tool::Git
+            .command()
+            .args(["init", "-q"])
+            .arg(root.path())
+            .status();
+        assert!(git.unwrap().success());
+        let found = findings(root.path(), Stage::Encoding, &[removed]).ok();
+        assert_eq!(found, Some(Counts::new()));
     }
 
     #[test]

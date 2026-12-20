@@ -294,7 +294,7 @@ fn herdr_codex_configuration_keeps_host_state_and_replaces_stale_command_overrid
             assert_eq!(set["SSH_AUTH_SOCK"].as_str(), Some("/dead/agent.sock"));
         }
         assert_eq!(config["features"]["memories"].as_bool(), Some(false));
-        assert!(config["notify"].is_array());
+        assert_eq!(config.get("notify"), None);
     }
 }
 
@@ -917,78 +917,56 @@ fn the_memory_refusal_names_the_cause_and_a_runnable_next_action() {
 }
 
 #[test]
-fn optional_spoken_hooks_keep_mixed_foreign_handlers_and_reapply_once() {
+fn claude_settings_drop_spoken_handlers_and_keep_foreign_ones() {
+    let spoken = |tool: &str| {
+        json!({"type":"command", "timeout":1, "async":true,
+            "command":format!("{tool} notifications agent claude")})
+    };
+    let installed = spoken("'/home/owner/.local/bin/dotfiles'");
+    let foreign = json!({"matcher":"*", "metadata":{"keep":7}, "hooks":[
+        {"type":"command", "command":"foreign notification", "timeout":23},
+        {"type":"command", "command":"/usr/bin/custom notifications agent claude"}
+    ]});
+    let mut mixed = foreign.clone();
+    mixed["hooks"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, spoken("/old/dotfiles"));
     let host = json!({ "foreign": {"keep":true}, "hooks": {
-        "Notification": [{"matcher":"*", "metadata":{"keep":7}, "hooks":[
-            {"type":"command", "command":"/old/dotfiles notifications agent claude"},
-            {"type":"command", "command":"foreign notification", "timeout":23},
-            {"type":"command", "command":"/usr/bin/custom notifications agent claude"}
-        ]}],
-        "Stop": [{"hooks":[{"type":"command", "command":"foreign stop"}]}]
+        "Notification": [mixed, {"matcher":"permission_prompt", "hooks":[installed]}],
+        "UserPromptSubmit": [{"hooks":[installed]}],
+        "PostToolUse": [{"hooks":[installed]}],
+        "PostToolUseFailure": [{"hooks":[installed]}]
     }})
     .to_string();
     for profile in ["mac", "linux", "windows", "wsl"] {
-        let rendered: Value = serde_json::from_str(&render_merged(
-            profile,
-            "dot_claude/modify_settings.json",
-            ".claude/settings.json",
-            &host,
-        ))
-        .unwrap();
-        assert_eq!(rendered["foreign"], json!({"keep":true}));
-        assert_eq!(
-            rendered["hooks"]["Notification"][0]["metadata"],
-            json!({"keep":7})
-        );
-        assert_eq!(
-            rendered["hooks"]["Notification"][0]["hooks"],
-            json!([
-                {"type":"command", "command":"foreign notification", "timeout":23},
-                {"type":"command", "command":"/usr/bin/custom notifications agent claude"}
-            ])
-        );
-        for event in [
-            "Notification",
-            "UserPromptSubmit",
-            "PostToolUse",
-            "PostToolUseFailure",
-        ] {
-            let handlers = rendered["hooks"][event]
-                .as_array()
-                .unwrap()
+        for (host, kept) in [(host.as_str(), Some(json!([foreign]))), ("{}", None)] {
+            let rendered: Value = serde_json::from_str(&render_merged(
+                profile,
+                "dot_claude/modify_settings.json",
+                ".claude/settings.json",
+                host,
+            ))
+            .unwrap();
+            let events = rendered["hooks"].as_object().unwrap();
+            assert_eq!(events.get("Notification"), kept.as_ref(), "{profile}");
+            assert_eq!(events.get("UserPromptSubmit"), None, "{profile}");
+            let spoken = events
                 .iter()
+                .filter(|(event, _)| *event != "Notification")
+                .flat_map(|(_, groups)| groups.as_array().unwrap())
                 .flat_map(|group| group["hooks"].as_array().unwrap())
-                .filter(|handler| {
-                    handler["command"].as_str().is_some_and(|command| {
-                        command.ends_with(" notifications agent claude")
-                            && runs_the_runtime(command)
-                    })
-                })
-                .collect::<Vec<_>>();
-            assert_eq!(handlers.len(), 1);
-            assert_eq!(handlers[0]["async"], true);
-            assert!(handlers[0].get("onFailure").is_none());
+                .filter_map(|handler| handler["command"].as_str())
+                .find(|command| command.ends_with(" notifications agent claude"));
+            assert_eq!(spoken, None, "{profile}");
         }
-        assert!(
-            rendered["hooks"]["Stop"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .flat_map(|group| group["hooks"].as_array().unwrap())
-                .all(|handler| !handler["command"]
-                    .as_str()
-                    .is_some_and(|command| command.ends_with(" notifications agent claude")))
-        );
     }
 }
 
-fn codex_notify_fixtures() -> (Vec<String>, Vec<Vec<String>>) {
-    let dotfiles = vec![
-        "/synthetic/.local/bin/dotfiles".to_owned(),
-        "notifications".into(),
-        "agent".into(),
-        "codex".into(),
-    ];
+/// Each `notify` command of a host with the command that applying the profile leaves.
+fn codex_notify_cases() -> Vec<(Vec<String>, Option<Vec<String>>)> {
+    let words = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
+    let dotfiles = words("/synthetic/.local/bin/dotfiles notifications agent codex");
     let app = vec![
         "/synthetic/Codex Computer Use.app/SkyComputerUseClient".to_owned(),
         "turn-ended".into(),
@@ -1009,35 +987,50 @@ fn codex_notify_fixtures() -> (Vec<String>, Vec<Vec<String>>) {
             wrap(app.clone(), "--previous-notify", &deep)
         };
     }
+    let plain = words("plain-notifier argument");
+    let kept = |command: Vec<String>| (command.clone(), Some(command));
+    let mut trailing = wrap(app.clone(), "--previous-notify", &dotfiles);
+    trailing.push("--".into());
     let mut cases = vec![
-        Vec::new(),
-        dotfiles.clone(),
-        app.clone(),
-        third.clone(),
-        wrap(app.clone(), "--previous-notify", &dotfiles),
-        wrap(dotfiles.clone(), "--forward-notify", &app),
-        vec![
-            app[0].clone(),
-            "turn-ended".into(),
-            "--previous-notify".into(),
-            serde_json::to_string(&dotfiles).unwrap(),
-            "--".into(),
-        ],
-        wrap(dotfiles.clone(), "--forward-notify", &third),
-        wrap(
-            app.clone(),
-            "--previous-notify",
-            &wrap(dotfiles.clone(), "--forward-notify", &third),
+        kept(Vec::new()),
+        (dotfiles.clone(), None),
+        (
+            words(r"C:\bin\dotfiles.exe notifications agent codex"),
+            None,
         ),
-        wrap(
+        kept(app.clone()),
+        kept(third.clone()),
+        (
+            wrap(app.clone(), "--previous-notify", &dotfiles),
+            Some(app.clone()),
+        ),
+        (
+            wrap(dotfiles.clone(), "--forward-notify", &app),
+            Some(app.clone()),
+        ),
+        (trailing, Some([app.clone(), words("--")].concat())),
+        (
+            wrap(dotfiles.clone(), "--forward-notify", &third),
+            Some(third.clone()),
+        ),
+        (
+            wrap(
+                app.clone(),
+                "--previous-notify",
+                &wrap(dotfiles.clone(), "--forward-notify", &plain),
+            ),
+            Some(wrap(app.clone(), "--previous-notify", &plain)),
+        ),
+        kept(wrap(
             third.clone(),
             "--previous-notify",
             &wrap(app.clone(), "--previous-notify", &third),
-        ),
-        vec!["dotfiles".into(), "unrelated-command".into()],
-        vec!["--forward-notify".into(), "[]".into()],
-        vec!["x".into(); 33],
-        deep,
+        )),
+        kept(words("dotfiles unrelated-command")),
+        kept(words("mydotfiles notifications agent codex")),
+        kept(words("--forward-notify []")),
+        kept(vec!["x".into(); 33]),
+        (deep, Some(app.clone())),
     ];
     for invalid in [
         "bad-json",
@@ -1052,41 +1045,31 @@ fn codex_notify_fixtures() -> (Vec<String>, Vec<Vec<String>>) {
         "\u{c}[]",
         "[]",
     ] {
-        cases.push(wrap(
-            app.clone(),
-            "--previous-notify",
-            &[
-                "third-notifier".into(),
-                "--forward-notify".into(),
-                invalid.into(),
-            ],
-        ));
+        let tail = ["--forward-notify".to_owned(), invalid.to_owned()];
+        cases.push((dotfiles.iter().chain(&tail).cloned().collect(), None));
+        let broken: Vec<String> = plain.iter().chain(&tail).cloned().collect();
+        cases.push(kept(wrap(app.clone(), "--previous-notify", &broken)));
     }
     for json in [
         r#"["\ud83d\ude00"]"#,
         r#"["\uD83D\uDE00"]"#,
         r#"["\u0041\t\b\f\r\n\\\"\/"]"#,
     ] {
-        cases.push(vec![
+        cases.push(kept(vec![
             app[0].clone(),
             "turn-ended".into(),
             "--previous-notify".into(),
             json.into(),
-        ]);
+        ]));
     }
-    (app, cases)
+    cases
 }
 
 #[test]
-fn codex_notify_template_matches_the_rust_rule_on_every_profile() {
-    use rules::notify_chain_rules::{Command, normalize};
-    let (app, cases) = codex_notify_fixtures();
-    let wrap = |mut outer: Vec<String>, flag: &str, inner: &[String]| {
-        outer.extend([flag.to_owned(), serde_json::to_string(inner).unwrap()]);
-        outer
-    };
+fn codex_notify_loses_only_the_spoken_link() {
+    let cases = codex_notify_cases();
     for profile in ["mac", "linux", "windows", "wsl"] {
-        for (index, previous) in cases.iter().enumerate() {
+        for (previous, expected) in &cases {
             let host = format!("notify = {}\n", serde_json::to_string(previous).unwrap());
             let rendered = render_merged(
                 profile,
@@ -1095,87 +1078,10 @@ fn codex_notify_template_matches_the_rust_rule_on_every_profile() {
                 &host,
             );
             let parsed: toml::Value = toml::from_str(&rendered).unwrap();
-            let actual: Vec<String> = parsed["notify"].clone().try_into().unwrap();
-            let own: Vec<String> = if actual[0] == app[0] {
-                serde_json::from_str(&actual[3]).unwrap()
-            } else {
-                actual.clone()
-            };
-            assert_eq!(&own[1..4], ["notifications", "agent", "codex"]);
-            assert_eq!(own[0].ends_with("dotfiles.exe"), profile == "windows");
-            let expected = normalize(Command(previous.clone()), &own[0]);
-            assert_eq!(actual, expected.0, "{profile}, case {index}");
-            assert_eq!(normalize(expected.clone(), &own[0]), expected);
-            assert_eq!(
-                normalize(
-                    Command(wrap(own[..4].to_vec(), "--forward-notify", &actual)),
-                    &own[0]
-                ),
-                expected
-            );
-            if actual[0] == app[0] {
-                assert_eq!(
-                    normalize(
-                        Command(wrap(app.clone(), "--previous-notify", &actual)),
-                        &own[0]
-                    ),
-                    expected
-                );
-            }
+            let actual: Option<Vec<String>> = parsed
+                .get("notify")
+                .map(|notify| notify.clone().try_into().unwrap());
+            assert_eq!(&actual, expected, "{profile}: {previous:?}");
         }
-    }
-}
-
-#[test]
-fn codex_notify_keeps_the_app_outermost_without_a_return_edge() {
-    let dotfiles = vec!["dotfiles", "notifications", "agent", "codex"];
-    let app = vec![
-        "/synthetic/Codex Computer Use.app/SkyComputerUseClient".to_owned(),
-        "turn-ended".to_owned(),
-        "--previous-notify".to_owned(),
-        serde_json::to_string(&dotfiles).unwrap(),
-    ];
-    for profile in ["mac", "linux", "windows", "wsl"] {
-        let host = format!("notify = {}\n", serde_json::to_string(&app).unwrap());
-        let rendered = render_merged(
-            profile,
-            "dot_codex/modify_config.toml",
-            ".codex/config.toml",
-            &host,
-        );
-        let parsed: toml::Value = toml::from_str(&rendered).unwrap();
-        let notify: Vec<String> = parsed["notify"].clone().try_into().unwrap();
-        assert_eq!(notify[0], app[0]);
-        assert_eq!(&notify[1..3], ["turn-ended", "--previous-notify"]);
-        let previous: Vec<String> = serde_json::from_str(&notify[3]).unwrap();
-        assert_eq!(previous.len(), 4, "the app must call plain dotfiles");
-        assert_eq!(&previous[1..], ["notifications", "agent", "codex"]);
-    }
-}
-
-#[test]
-fn codex_completion_mux_preserves_the_original_notify_vector_and_private_keys() {
-    for profile in ["mac", "linux", "windows", "wsl"] {
-        let original = vec!["foreign-notify", "argument with spaces"];
-        let host = "notify = [\"foreign-notify\", \"argument with spaces\"]\nmodel = \"owner-model\"\n[projects.\"private-project\"]\ntrust_level = \"trusted\"\n";
-        let rendered = render_merged(
-            profile,
-            "dot_codex/modify_config.toml",
-            ".codex/config.toml",
-            host,
-        );
-        let parsed: toml::Value = toml::from_str(&rendered).unwrap();
-        assert_eq!(parsed["model"].as_str(), Some("owner-model"));
-        assert_eq!(
-            parsed["projects"]["private-project"]["trust_level"].as_str(),
-            Some("trusted")
-        );
-        let notify = parsed["notify"].as_array().unwrap();
-        assert_eq!(notify[1].as_str(), Some("notifications"));
-        assert_eq!(notify[2].as_str(), Some("agent"));
-        assert_eq!(notify[3].as_str(), Some("codex"));
-        assert_eq!(notify[4].as_str(), Some("--forward-notify"));
-        let forwarded: Vec<String> = serde_json::from_str(notify[5].as_str().unwrap()).unwrap();
-        assert_eq!(forwarded, original);
     }
 }

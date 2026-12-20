@@ -134,6 +134,7 @@ Each profile in the set removes the target when it applies.
 | --- | --- | --- |
 | `.config/aerospace` | mac | mac |
 | `.config/borders` | mac | mac |
+| `.config/dotfiles/notifications` | every | mac, linux, windows, wsl |
 | `.config/git/hooks/dotguard-delegate.sh` | unix | mac, linux, wsl |
 | `.config/git/hooks/lefthook-delegate.sh` | unix | mac, linux, wsl |
 | `.config/git/hooks/renovate-freshness.sh` | unix | mac, linux, wsl |
@@ -147,6 +148,7 @@ Each profile in the set removes the target when it applies.
 | `.config/nushell/autoload/zoxide.nu` | mac | mac |
 | `.config/nushell/login.nu` | linux | linux |
 | `.config/nushell/mise.nu` | desktop | mac, linux |
+| `.config/opencode/plugins/notifications.ts` | every | mac, linux, windows, wsl |
 | `.config/opencode/plugins/prose.ts` | unix | mac, linux, wsl |
 | `.config/shell/github-token.sh` | unix | mac, linux, wsl |
 | `.config/sketchybar` | mac | mac |
@@ -162,6 +164,7 @@ Each profile in the set removes the target when it applies.
 | `.local/bin/dotfiles-xtask.exe` | windows | windows |
 | `.local/bin/renovate-local` | mac | mac |
 | `.local/bin/wezterm.cmd` | windows | windows |
+| `.local/state/dotfiles/notifications` | every | mac, linux, windows, wsl |
 | `AppData/Local/Programs/WezTerm-nightly` | windows | windows |
 | `AppData/Roaming/Microsoft/Windows/Start Menu/Programs/WezTerm Nightly.lnk` | windows | windows |
 | `Documents/PowerShell/modules/00-readline.ps1` | windows | windows |

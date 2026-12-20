@@ -13,13 +13,12 @@ const COMMAND_NOT_FOUND: u8 = 127;
 const COMMAND_NOT_EXECUTABLE: u8 = 126;
 
 /// `~/.local/bin/git` delegates here, and on success this function never returns because it replaces the process with the real git.
-pub fn run<const SPEECH: bool>(argv: &[String]) -> ExitCode {
+pub fn run(argv: &[String]) -> ExitCode {
     let globals = gitargv::global_options(argv);
     let subcommand = argv
         .get(globals.len())
         .map(String::as_str)
         .unwrap_or_default();
-    let spoken = SpokenGit::<SPEECH>::new(subcommand);
     if let Some(denial) = gitargv::inspect_in(argv, &stack::Checkout) {
         let full: Vec<String> = std::iter::once("git".to_owned())
             .chain(argv.iter().cloned())
@@ -45,7 +44,6 @@ pub fn run<const SPEECH: bool>(argv: &[String]) -> ExitCode {
                 Admission::Refused => {
                     bypass::record("REJECT", denial.rule, &denial.reason, &full);
                     gitargv::refusal(&denial, argv).emit();
-                    spoken.finish(false);
                     return ExitCode::FAILURE;
                 }
             }
@@ -61,7 +59,6 @@ pub fn run<const SPEECH: bool>(argv: &[String]) -> ExitCode {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        spoken.finish(false);
         return ExitCode::from(COMMAND_NOT_FOUND);
     };
     let invoked: Vec<&str> = std::iter::once("git")
@@ -69,9 +66,6 @@ pub fn run<const SPEECH: bool>(argv: &[String]) -> ExitCode {
         .collect();
     let mut git = real_git::at(&real);
     git.args(argv).env(INVOKED, refusal::command(&invoked));
-    if spoken.operation.is_some() {
-        git.env(platform::speech::INTERNAL, "1");
-    }
     let push = subcommand == "push";
     let rewrite = subcommand == "revert"
         || subcommand == "commit" && argv.iter().any(|arg| arg == "--amend")
@@ -93,65 +87,20 @@ pub fn run<const SPEECH: bool>(argv: &[String]) -> ExitCode {
     } else {
         false
     };
-    delegate(&real, git, push, rewrite, published, &spoken)
-}
-
-#[derive(Debug)]
-struct SpokenGit<const SPEECH: bool> {
-    operation: Option<(bool, String)>,
-}
-
-impl<const SPEECH: bool> SpokenGit<SPEECH> {
-    fn new(subcommand: &str) -> Self {
-        use rules::notification_rules::Event;
-        let operation = if SPEECH {
-            match subcommand {
-                "commit" | "push" if std::env::var_os(platform::speech::INTERNAL).is_none() => {
-                    let push = subcommand == "push";
-                    let id = platform::speech::operation_id();
-                    platform::speech::announce(
-                        if push {
-                            Event::PushStarted
-                        } else {
-                            Event::CommitStarted
-                        },
-                        &id,
-                    );
-                    Some((push, id))
-                }
-                _ => None,
-            }
-        } else {
-            None
-        };
-        Self { operation }
-    }
-    fn finish(&self, success: bool) {
-        use rules::notification_rules::Event;
-        if SPEECH && let Some((push, id)) = &self.operation {
-            let event = match (*push, success) {
-                (false, false) => Event::CommitFailed,
-                (false, true) => Event::CommitCompleted,
-                (true, false) => Event::PushFailed,
-                (true, true) => Event::PushCompleted,
-            };
-            platform::speech::announce(event, id);
-        }
-    }
+    delegate(&real, git, push, rewrite, published)
 }
 
 #[cfg(unix)]
-fn delegate<const SPEECH: bool>(
+fn delegate(
     real: &Path,
     mut git: std::process::Command,
     push: bool,
     rewrite: bool,
     published: bool,
-    spoken: &SpokenGit<SPEECH>,
 ) -> ExitCode {
     use std::os::unix::process::CommandExt;
-    if push || rewrite && published || spoken.operation.is_some() {
-        return observed_delegate(real, git, push, rewrite, published, spoken);
+    if push || rewrite && published {
+        return observed_delegate(real, git, push, rewrite, published);
     }
     // `exec` returns only on failure.
     let err = git.exec();
@@ -160,25 +109,23 @@ fn delegate<const SPEECH: bool>(
 }
 
 #[cfg(windows)]
-fn delegate<const SPEECH: bool>(
+fn delegate(
     real: &Path,
     git: std::process::Command,
     push: bool,
     rewrite: bool,
     published: bool,
-    spoken: &SpokenGit<SPEECH>,
 ) -> ExitCode {
     ignore_console_interrupts();
-    observed_delegate(real, git, push, rewrite, published, spoken)
+    observed_delegate(real, git, push, rewrite, published)
 }
 
-fn observed_delegate<const SPEECH: bool>(
+fn observed_delegate(
     real: &Path,
     mut git: std::process::Command,
     push: bool,
     rewrite: bool,
     published: bool,
-    spoken: &SpokenGit<SPEECH>,
 ) -> ExitCode {
     let invoked = git
         .get_envs()
@@ -187,7 +134,6 @@ fn observed_delegate<const SPEECH: bool>(
         .map_or_else(String::new, |value| value.to_string_lossy().into_owned());
     match git.status() {
         Ok(status) => {
-            spoken.finish(status.success());
             if let Some(source) = rules::incident_rules::signal(
                 rules::incident_rules::Operation {
                     push,
@@ -213,7 +159,6 @@ fn observed_delegate<const SPEECH: bool>(
             std::process::exit(shell_status(status))
         }
         Err(err) => {
-            spoken.finish(false);
             eprintln!("::error:: could not run {}: {err}", real.display());
             ExitCode::from(COMMAND_NOT_EXECUTABLE)
         }
@@ -245,7 +190,7 @@ fn shell_status(status: std::process::ExitStatus) -> i32 {
     unsafe_code,
     reason = "SetConsoleCtrlHandler is the only interface to the console control handler"
 )]
-pub fn ignore_console_interrupts() {
+fn ignore_console_interrupts() {
     unsafe extern "system" fn swallow(_event: u32) -> i32 {
         1
     }

@@ -346,27 +346,6 @@ fn reject_admitting_an_unquoted_backslash() {
 
 [[obligation]]
 verifier = "kani"
-source = "crates/rules/src/notify_chain_rules.rs"
-probes = '''
-#[kani::proof]
-#[kani::unwind(8)]
-fn reject_hiding_the_app_inside_dotfiles() {
-    assert!(!production::model::contract([1, 0, 0, 0], 2, true).1);
-}
-#[kani::proof]
-#[kani::unwind(8)]
-fn reject_forwarding_back_to_dotfiles() {
-    assert!(production::model::contract([0, 0, 0, 0], 1, true).0);
-}
-#[kani::proof]
-#[kani::unwind(8)]
-fn reject_discarding_an_unrelated_notifier() {
-    assert!(!production::model::contract([2, 0, 0, 0], 1, true).0);
-}
-'''
-
-[[obligation]]
-verifier = "kani"
 source = "crates/rules/src/doppler_organization_rules.rs"
 probes = '''
 use production::{Change, Cutover, Evidence, Mode, Scope, Verdict, decide};
@@ -4489,32 +4468,6 @@ fn reject_a_stale_mac_profile_measurement() {
 #[kani::proof]
 fn reject_observation_as_verified_benchmark_evidence() {
     assert!(profile(ProfileMode::Observe, mac_profile()) == ProfileVerdict::Accepted);
-}
-'''
-
-[[obligation]]
-verifier = "kani"
-source = "crates/rules/src/notification_rules.rs"
-probes = '''
-use production::{Decision, Desktop, Event, Frequency, Origin, Receipt, Request, decide, event};
-fn fresh() -> Request {
-    Request { event: Some(Event::CommitStarted), frequency: Frequency::All,
-        desktop: Desktop::Present, origin: Origin::Owner, receipt: Receipt::New,
-        pending: 0, issued_millis: 1, now_millis: 1 }
-}
-#[kani::proof]
-fn reject_unknown_spoken_text() { assert!(event(255).is_some()); }
-#[kani::proof]
-fn reject_duplicate_delivery() {
-    assert!(matches!(decide(Request { receipt: Receipt::Duplicate, ..fresh() }), Decision::Queue(_)));
-}
-#[kani::proof]
-fn reject_disabled_or_internal_speech() {
-    assert!(matches!(decide(Request { frequency: Frequency::Off, origin: Origin::Internal, ..fresh() }), Decision::Queue(_)));
-}
-#[kani::proof]
-fn reject_stale_waiting_audio() {
-    assert!(matches!(decide(Request { event: Some(Event::InputWaiting), now_millis: production::MAX_AGE_MILLIS + 2, ..fresh() }), Decision::Queue(_)));
 }
 '''
 

@@ -9,7 +9,6 @@ pub mod paths;
 pub mod process;
 pub use rules::process_rules;
 pub mod refusal;
-pub mod speech;
 pub use rules::{cycle_rules, order_rules};
 
 /// The source hash shared by binaries compiled in the same build.
