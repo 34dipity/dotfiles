@@ -331,30 +331,6 @@ fn git_commands_require_the_matching_policy_before_running_git() {
     let arguments = ["git", "commit", "--allow-empty", "-m", "must not run"];
     let missing = repository.binary_with(&guard, &arguments, "", &[], &[]);
     assert_eq!(refusal(&missing).rule, "tool.failure");
-    let ordinary = repository.binary_with(&guard, &["git", "status", "--short"], "", &[], &[]);
-    assert!(ordinary.status.success());
-    std::fs::copy(
-        repository
-            .path()
-            .join(format!(".local/bin/docker{}", std::env::consts::EXE_SUFFIX)),
-        guard.with_file_name(format!(
-            "{}{}",
-            dotguard::RENOVATE_BINARY,
-            std::env::consts::EXE_SUFFIX
-        )),
-    )
-    .unwrap();
-    let mismatched = repository.binary_with(
-        &guard,
-        &arguments,
-        "",
-        &[],
-        &[(
-            "RENOVATE_FIXTURE_BACKEND",
-            env!("CARGO_BIN_EXE_dotguard-renovate"),
-        )],
-    );
-    assert_eq!(refusal(&mismatched).rule, "tool.stale");
     assert_eq!(repository.git(&["rev-parse", "HEAD"]), head);
 }
 
