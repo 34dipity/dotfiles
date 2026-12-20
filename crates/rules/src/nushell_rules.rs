@@ -104,3 +104,104 @@ pub const fn advice(form: Form) -> &'static str {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_bash_form_names_its_difference() {
+        for (kind, form) in [
+            ("ParamExp", Some(Form::Expansion)),
+            ("ArithmExp", Some(Form::Expansion)),
+            ("CmdSubst", Some(Form::Substitution)),
+            ("ProcSubst", Some(Form::Substitution)),
+            ("DeclClause", Some(Form::Declaration)),
+            ("IfClause", Some(Form::Compound)),
+            ("WhileClause", Some(Form::Compound)),
+            ("ForClause", Some(Form::Compound)),
+            ("CaseClause", Some(Form::Compound)),
+            ("FuncDecl", Some(Form::Compound)),
+            ("TestClause", Some(Form::Compound)),
+            ("ArithmCmd", Some(Form::Compound)),
+            ("LetClause", Some(Form::Compound)),
+            ("Block", Some(Form::Compound)),
+            ("CallExpr", None),
+            ("Subshell", None),
+            ("DblQuoted", None),
+        ] {
+            let node = Node::Syntax { kind, operator: "" };
+            assert_eq!(misread(node), form, "{kind}");
+        }
+        for (operator, form) in [
+            ("|", None),
+            ("&&", Some(Form::List)),
+            ("||", Some(Form::List)),
+            ("|&", Some(Form::List)),
+        ] {
+            let kind = "BinaryCmd";
+            assert_eq!(misread(Node::Syntax { kind, operator }), form, "{operator}");
+        }
+        for (node, form) in [
+            (Node::Assignment, Some(Form::Declaration)),
+            (Node::Redirection, Some(Form::Redirection)),
+            (Node::Background, Some(Form::Background)),
+            (Node::LineJoin, Some(Form::Continuation)),
+            (Node::Unquoted("a\\ b"), Some(Form::Escape)),
+            (Node::Unquoted("a/b"), None),
+        ] {
+            assert_eq!(misread(node), form, "{node:?}");
+        }
+    }
+
+    #[test]
+    fn a_shared_name_keeps_its_meaning_until_its_arguments_differ() {
+        let call = |name, arguments| misread(Node::Call { name, arguments });
+        assert_eq!(call("[", &["-f", "x", "]"]), Some(Form::Compound));
+        for name in ["source", ".", "eval", "unset", "alias"] {
+            assert_eq!(call(name, &["x"]), Some(Form::Builtin), "{name}");
+        }
+        for name in [
+            "find", "open", "ps", "sort", "uniq", "date", "sleep", "split", "watch", "join", "tee",
+        ] {
+            assert_eq!(call(name, &["x"]), Some(Form::Shadowed), "{name}");
+            assert_eq!(call(name, &[]), None, "{name}");
+        }
+        for name in ["mkdir", "cp", "du", "echo", "kill"] {
+            assert_eq!(call(name, &["x", "-p"]), Some(Form::Shadowed), "{name}");
+            assert_eq!(call(name, &["x-p"]), None, "{name}");
+        }
+        assert_eq!(call("cp", &["-rf", "a", "b"]), None);
+        assert_eq!(call("cp", &["-R", "a", "b"]), Some(Form::Shadowed));
+        assert_eq!(call("just", &["--list"]), None);
+    }
+
+    #[test]
+    fn only_a_shell_block_without_a_shebang_reaches_the_user() {
+        for language in ["sh", "bash", "zsh", "shell"] {
+            assert!(handed_over(language, "ls"));
+            assert!(!handed_over(language, "#!/bin/sh\nls"));
+        }
+        assert!(!handed_over("nu", "ls"));
+        assert!(!handed_over("", "ls"));
+    }
+
+    #[test]
+    fn every_form_gives_its_own_advice() {
+        for (form, word) in [
+            (Form::Expansion, "`$NAME`"),
+            (Form::Substitution, "`$(...)`"),
+            (Form::List, "`&&`"),
+            (Form::Declaration, "`export`"),
+            (Form::Compound, "loops"),
+            (Form::Redirection, "`>`"),
+            (Form::Background, "`&`"),
+            (Form::Escape, "quotes"),
+            (Form::Continuation, "one line"),
+            (Form::Builtin, "built-in"),
+            (Form::Shadowed, "`^`"),
+        ] {
+            assert!(advice(form).contains(word), "{form:?}");
+        }
+    }
+}
