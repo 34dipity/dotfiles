@@ -23,10 +23,11 @@
 {{- $timing := includeTemplate "partials/codex_runtime_hook" (dict "profile" .profile "tool" $runtime "arguments" $timed "trace" true) | fromJson -}}
 {{- $own_pre := dict "matcher" $shells "hooks" (list $shell $timing) -}}
 {{- $_ := set $hooks "PreToolUse" (concat $pre (list $own_pre)) -}}
-{{- $post := includeTemplate "partials/without_runtime_handlers" (dict "groups" (dig "PostToolUse" (list) $hooks) "suffixes" (list " line-endings hook" (printf " %s" $timed) " lint-hook")) | fromJson -}}
 {{- $writes := "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|apply_patch|edit|write|shell|exec_command" -}}
 {{- $normalize := includeTemplate "partials/codex_runtime_hook" (dict "profile" .profile "tool" $runtime "arguments" "line-endings hook" "trace" true) | fromJson -}}
 {{- $_ := set $normalize "timeout" 30 -}}
+{{- $commands := list "dotfiles line-endings hook" "dotfiles-xtask line-endings hook" $normalize.command -}}
+{{- $post := includeTemplate "partials/without_runtime_handlers" (dict "groups" (dig "PostToolUse" (list) $hooks) "commands" $commands "suffixes" (list (printf " %s" $timed) " lint-hook")) | fromJson -}}
 {{- $lint := includeTemplate "partials/codex_runtime_hook" (dict "profile" .profile "tool" $runtime "arguments" "lint-hook" "trace" true) | fromJson -}}
 {{- $edits := "apply_patch|Edit|Write|MultiEdit|edit|write" -}}
 {{- $own_post := list (dict "matcher" $writes "hooks" (list $normalize)) (dict "matcher" $shells "hooks" (list $timing)) (dict "matcher" $edits "hooks" (list $lint)) -}}
