@@ -10,7 +10,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// The command agent clients run after every tool call.
+/// The command Claude Code runs after a matching tool call.
 pub const HOOK_COMMAND: &str = "dotfiles line-endings hook";
 
 /// The seconds a client waits for the line-ending hook.
@@ -26,7 +26,7 @@ const FIELDS_PER_ATTRIBUTE: usize = 3;
 const ATTRIBUTES: usize = 3;
 const FIELDS_PER_PATH: usize = FIELDS_PER_ATTRIBUTE * ATTRIBUTES;
 
-/// Earlier spellings of [`HOOK_COMMAND`], which the merge removes so each client runs the hook once.
+/// Earlier spellings of [`HOOK_COMMAND`] that can cause duplicate runs in Claude Code.
 pub const RETIRED_HOOK_COMMANDS: &[&str] = &["dotfiles-xtask line-endings hook"];
 
 #[derive(Debug, clap::Subcommand)]
@@ -430,7 +430,7 @@ pub fn run(request: Request) -> Result<()> {
     Ok(())
 }
 
-/// Adds the post-tool hook to a Claude Code or Codex settings document without reordering existing groups.
+/// Adds the post-tool hook to Claude Code settings without reordering unrelated groups.
 ///
 /// # Errors
 ///
@@ -472,22 +472,45 @@ pub fn merge_hooks(mut value: Value) -> Result<Value> {
     Ok(value)
 }
 
-/// Registers the hook in the machine-local Claude Code and Codex settings under `home`.
+/// chezmoi registers the Codex hook with an absolute path, so setup only updates Claude Code.
 pub(crate) fn install(home: &Path) -> Result<()> {
-    for path in [
-        home.join(".codex/hooks.json"),
-        home.join(".claude/settings.json"),
-    ] {
-        let value: Value = if path.try_exists()? {
-            skill_ops::read_json(&path)?
-        } else {
-            json!({})
-        };
-        let next = merge_hooks(value.clone())?;
-        if next != value {
-            skill_ops::write_json(&path, &next, true)?;
-        }
+    let path = home.join(".claude/settings.json");
+    let value: Value = if path.try_exists()? {
+        skill_ops::read_json(&path)?
+    } else {
+        json!({})
+    };
+    let next = merge_hooks(value.clone())?;
+    if next != value {
+        skill_ops::write_json(&path, &next, true)?;
     }
-    println!("Registered the line-ending hook for Claude Code and Codex");
+    println!("Registered the line-ending hook for Claude Code");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adapter_setup_leaves_codex_registration_to_chezmoi() -> Result<()> {
+        let home = tempfile::tempdir()?;
+        let codex = home.path().join(".codex/hooks.json");
+        let claude = home.path().join(".claude/settings.json");
+        fs::create_dir_all(home.path().join(".codex"))?;
+        fs::create_dir_all(home.path().join(".claude"))?;
+        let host = json!({"model": "custom"});
+        fs::write(&claude, host.to_string())?;
+        install(home.path())?;
+        assert!(!codex.exists());
+        let commands = json!({"hooks": {"PostToolUse": [{"hooks": [
+            {"type": "command", "command": "'/fixture/.local/bin/dotfiles' line-endings hook"}
+        ]}]}});
+        let original = commands.to_string();
+        fs::write(&codex, &original)?;
+        install(home.path())?;
+        assert_eq!(fs::read_to_string(codex)?, original);
+        assert_eq!(skill_ops::read_json::<Value>(&claude)?, merge_hooks(host)?);
+        Ok(())
+    }
 }
