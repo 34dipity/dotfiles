@@ -49,7 +49,9 @@ Read [workflow commands](references/workflow.md) for automatic reviews, the PR r
 Write complete PR documents locally.
 Use automatic incremental reviews after readiness and updates without requiring a full review or posting service commands.
 Keep ordinary PR inspection in `gh` without opening service administration or billing screens.
-Local creation always starts as a draft, and moving it to review needs separate authorization.
+Local creation always starts as a draft.
+In a personal non-fork repository, the requested change authorizes moving the draft to review and merging it unless the user holds a step.
+Elsewhere, each step needs the user's request.
 The workflow policy caps work units at three per person and repository by default.
 One open stack counts as one unit, and each declared independent PR counts as one unit.
 Normal `start` and `create` use the person's open stack tip, and `create` links the new member into that stack.

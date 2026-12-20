@@ -92,6 +92,7 @@ Batch supported fixes into one update, and rerun the affected local checks befor
 After a push, inspect the updated head's actual review state, findings, and CI before completing the authorized PR task.
 When publication or another prerequisite stays unavailable, report the verified local fixes and the pending PR step.
 A resolved conversation or a passing rate-limit check proves no review or fix of the current code.
-Replies, thread resolution, new review triggers, commits, pushes, and merges each need user authorization.
+In a personal non-fork repository, the requested change authorizes its replies, thread resolution, commits, pushes, and merge.
+A manual review trigger or a change to another person's repository needs a separate request.
 Write each reply in the user's voice, as `pull-request` describes for published text.
 Use the `coderabbit` skill for Triage, planning, configuration, or service-side Finishing Touches.
