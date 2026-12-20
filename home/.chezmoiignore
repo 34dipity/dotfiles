@@ -13,3 +13,9 @@
 {{- end }}
 {{- end }}
 {{ includeTemplate "partials/host-state-ignore" . }}
+{{- /* chezmoi never removes an ignored path, so retired host state leaves the listing above. */}}
+{{- range $target, $set := dig "retired" (dict) . }}
+{{- if and (hasPrefix ".local/state/" $target) (has $.profile (index $.profiles $set)) }}
+!{{ $target }}
+{{- end }}
+{{- end }}

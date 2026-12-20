@@ -988,12 +988,17 @@ impl<'a> Fixture<'a> {
         Ok(())
     }
 
-    /// Applies and verifies the files twice, and checks that a retired target leaves the host.
+    /// Applies and verifies the files twice, and checks that retired targets leave the host, even under an ignored directory.
     fn apply_files(&self) -> Result<()> {
         let preserved = crate::rehearsal::seed_history(&self.destination)?;
         let retired = self.destination.join(".config/shell/github-token.sh");
-        fs::create_dir_all(retired.parent().context("fixture parent is missing")?)?;
-        fs::write(&retired, "obsolete credential exporter fixture")?;
+        let state = self
+            .destination
+            .join(".local/state/dotfiles/notifications/ledger");
+        for target in [&retired, &state] {
+            fs::create_dir_all(target.parent().context("fixture parent is missing")?)?;
+            fs::write(target, "retired fixture")?;
+        }
         for action in ["apply", "verify", "apply", "verify"] {
             self.run(
                 &[
@@ -1011,6 +1016,7 @@ impl<'a> Fixture<'a> {
             self.profile == Profile::Windows || !retired.exists(),
             "obsolete credential exporter was preserved"
         );
+        ensure!(!state.exists(), "retired host state was preserved");
         for (path, contents) in preserved {
             ensure!(
                 fs::read(&path)? == contents,
