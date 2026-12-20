@@ -917,68 +917,49 @@ fn the_memory_refusal_names_the_cause_and_a_runnable_next_action() {
 }
 
 #[test]
-fn optional_spoken_hooks_keep_mixed_foreign_handlers_and_reapply_once() {
+fn claude_settings_drop_spoken_handlers_and_keep_foreign_ones() {
+    let spoken = |tool: &str| {
+        json!({"type":"command", "timeout":1, "async":true,
+            "command":format!("{tool} notifications agent claude")})
+    };
+    let installed = spoken("'/home/owner/.local/bin/dotfiles'");
+    let foreign = json!({"matcher":"*", "metadata":{"keep":7}, "hooks":[
+        {"type":"command", "command":"foreign notification", "timeout":23},
+        {"type":"command", "command":"/usr/bin/custom notifications agent claude"}
+    ]});
+    let mut mixed = foreign.clone();
+    mixed["hooks"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, spoken("/old/dotfiles"));
     let host = json!({ "foreign": {"keep":true}, "hooks": {
-        "Notification": [{"matcher":"*", "metadata":{"keep":7}, "hooks":[
-            {"type":"command", "command":"/old/dotfiles notifications agent claude"},
-            {"type":"command", "command":"foreign notification", "timeout":23},
-            {"type":"command", "command":"/usr/bin/custom notifications agent claude"}
-        ]}],
-        "Stop": [{"hooks":[{"type":"command", "command":"foreign stop"}]}]
+        "Notification": [mixed, {"matcher":"permission_prompt", "hooks":[installed]}],
+        "UserPromptSubmit": [{"hooks":[installed]}],
+        "PostToolUse": [{"hooks":[installed]}],
+        "PostToolUseFailure": [{"hooks":[installed]}]
     }})
     .to_string();
     for profile in ["mac", "linux", "windows", "wsl"] {
-        let rendered: Value = serde_json::from_str(&render_merged(
-            profile,
-            "dot_claude/modify_settings.json",
-            ".claude/settings.json",
-            &host,
-        ))
-        .unwrap();
-        assert_eq!(rendered["foreign"], json!({"keep":true}));
-        assert_eq!(
-            rendered["hooks"]["Notification"][0]["metadata"],
-            json!({"keep":7})
-        );
-        assert_eq!(
-            rendered["hooks"]["Notification"][0]["hooks"],
-            json!([
-                {"type":"command", "command":"foreign notification", "timeout":23},
-                {"type":"command", "command":"/usr/bin/custom notifications agent claude"}
-            ])
-        );
-        for event in [
-            "Notification",
-            "UserPromptSubmit",
-            "PostToolUse",
-            "PostToolUseFailure",
-        ] {
-            let handlers = rendered["hooks"][event]
-                .as_array()
-                .unwrap()
+        for (host, kept) in [(host.as_str(), Some(json!([foreign]))), ("{}", None)] {
+            let rendered: Value = serde_json::from_str(&render_merged(
+                profile,
+                "dot_claude/modify_settings.json",
+                ".claude/settings.json",
+                host,
+            ))
+            .unwrap();
+            let events = rendered["hooks"].as_object().unwrap();
+            assert_eq!(events.get("Notification"), kept.as_ref(), "{profile}");
+            assert_eq!(events.get("UserPromptSubmit"), None, "{profile}");
+            let spoken = events
                 .iter()
+                .filter(|(event, _)| *event != "Notification")
+                .flat_map(|(_, groups)| groups.as_array().unwrap())
                 .flat_map(|group| group["hooks"].as_array().unwrap())
-                .filter(|handler| {
-                    handler["command"].as_str().is_some_and(|command| {
-                        command.ends_with(" notifications agent claude")
-                            && runs_the_runtime(command)
-                    })
-                })
-                .collect::<Vec<_>>();
-            assert_eq!(handlers.len(), 1);
-            assert_eq!(handlers[0]["async"], true);
-            assert!(handlers[0].get("onFailure").is_none());
+                .filter_map(|handler| handler["command"].as_str())
+                .find(|command| command.ends_with(" notifications agent claude"));
+            assert_eq!(spoken, None, "{profile}");
         }
-        assert!(
-            rendered["hooks"]["Stop"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .flat_map(|group| group["hooks"].as_array().unwrap())
-                .all(|handler| !handler["command"]
-                    .as_str()
-                    .is_some_and(|command| command.ends_with(" notifications agent claude")))
-        );
     }
 }
 
