@@ -4,6 +4,8 @@
 #[derive(Clone, Copy, Debug)]
 pub enum Node<'a> {
     Syntax { kind: &'a str, operator: &'a str },
+    Redirection,
+    Background,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -13,6 +15,8 @@ pub enum Form {
     List,
     Declaration,
     Compound,
+    Redirection,
+    Background,
 }
 
 /// The measured difference between Bash and Nushell 0.116 at one node.
@@ -28,6 +32,8 @@ pub fn misread(node: Node<'_>) -> Option<Form> {
             "BinaryCmd" if operator != "|" => Some(Form::List),
             _ => None,
         },
+        Node::Redirection => Some(Form::Redirection),
+        Node::Background => Some(Form::Background),
     }
 }
 
@@ -46,5 +52,9 @@ pub const fn advice(form: Form) -> &'static str {
             "Nushell has no `export` or lone `NAME=value`, so put `NAME=value` before the command that reads it."
         }
         Form::Compound => "Nushell reads Bash conditions, loops, and blocks differently.",
+        Form::Redirection => {
+            "Nushell passes `>` and `<` to the command as text, so use the command's own file option."
+        }
+        Form::Background => "Nushell passes `&` to the command as text, so remove it.",
     }
 }

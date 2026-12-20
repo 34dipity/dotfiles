@@ -1,7 +1,7 @@
 //! The reply check for commands that the user pastes into Nushell.
 
 use crate::lint_hook::shell_syntax_tree;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 use rules::nushell_rules::{Form, Node, advice, misread};
 use serde_json::Value;
@@ -41,28 +41,61 @@ fn blocks(reply: &str) -> Vec<Block> {
     blocks
 }
 
-fn walk(node: &Value, forms: &mut BTreeSet<(u64, Form)>) {
-    let text = |name| node.get(name).and_then(Value::as_str).unwrap_or_default();
-    let line = node.pointer("/Pos/Line").and_then(Value::as_u64);
-    let syntax = Node::Syntax {
-        kind: text("Type"),
-        operator: text("Op"),
-    };
-    forms.extend(line.zip(misread(syntax)));
-    match node {
-        Value::Object(fields) => fields.values().for_each(|value| walk(value, forms)),
-        Value::Array(nodes) => nodes.iter().for_each(|node| walk(node, forms)),
-        _ => {}
+fn number(node: &Value, position: &str, field: &str) -> Result<usize> {
+    let value = node
+        .get(position)
+        .and_then(|position| position.get(field))
+        .and_then(Value::as_u64)
+        .with_context(|| format!("shell syntax node has no {position} {field}"))?;
+    Ok(usize::try_from(value)?)
+}
+
+#[derive(Default)]
+struct Reading {
+    forms: BTreeSet<(usize, Form)>,
+}
+
+impl Reading {
+    fn record(&mut self, line: usize, node: Node<'_>) {
+        self.forms.extend(misread(node).map(|form| (line, form)));
+    }
+
+    fn walk(&mut self, node: &Value) -> Result<()> {
+        match node {
+            Value::Object(fields) => {
+                let text = |name| node.get(name).and_then(Value::as_str);
+                if let Some(kind) = text("Type") {
+                    let operator = text("Op").unwrap_or_default();
+                    self.record(
+                        number(node, "Pos", "Line")?,
+                        Node::Syntax { kind, operator },
+                    );
+                }
+                if fields.contains_key("OpPos") && fields.contains_key("Word") {
+                    self.record(number(node, "Pos", "Line")?, Node::Redirection);
+                }
+                if fields.get("Background") == Some(&Value::Bool(true)) {
+                    self.record(number(node, "Pos", "Line")?, Node::Background);
+                }
+                for value in fields.values() {
+                    self.walk(value)?;
+                }
+            }
+            Value::Array(nodes) => {
+                for node in nodes {
+                    self.walk(node)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
     }
 }
 
-fn forms(text: &str) -> Result<BTreeSet<(u64, Form)>> {
-    let mut forms = BTreeSet::new();
-    walk(
-        &serde_json::from_str(&shell_syntax_tree(text)?)?,
-        &mut forms,
-    );
-    Ok(forms)
+fn forms(text: &str) -> Result<BTreeSet<(usize, Form)>> {
+    let mut reading = Reading::default();
+    reading.walk(&serde_json::from_str(&shell_syntax_tree(text)?)?)?;
+    Ok(reading.forms)
 }
 
 /// The corrections for the shell blocks of a reply on a host whose user works in Nushell.
@@ -74,7 +107,7 @@ pub fn reasons(home: &Path, reply: &str) -> Vec<String> {
     let mut reasons = Vec::new();
     for block in blocks(reply) {
         for (line, form) in forms(&block.text).unwrap_or_default() {
-            let line = block.line as u64 + line;
+            let line = block.line + line;
             reasons.push(format!(
                 "Reply line {line}: Nushell.{form:?}: {}",
                 advice(form)

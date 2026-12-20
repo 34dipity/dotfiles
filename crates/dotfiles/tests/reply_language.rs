@@ -352,6 +352,8 @@ fn commands_that_nushell_misreads_return_to_the_agent() -> Result<()> {
         ("cargo build && cargo test", 3, "Nushell.List"),
         ("export A=1", 3, "Nushell.Declaration"),
         ("if true; then ls; fi", 3, "Nushell.Compound"),
+        ("rg x > out.txt", 3, "Nushell.Redirection"),
+        ("cargo run &", 3, "Nushell.Background"),
     ];
     let (command, ..) = misread[0];
     let payload = input("claude", reply("sh", command), false);
