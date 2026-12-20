@@ -129,6 +129,26 @@ pub const fn health(facts: Health) -> Findings {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub enum Place {
+    Inside,
+    Outside,
+}
+
+#[must_use]
+pub const fn session(place: Place, facts: Health) -> Findings {
+    let findings = health(facts);
+    match place {
+        Place::Inside => findings,
+        Place::Outside => Findings {
+            agent: None,
+            instances: None,
+            dead_daemon_socket: findings.dead_daemon_socket,
+        },
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Ensure {
     Ready,
     Load,
@@ -247,6 +267,26 @@ mod proofs {
         kani::cover!(result.agent == Some(Agent::Empty));
         kani::cover!(result.agent == Some(Agent::Stale));
         kani::cover!(result.dead_daemon_socket);
+    }
+
+    #[kani::proof]
+    fn a_session_reports_herdr_only_from_inside_and_daemons_everywhere() {
+        let place: Place = kani::any();
+        let facts = Health {
+            agent: kani::any(),
+            instances: launch(kani::any()),
+            dead_daemon_socket: kani::any(),
+        };
+        let result = session(place, facts);
+        if place == Place::Inside {
+            assert_eq!(result, health(facts));
+        } else {
+            assert!(result.agent.is_none() && result.instances.is_none());
+        }
+        assert_eq!(result.dead_daemon_socket, facts.dead_daemon_socket);
+        kani::cover!(place == Place::Inside && result.agent.is_some());
+        kani::cover!(place == Place::Inside && result.instances.is_some());
+        kani::cover!(place == Place::Outside && result.dead_daemon_socket);
     }
 
     #[kani::proof]
@@ -414,6 +454,35 @@ mod tests {
                 dead_daemon_socket: false
             }
         );
+    }
+
+    #[test]
+    fn a_session_outside_herdr_hears_only_about_dead_daemon_sockets() {
+        for agent in [Agent::Loaded, Agent::Empty, Agent::Missing, Agent::Stale] {
+            for instances in [
+                Launch::Start,
+                Launch::Attach,
+                Launch::RefuseDuplicate,
+                Launch::RefuseStale,
+            ] {
+                for dead_daemon_socket in [false, true] {
+                    let facts = Health {
+                        agent,
+                        instances,
+                        dead_daemon_socket,
+                    };
+                    assert_eq!(
+                        session(Place::Outside, facts),
+                        Findings {
+                            agent: None,
+                            instances: None,
+                            dead_daemon_socket
+                        }
+                    );
+                    assert_eq!(session(Place::Inside, facts), health(facts));
+                }
+            }
+        }
     }
 
     #[test]
