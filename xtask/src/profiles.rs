@@ -398,10 +398,11 @@ pub fn absent_targets(data: &Value, profile: Profile, dump: &Value) -> Vec<Strin
         .collect()
 }
 
-/// Refusals for profile sets that name an unknown profile or hold every profile, and for targets and retired entries that name no set.
+/// Refusals for profile sets that name an unknown profile, for targets whose set holds every profile, and for targets and retired entries that name no set.
 #[must_use]
 pub fn manifest_findings(data: &Value) -> Vec<String> {
     let mut found = Vec::new();
+    let mut complete = Vec::new();
     let sets = data["profiles"].as_object();
     for (name, members) in sets.into_iter().flatten() {
         let members: Vec<&str> = members
@@ -421,19 +422,19 @@ pub fn manifest_findings(data: &Value) -> Vec<String> {
             .iter()
             .all(|profile| members.contains(&profile.name()))
         {
-            found.push(format!(
-                "profiles.toml: set {name} holds every profile, so an entry that uses it restricts nothing"
-            ));
+            complete.push(name.as_str());
         }
     }
     for listing in ["targets", "scripts", "retired"] {
         for (target, set) in data[listing].as_object().into_iter().flatten() {
-            if set
-                .as_str()
-                .is_none_or(|set| sets.is_none_or(|sets| !sets.contains_key(set)))
-            {
+            let set = set.as_str().unwrap_or_default();
+            if sets.is_none_or(|sets| !sets.contains_key(set)) {
                 found.push(format!(
                     "{listing}.toml: {target} names no set of profiles.toml"
+                ));
+            } else if listing != "retired" && complete.contains(&set) {
+                found.push(format!(
+                    "{listing}.toml: {target} names the set {set}, which holds every profile and restricts nothing"
                 ));
             }
         }
@@ -898,8 +899,7 @@ impl<'a> Fixture<'a> {
             "{} profile renders no source for these targets of targets.toml: {missing:?}",
             profile.name()
         );
-        let shells =
-            crate::quality::check_rendered(self.root, &dump, &self.scope.join("syntax"))?;
+        let shells = crate::quality::check_rendered(self.root, &dump, &self.scope.join("syntax"))?;
         println!(
             "Checked the {} shell targets of {}: {}",
             shells.len(),
