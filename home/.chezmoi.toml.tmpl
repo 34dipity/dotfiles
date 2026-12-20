@@ -51,6 +51,11 @@ config = {{ promptStringOnce . "doppler.config" "Doppler config (optional)" "" |
 
 [data.paths]
 projects = {{ promptStringOnce . "paths.projects" "Project checkout directory" (joinPath .chezmoi.homeDir "projects") | quote }}
+{{- if eq $profile "mac" }}
+
+[data.storage_scout]
+exclude = {{ dig "storage_scout" "exclude" (list) . | toJson }}
+{{- end }}
 {{- range (dig "setup" "ignore" (dig "setup" "skip" (list) .) .) }}
 
 [[data.setup.ignore]]

@@ -108,6 +108,9 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
         if matches!(combination.profile, Profile::Mac | Profile::Linux) {
             expected.push("ssh_signing.socket");
         }
+        if combination.profile == Profile::Mac {
+            expected.push("storage_scout.exclude");
+        }
         assert_eq!(keys, expected, "{}", combination.name());
         assert_eq!(
             config
@@ -406,6 +409,21 @@ fn skipped_setup_scripts_need_a_target_name_and_a_reason() {
 
 /// The tools the mise configuration of `profile` installs, rendered from the source data with `extra` merged over it.
 fn rendered_tools(root: &Path, profile: Profile, extra: &serde_json::Value) -> Vec<String> {
+    rendered_table(root, profile, extra, ".config/mise/config.toml")["tools"]
+        .as_table()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect()
+}
+
+/// One TOML target of `profile`, rendered from the source data with `extra` merged over it.
+fn rendered_table(
+    root: &Path,
+    profile: Profile,
+    extra: &serde_json::Value,
+    target: &str,
+) -> toml::Table {
     let scope = tempfile::tempdir().unwrap();
     let home = scope.path().join("home");
     fs::create_dir(&home).unwrap();
@@ -423,7 +441,7 @@ fn rendered_tools(root: &Path, profile: Profile, extra: &serde_json::Value) -> V
         .arg("--override-data")
         .arg(data.to_string())
         .arg("cat")
-        .arg(home.join(".config/mise/config.toml"))
+        .arg(home.join(target))
         .output()
         .unwrap();
     assert!(
@@ -431,13 +449,37 @@ fn rendered_tools(root: &Path, profile: Profile, extra: &serde_json::Value) -> V
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let parsed: toml::Table = toml::from_str(&String::from_utf8(output.stdout).unwrap()).unwrap();
-    parsed["tools"]
-        .as_table()
-        .unwrap()
-        .keys()
-        .cloned()
-        .collect()
+    toml::from_str(&String::from_utf8(output.stdout).unwrap()).unwrap()
+}
+
+#[test]
+fn the_mac_scan_policy_follows_the_configured_directories() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let select = |extra: serde_json::Value| {
+        let policy = rendered_table(
+            &root,
+            Profile::Mac,
+            &extra,
+            ".config/storage-scout/auto.toml",
+        );
+        policy["select"].as_table().unwrap().clone()
+    };
+    let moved = select(serde_json::json!({
+        "paths": {"projects": "/fixture/checkouts"},
+        "storage_scout": {"exclude": ["/fixture/checkouts/kept"]},
+    }));
+    assert_eq!(moved["roots"][0].as_str(), Some("/fixture/checkouts"));
+    assert_eq!(
+        moved.get("exclude"),
+        Some(&toml::Value::from(vec!["/fixture/checkouts/kept"]))
+    );
+    let unset = select(serde_json::json!({"paths": {}}));
+    assert!(
+        unset["roots"][0]
+            .as_str()
+            .is_some_and(|path| path.ends_with("/home/projects"))
+    );
+    assert_eq!(unset.get("exclude"), None);
 }
 
 #[test]
