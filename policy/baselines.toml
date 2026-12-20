@@ -4,7 +4,7 @@
 
 [[metric]]
 metric = "proved-subjects"
-exact = 397
+exact = 399
 
 [[metric]]
 metric = "probes"
