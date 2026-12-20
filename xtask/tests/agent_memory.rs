@@ -294,7 +294,7 @@ fn herdr_codex_configuration_keeps_host_state_and_replaces_stale_command_overrid
             assert_eq!(set["SSH_AUTH_SOCK"].as_str(), Some("/dead/agent.sock"));
         }
         assert_eq!(config["features"]["memories"].as_bool(), Some(false));
-        assert!(config["notify"].is_array());
+        assert_eq!(config.get("notify"), None);
     }
 }
 
@@ -1056,107 +1056,4 @@ fn codex_notify_fixtures() -> (Vec<String>, Vec<Vec<String>>) {
         ]);
     }
     (app, cases)
-}
-
-#[test]
-fn codex_notify_template_matches_the_rust_rule_on_every_profile() {
-    use rules::notify_chain_rules::{Command, normalize};
-    let (app, cases) = codex_notify_fixtures();
-    let wrap = |mut outer: Vec<String>, flag: &str, inner: &[String]| {
-        outer.extend([flag.to_owned(), serde_json::to_string(inner).unwrap()]);
-        outer
-    };
-    for profile in ["mac", "linux", "windows", "wsl"] {
-        for (index, previous) in cases.iter().enumerate() {
-            let host = format!("notify = {}\n", serde_json::to_string(previous).unwrap());
-            let rendered = render_merged(
-                profile,
-                "dot_codex/modify_config.toml",
-                ".codex/config.toml",
-                &host,
-            );
-            let parsed: toml::Value = toml::from_str(&rendered).unwrap();
-            let actual: Vec<String> = parsed["notify"].clone().try_into().unwrap();
-            let own: Vec<String> = if actual[0] == app[0] {
-                serde_json::from_str(&actual[3]).unwrap()
-            } else {
-                actual.clone()
-            };
-            assert_eq!(&own[1..4], ["notifications", "agent", "codex"]);
-            assert_eq!(own[0].ends_with("dotfiles.exe"), profile == "windows");
-            let expected = normalize(Command(previous.clone()), &own[0]);
-            assert_eq!(actual, expected.0, "{profile}, case {index}");
-            assert_eq!(normalize(expected.clone(), &own[0]), expected);
-            assert_eq!(
-                normalize(
-                    Command(wrap(own[..4].to_vec(), "--forward-notify", &actual)),
-                    &own[0]
-                ),
-                expected
-            );
-            if actual[0] == app[0] {
-                assert_eq!(
-                    normalize(
-                        Command(wrap(app.clone(), "--previous-notify", &actual)),
-                        &own[0]
-                    ),
-                    expected
-                );
-            }
-        }
-    }
-}
-
-#[test]
-fn codex_notify_keeps_the_app_outermost_without_a_return_edge() {
-    let dotfiles = vec!["dotfiles", "notifications", "agent", "codex"];
-    let app = vec![
-        "/synthetic/Codex Computer Use.app/SkyComputerUseClient".to_owned(),
-        "turn-ended".to_owned(),
-        "--previous-notify".to_owned(),
-        serde_json::to_string(&dotfiles).unwrap(),
-    ];
-    for profile in ["mac", "linux", "windows", "wsl"] {
-        let host = format!("notify = {}\n", serde_json::to_string(&app).unwrap());
-        let rendered = render_merged(
-            profile,
-            "dot_codex/modify_config.toml",
-            ".codex/config.toml",
-            &host,
-        );
-        let parsed: toml::Value = toml::from_str(&rendered).unwrap();
-        let notify: Vec<String> = parsed["notify"].clone().try_into().unwrap();
-        assert_eq!(notify[0], app[0]);
-        assert_eq!(&notify[1..3], ["turn-ended", "--previous-notify"]);
-        let previous: Vec<String> = serde_json::from_str(&notify[3]).unwrap();
-        assert_eq!(previous.len(), 4, "the app must call plain dotfiles");
-        assert_eq!(&previous[1..], ["notifications", "agent", "codex"]);
-    }
-}
-
-#[test]
-fn codex_completion_mux_preserves_the_original_notify_vector_and_private_keys() {
-    for profile in ["mac", "linux", "windows", "wsl"] {
-        let original = vec!["foreign-notify", "argument with spaces"];
-        let host = "notify = [\"foreign-notify\", \"argument with spaces\"]\nmodel = \"owner-model\"\n[projects.\"private-project\"]\ntrust_level = \"trusted\"\n";
-        let rendered = render_merged(
-            profile,
-            "dot_codex/modify_config.toml",
-            ".codex/config.toml",
-            host,
-        );
-        let parsed: toml::Value = toml::from_str(&rendered).unwrap();
-        assert_eq!(parsed["model"].as_str(), Some("owner-model"));
-        assert_eq!(
-            parsed["projects"]["private-project"]["trust_level"].as_str(),
-            Some("trusted")
-        );
-        let notify = parsed["notify"].as_array().unwrap();
-        assert_eq!(notify[1].as_str(), Some("notifications"));
-        assert_eq!(notify[2].as_str(), Some("agent"));
-        assert_eq!(notify[3].as_str(), Some("codex"));
-        assert_eq!(notify[4].as_str(), Some("--forward-notify"));
-        let forwarded: Vec<String> = serde_json::from_str(notify[5].as_str().unwrap()).unwrap();
-        assert_eq!(forwarded, original);
-    }
 }
