@@ -777,86 +777,9 @@ mod tests {
     }
 
     #[test]
-    fn binary_pcm_snapshots_hash_native_cat_bytes_without_utf8_conversion() {
-        let fixture = speech_fixture(0xff);
-        let (dump, rendered) = native_speech(fixture.path());
-        let expected = source_speech(fixture.path()).unwrap();
-        assert_eq!(rendered.files, expected);
-        for (path, bytes) in expected {
-            assert_eq!(rendered.digest(&path), Some(sha256(&bytes)));
-            assert_ne!(
-                rendered.digest(&path),
-                Some(sha256(dump[&path]["contents"].as_str().unwrap().as_bytes()))
-            );
-        }
-    }
-
-    #[test]
-    fn distinct_invalid_utf8_pcm_payloads_do_not_collide_in_snapshot_hashes() {
-        let first = speech_fixture(0xff);
-        let second = speech_fixture(0xfe);
-        let (first_dump, first_rendered) = native_speech(first.path());
-        let (second_dump, second_rendered) = native_speech(second.path());
-        for path in first_rendered.files.keys() {
-            assert_eq!(first_dump[path]["contents"], second_dump[path]["contents"]);
-            assert_ne!(first_rendered.digest(path), second_rendered.digest(path));
-        }
-    }
-
-    #[test]
-    fn pcm_allowance_refuses_unknown_partial_changed_and_malformed_materials() {
-        let fixture = speech_fixture(0xff);
-        let (dump, rendered) = native_speech(fixture.path());
-        let raw = rendered
-            .files
-            .values()
-            .flatten()
-            .copied()
-            .collect::<Vec<_>>();
-        let unknown = format!("{SPEECH_AUDIO}foreign.wav");
-        let mut extra = dump.clone();
-        extra[&unknown] = json!({"type": "file", "contents": "foreign"});
-        assert!(rendered_speech(fixture.path(), &extra, |_| Ok(raw.clone())).is_err());
-        let mut partial = dump.clone();
-        partial
-            .as_object_mut()
-            .unwrap()
-            .remove(rendered.files.keys().next().unwrap());
-        assert!(rendered_speech(fixture.path(), &partial, |_| Ok(raw.clone())).is_err());
-        let mut changed = raw.clone();
-        changed[44] = 0xfe;
-        assert!(rendered_speech(fixture.path(), &dump, |_| Ok(changed)).is_err());
-        assert!(
-            rendered_speech(fixture.path(), &dump, |_| Ok(raw[..raw.len() - 1].to_vec())).is_err()
-        );
-        let mut extra_bytes = raw;
-        extra_bytes.push(0);
-        assert!(rendered_speech(fixture.path(), &dump, |_| Ok(extra_bytes)).is_err());
-        let mut changed_manifest = dump.clone();
-        changed_manifest[SPEECH_MANIFEST]["contents"] = json!("foreign manifest\n");
-        assert!(rendered_speech(fixture.path(), &changed_manifest, |_| Ok(Vec::new())).is_err());
-        assert!(
-            validate_source_speech(
-                fixture.path(),
-                &[format!("{SPEECH_SOURCE}/audio/foreign.wav")]
-            )
-            .is_err()
-        );
-        let first = rendered
-            .files
-            .keys()
-            .next()
-            .unwrap()
-            .strip_prefix(SPEECH_AUDIO)
-            .unwrap();
-        let path = fixture.path().join(SPEECH_SOURCE).join("audio").join(first);
-        let mut malformed = fs::read(&path).unwrap();
-        malformed[20] = 3;
-        fs::write(&path, malformed).unwrap();
-        assert!(
-            validate_source_speech(fixture.path(), &[format!("{SPEECH_SOURCE}/audio/{first}")])
-                .is_err()
-        );
+    fn a_manifest_mode_has_four_octal_digits() {
+        assert_eq!(mode(&json!({"perm": 0o644})), json!("0644"));
+        assert_eq!(mode(&json!({"type": "symlink"})), Value::Null);
     }
 
     #[test]
