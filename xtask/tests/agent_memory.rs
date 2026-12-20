@@ -965,12 +965,8 @@ fn claude_settings_drop_spoken_handlers_and_keep_foreign_ones() {
 
 /// Each `notify` command of a host with the command that applying the profile leaves.
 fn codex_notify_cases() -> Vec<(Vec<String>, Option<Vec<String>>)> {
-    let dotfiles = vec![
-        "/synthetic/.local/bin/dotfiles".to_owned(),
-        "notifications".into(),
-        "agent".into(),
-        "codex".into(),
-    ];
+    let words = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
+    let dotfiles = words("/synthetic/.local/bin/dotfiles notifications agent codex");
     let app = vec![
         "/synthetic/Codex Computer Use.app/SkyComputerUseClient".to_owned(),
         "turn-ended".into(),
@@ -991,7 +987,6 @@ fn codex_notify_cases() -> Vec<(Vec<String>, Option<Vec<String>>)> {
             wrap(app.clone(), "--previous-notify", &deep)
         };
     }
-    let words = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
     let plain = words("plain-notifier argument");
     let kept = |command: Vec<String>| (command.clone(), Some(command));
     let mut trailing = wrap(app.clone(), "--previous-notify", &dotfiles);
@@ -1072,9 +1067,10 @@ fn codex_notify_cases() -> Vec<(Vec<String>, Option<Vec<String>>)> {
 
 #[test]
 fn codex_notify_loses_only_the_spoken_link() {
+    let cases = codex_notify_cases();
     for profile in ["mac", "linux", "windows", "wsl"] {
-        for (previous, expected) in codex_notify_cases() {
-            let host = format!("notify = {}\n", serde_json::to_string(&previous).unwrap());
+        for (previous, expected) in &cases {
+            let host = format!("notify = {}\n", serde_json::to_string(previous).unwrap());
             let rendered = render_merged(
                 profile,
                 "dot_codex/modify_config.toml",
@@ -1085,7 +1081,7 @@ fn codex_notify_loses_only_the_spoken_link() {
             let actual: Option<Vec<String>> = parsed
                 .get("notify")
                 .map(|notify| notify.clone().try_into().unwrap());
-            assert_eq!(actual, expected, "{profile}: {previous:?}");
+            assert_eq!(&actual, expected, "{profile}: {previous:?}");
         }
     }
 }
