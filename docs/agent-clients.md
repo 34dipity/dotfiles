@@ -10,6 +10,28 @@ The classifier refuses a command it judges destructive as "Denied by auto mode c
 To verify that an `ask` rule prompts, use a command the classifier judges harmless.
 Human confirmation for destructive commands needs `defaultMode: "default"`, because in auto mode the classifier stops them, not `ask`.
 
+## Claude desktop app on macOS
+
+A local session in the Code tab of the Claude desktop app runs the managed setup of a terminal session.
+The observations come from Claude 19.39161.4 with Claude Code 2.1.353 and 1Password 8.12.50 on macOS 27.3.
+
+Hooks run `dotfiles` from the managed `PATH`.
+The Bash guard refuses a legacy command, and the lint hook returns its findings after an edit.
+`CLAUDE_CODE_SESSION_ID` in the Bash tool matches the `session_id` that the hooks receive.
+
+Git signs commits and SSH authenticates to GitHub through the agent socket of 1Password.
+macOS refuses to list the directory of the socket, although the socket accepts connections.
+Test the agent with `ssh-add -l` instead of a directory listing.
+
+The 1Password, gcloud, and yomydev MCP servers connect, and an external volume is readable and writable.
+If macOS closes the 1Password connection, grant the permission in [Configure 1Password](onepassword-mcp.md#grant-an-app-access-to-1password-on-macos-27).
+
+By default, the app shows a macOS banner in the background when Claude needs approval, asks a question, or finishes.
+
+The mode menu of the session sets the permission mode, which can differ from `defaultMode`.
+The app creates its worktrees under `.claude/worktrees` in the repository, and the managed Git ignore file excludes `.claude/`.
+Archiving a session removes its worktree, including files that Git ignores.
+
 ## The Bash tool on Windows
 
 Claude Code's Bash tool on Windows runs Git Bash, separate from the PowerShell tool.
