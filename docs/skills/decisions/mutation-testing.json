@@ -1,7 +1,7 @@
 {
-  "revision": "48ed49519b66895e29cb1910aca116240fa68c5995e07c0a0f28fe499788797b",
+  "revision": "55fb63f0a24a0e1793d11249119eeebfa9691745f85c8520d893c487b071261b",
   "outcome": "implemented",
-  "reason": "Use project-owned mutation checks at their required stage, and keep a timeout inconclusive. Reshape a loop whose end depends on the mutated statement, and let the bounded wait of a test fail before the timeout of the tool. Builds of the mutated projects stay out of the checkout during a run, because a Stryker.NET run on Windows reported 91 false survivors after a concurrent dotnet test replaced its mutated assembly. Mutations of process supervision run isolated, package tools copy a detached worktree, and each validation condition gets its own rejection test. Compiling literal control-flow replacements detects valid candidates that an exclusion would discard.",
+  "reason": "Require a place in a campaign or a recorded reason for each source file, because a campaign over one crate left 62 of 473 changes in a neighboring settings crate unnoticed.",
   "evidence": [
     "home/dot_agents/skills/mutation-testing/SKILL.md",
     "home/dot_agents/skills/mutation-testing/references/isolate-swift-package-inputs.md",

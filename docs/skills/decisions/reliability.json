@@ -1,10 +1,11 @@
 {
-  "revision": "c12ba91af963eb1f028e0d18c3db4f0e3bbf896190dc244a9b4737ac1eb985f8",
+  "revision": "56ea55a3b6ebff97f901cb0be63dcb2dc1d07b7e3a666bb3e1c76d61f1dacd36",
   "outcome": "implemented",
-  "reason": "Compare the failing discovery request under the same target, interface, and payload, and keep unicast reachability separate from broadcast filtering.",
+  "reason": "Name three conditions that hid defects in a telephone server. A paused Tokio clock moved forward while a real socket waited, readiness became visible before the state it announces, and one failed datagram ended the server.",
   "evidence": [
     "home/dot_agents/skills/reliability/SKILL.md",
     "home/dot_agents/skills/reliability/references/time-and-randomness.md",
+    "home/dot_agents/skills/reliability/references/concurrency-and-ordering.md",
     "home/dot_agents/skills/reliability/references/boundaries-and-environment.md",
     "home/dot_agents/skills/reliability/references/macos-application-firewall.md",
     "home/dot_agents/skills/reliability/references/tests-and-diagnostics.md"

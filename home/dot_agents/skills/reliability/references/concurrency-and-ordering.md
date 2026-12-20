@@ -22,6 +22,8 @@ A shared tool cache may hold a lock even for an operation that looks read-only.
 Represent start, readiness, completion, failure, cancellation, and cleanup as distinct states.
 Track spawned tasks and processes, and join or account for them before claiming completion.
 Define who owns cleanup when cancellation lands between acquisition and publication.
+Change every state that readers check next before you send the signal that announces it.
+Test the order with an observer on another thread that reads the state immediately after the signal changes.
 Inspect cancellation safety before placing an operation inside a race or selection primitive.
 A canceled local await proves nothing about a remote mutation.
 

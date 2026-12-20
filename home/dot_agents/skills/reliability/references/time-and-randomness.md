@@ -28,6 +28,8 @@ Never turn a local test into a live service polling loop.
 
 Use virtual time for timer behavior when the runtime supports it.
 [Tokio paused time](https://docs.rs/tokio/latest/tokio/time/fn.pause.html) controls only Tokio's clock and requires its supported runtime.
+A paused Tokio clock moves to the next timer whenever the runtime has no work, even while a real socket waits for an answer.
+Replace the socket with an in-memory transport, or keep real sockets and paused time in separate tests.
 
 ## Control randomness and unstable selection
 

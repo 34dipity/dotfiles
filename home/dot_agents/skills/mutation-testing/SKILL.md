@@ -20,6 +20,7 @@ A timeout or CPU limit alone can't contain a mutation that changes a signal targ
 When a test simulates another platform, replace both the operating system calls and the platform selection.
 Follow `formal-assurance` for reproducible verdicts and `resource-coordination` before an expensive campaign.
 Start with a dry run or changed-contract selection when it answers the question.
+Give each source file a place in a campaign or a recorded reason for staying outside, and fail the fast gate for a file with neither.
 Read [Swift package input isolation](references/isolate-swift-package-inputs.md) when a package tool copies the checkout.
 
 When a mutation engine excludes a candidate before execution, check the exclusion by compiling the literal replacement with the project's compiler.
