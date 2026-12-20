@@ -3,9 +3,18 @@
 /// One fact about a parsed Bash command.
 #[derive(Clone, Copy, Debug)]
 pub enum Node<'a> {
-    Syntax { kind: &'a str, operator: &'a str },
+    Syntax {
+        kind: &'a str,
+        operator: &'a str,
+    },
+    Assignment,
     Redirection,
     Background,
+    Unquoted(&'a str),
+    Call {
+        name: &'a str,
+        arguments: &'a [&'a str],
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -17,6 +26,9 @@ pub enum Form {
     Compound,
     Redirection,
     Background,
+    Escape,
+    Builtin,
+    Shadowed,
 }
 
 /// The measured difference between Bash and Nushell 0.116 at one node.
@@ -32,8 +44,27 @@ pub fn misread(node: Node<'_>) -> Option<Form> {
             "BinaryCmd" if operator != "|" => Some(Form::List),
             _ => None,
         },
+        Node::Assignment => Some(Form::Declaration),
         Node::Redirection => Some(Form::Redirection),
         Node::Background => Some(Form::Background),
+        Node::Unquoted(text) => text.contains('\\').then_some(Form::Escape),
+        Node::Call { name, arguments } => {
+            let shadowed = match name {
+                "[" => return Some(Form::Compound),
+                "source" | "." | "eval" | "unset" | "alias" => return Some(Form::Builtin),
+                "find" | "open" | "ps" | "sort" | "uniq" | "date" | "sleep" | "split" | "watch"
+                | "join" | "tee" => !arguments.is_empty(),
+                "mkdir" | "du" | "echo" | "kill" => {
+                    arguments.iter().any(|argument| argument.starts_with('-'))
+                }
+                "cp" => arguments
+                    .iter()
+                    .filter_map(|argument| argument.strip_prefix('-'))
+                    .any(|flags| flags.contains(|flag| !matches!(flag, 'r' | 'f' | 'v'))),
+                _ => false,
+            };
+            shadowed.then_some(Form::Shadowed)
+        }
     }
 }
 
@@ -56,5 +87,10 @@ pub const fn advice(form: Form) -> &'static str {
             "Nushell passes `>` and `<` to the command as text, so use the command's own file option."
         }
         Form::Background => "Nushell passes `&` to the command as text, so remove it.",
+        Form::Escape => "Nushell keeps a backslash outside quotes, so quote the word.",
+        Form::Builtin => "Nushell doesn't have this Bash built-in.",
+        Form::Shadowed => {
+            "A Nushell command of the same name takes other arguments, so write `^` before the name."
+        }
     }
 }

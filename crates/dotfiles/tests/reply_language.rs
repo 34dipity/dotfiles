@@ -351,9 +351,14 @@ fn commands_that_nushell_misreads_return_to_the_agent() -> Result<()> {
         ("ls \"$(date)\"", 3, "Nushell.Substitution"),
         ("cargo build && cargo test", 3, "Nushell.List"),
         ("export A=1", 3, "Nushell.Declaration"),
+        ("A=1", 3, "Nushell.Declaration"),
         ("if true; then ls; fi", 3, "Nushell.Compound"),
         ("rg x > out.txt", 3, "Nushell.Redirection"),
         ("cargo run &", 3, "Nushell.Background"),
+        ("ls a\\ b", 3, "Nushell.Escape"),
+        ("source ~/.zshrc", 3, "Nushell.Builtin"),
+        ("mkdir -p a/b", 3, "Nushell.Shadowed"),
+        ("open https://example.invalid", 3, "Nushell.Shadowed"),
     ];
     let (command, ..) = misread[0];
     let payload = input("claude", reply("sh", command), false);

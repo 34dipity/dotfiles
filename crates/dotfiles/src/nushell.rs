@@ -50,6 +50,18 @@ fn number(node: &Value, position: &str, field: &str) -> Result<usize> {
     Ok(usize::try_from(value)?)
 }
 
+fn literal(word: &Value) -> &str {
+    match word
+        .get("Parts")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+    {
+        Some([part]) => part.get("Value").and_then(Value::as_str),
+        _ => None,
+    }
+    .unwrap_or_default()
+}
+
 #[derive(Default)]
 struct Reading {
     forms: BTreeSet<(usize, Form)>,
@@ -60,16 +72,45 @@ impl Reading {
         self.forms.extend(misread(node).map(|form| (line, form)));
     }
 
-    fn walk(&mut self, node: &Value) -> Result<()> {
+    fn typed(&mut self, node: &Value, kind: &str, quoted: bool) -> Result<()> {
+        let line = number(node, "Pos", "Line")?;
+        let text = |name| node.get(name).and_then(Value::as_str).unwrap_or_default();
+        self.record(
+            line,
+            Node::Syntax {
+                kind,
+                operator: text("Op"),
+            },
+        );
+        match kind {
+            "Lit" if !quoted => self.record(line, Node::Unquoted(text("Value"))),
+            "CallExpr" => {
+                let words: Vec<&str> = node
+                    .get("Args")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .map(literal)
+                    .collect();
+                self.record(
+                    line,
+                    match words.split_first() {
+                        Some((name, arguments)) => Node::Call { name, arguments },
+                        None => Node::Assignment,
+                    },
+                );
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn walk(&mut self, node: &Value, quoted: bool) -> Result<()> {
         match node {
             Value::Object(fields) => {
-                let text = |name| node.get(name).and_then(Value::as_str);
-                if let Some(kind) = text("Type") {
-                    let operator = text("Op").unwrap_or_default();
-                    self.record(
-                        number(node, "Pos", "Line")?,
-                        Node::Syntax { kind, operator },
-                    );
+                let kind = fields.get("Type").and_then(Value::as_str);
+                if let Some(kind) = kind {
+                    self.typed(node, kind, quoted)?;
                 }
                 if fields.contains_key("OpPos") && fields.contains_key("Word") {
                     self.record(number(node, "Pos", "Line")?, Node::Redirection);
@@ -78,12 +119,12 @@ impl Reading {
                     self.record(number(node, "Pos", "Line")?, Node::Background);
                 }
                 for value in fields.values() {
-                    self.walk(value)?;
+                    self.walk(value, kind == Some("DblQuoted"))?;
                 }
             }
             Value::Array(nodes) => {
                 for node in nodes {
-                    self.walk(node)?;
+                    self.walk(node, quoted)?;
                 }
             }
             _ => {}
@@ -94,7 +135,7 @@ impl Reading {
 
 fn forms(text: &str) -> Result<BTreeSet<(usize, Form)>> {
     let mut reading = Reading::default();
-    reading.walk(&serde_json::from_str(&shell_syntax_tree(text)?)?)?;
+    reading.walk(&serde_json::from_str(&shell_syntax_tree(text)?)?, false)?;
     Ok(reading.forms)
 }
 
