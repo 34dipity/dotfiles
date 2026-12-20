@@ -249,6 +249,71 @@ fn a_wrapped_comment_sentence_blocks_and_one_sentence_per_line_is_admitted() {
     assert!(success && !clean.contains("block"), "{clean}");
 }
 
+#[test]
+fn the_ocomment_that_governs_a_written_file_checks_it() {
+    let scope = tempfile::tempdir().unwrap();
+    let [home, empty, session, loose, configured, declared] = [
+        "home",
+        "empty",
+        "session",
+        "loose",
+        "configured",
+        "declared",
+    ]
+    .map(|name| scope.path().join(name));
+    let installed = home.join(".local/bin");
+    let pinned = declared.join("pinned");
+    for directory in [&installed, &empty, &session, &loose, &pinned] {
+        std::fs::create_dir_all(directory).unwrap();
+    }
+    for repository in [&configured, &declared] {
+        init_repository(repository);
+        std::fs::write(repository.join(".ocomment.toml"), "").unwrap();
+    }
+    let executable = |directory: &Path, name: &str| {
+        directory.join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+    };
+    let compiled = executable(&session, "ocomment");
+    let status = fixture_process::command("rustc", scope.path())
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ocomment_copy.rs"))
+        .args(["--edition", "2024", "-o"])
+        .arg(&compiled)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    for copy in [
+        executable(&session, "mise"),
+        executable(&installed, "ocomment"),
+        executable(&pinned, "ocomment"),
+    ] {
+        std::fs::copy(&compiled, copy).unwrap();
+    }
+    let mut path = vec![session.clone()];
+    path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
+    let path = std::env::join_paths(path).unwrap();
+    for (root, home, copy) in [
+        (&loose, &home, "bin"),
+        (&loose, &empty, "session"),
+        (&declared, &home, "pinned"),
+        (&configured, &home, "session"),
+    ] {
+        let probe = root.join("probe.rs");
+        std::fs::write(&probe, "pub fn fresh() {}\n").unwrap();
+        let (_, report) = hook_command(
+            fixture_command(env!("CARGO_BIN_EXE_dotfiles"), &session)
+                .arg("lint-hook")
+                .current_dir(&session)
+                .env("HOME", home)
+                .env("USERPROFILE", home)
+                .env("PATH", &path),
+            &write_event(&session, probe.to_str().unwrap()),
+        );
+        let mut ran = vec!["bin", "session", "pinned"];
+        ran.retain(|copy| report.contains(&format!("ocomment ran from {copy}")));
+        assert_eq!(ran, [copy], "{report}");
+    }
+}
+
 fn check_upstream_source(
     relative: &str,
     original: &str,
