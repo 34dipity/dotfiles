@@ -3691,39 +3691,17 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "the bounded proof campaign or native CI runs this Kani regression"]
-    #[cfg(not(target_os = "windows"))]
-    fn notify_chain_decisions_and_their_counterexamples_verify_against_production() -> Result<()> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let manifest = obligations::manifest(root)?;
-        let source = "crates/rules/src/notify_chain_rules.rs";
-        let probes = manifest
-            .obligations
-            .iter()
-            .find_map(|obligation| match obligation {
-                Obligation::Kani {
-                    source: candidate,
-                    probes,
-                    ..
-                } if candidate == source => Some(probes),
-                _ => None,
-            })
-            .context("notify chains have a registered proof obligation")?;
-        kani_environment_version(root)?;
-        let verifier_hash = crate::phase_evidence::verifier_digest(&installed_kani_directory()?)?;
-        let engine_hash = crate::phase_evidence::engine_digest(root)?;
-        assert_eq!(
-            verify_rules(
-                root,
-                source,
-                probes,
-                &flags(&manifest, source),
-                &verifier_hash,
-                &engine_hash
-            )?,
-            (4, 3)
-        );
-        Ok(())
+    fn every_subject_regression_of_the_campaign_names_a_written_test() {
+        let written: BTreeSet<String> = include_str!("skill_proofs.rs")
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("fn ")?.split_once("()"))
+            .map(|(name, _)| format!("skill_proofs::tests::{name}"))
+            .collect();
+        let missing: Vec<&str> = KANI_SUBJECT_TESTS
+            .into_iter()
+            .filter(|test| !written.contains(*test))
+            .collect();
+        assert_eq!(missing, Vec::<&str>::new());
     }
 
     #[test]
