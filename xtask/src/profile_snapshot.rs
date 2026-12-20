@@ -16,8 +16,6 @@ pub const DIRECTORY: &str = "xtask/tests/snapshots";
 
 const HOME: &str = "/fixture/home";
 const SOURCE: &str = "/fixture/source";
-const SPEECH_SOURCE: &str = "home/dot_config/dotfiles/notifications";
-const SPEECH_AUDIO: &str = ".config/dotfiles/notifications/audio/";
 const EXPORT_SCHEMA: u32 = 1;
 const PUBLIC_KEY: &str =
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFixtureFixtureFixtureFixtureFixtureFixture fixture";
@@ -231,20 +229,6 @@ fn digest(entry: &Value) -> Option<String> {
         _ => return None,
     };
     text.as_str().map(|text| sha256(text.as_bytes()))
-}
-
-pub(crate) fn source_speech(root: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
-    Ok(
-        dotfiles::notifications::prepared_materials(&root.join(SPEECH_SOURCE))?
-            .into_iter()
-            .map(|material| {
-                (
-                    format!("{SPEECH_AUDIO}{}.wav", material.name),
-                    material.bytes,
-                )
-            })
-            .collect(),
-    )
 }
 
 /// The manifest of one combination: every target with its type, mode, and content digest, and every script with its phase, position, and body digest.

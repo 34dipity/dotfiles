@@ -35,6 +35,15 @@ fn session_start(home: &Path) -> Result<String> {
 }
 
 #[test]
+fn the_retired_notification_hook_is_an_unknown_command() -> Result<()> {
+    let home = tempfile::tempdir()?;
+    let output = run(home.path(), &["notifications", "agent", "claude"], b"{}")?;
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(session_start(home.path())?, "");
+    Ok(())
+}
+
+#[test]
 fn the_next_session_start_reports_failed_hooks_once() -> Result<()> {
     let home = tempfile::tempdir()?;
     let home = home.path();
