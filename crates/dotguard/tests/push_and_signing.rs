@@ -324,14 +324,14 @@ fn renovate_backend_refuses_a_different_or_missing_source_hash_before_dispatch()
 }
 
 #[test]
-fn git_commands_require_the_matching_policy_before_running_git() {
-    let (repository, _, _) = renovate_fixture("git-matching-policy");
+fn git_commands_run_without_the_policy_companion() {
+    let (repository, _, _) = renovate_fixture("git-without-companion");
     let guard = copied_guard(&repository);
     let head = repository.git(&["rev-parse", "HEAD"]);
-    let arguments = ["git", "commit", "--allow-empty", "-m", "must not run"];
-    let missing = repository.binary_with(&guard, &arguments, "", &[], &[]);
-    assert_eq!(refusal(&missing).rule, "tool.failure");
-    assert_eq!(repository.git(&["rev-parse", "HEAD"]), head);
+    let arguments = ["git", "commit", "--allow-empty", "-m", "runs alone"];
+    let committed = repository.binary_with(&guard, &arguments, "", &[], &[]);
+    assert_eq!(committed.status.code(), Some(0), "{committed:?}");
+    assert_eq!(repository.git(&["rev-parse", "HEAD~"]), head);
 }
 
 #[test]

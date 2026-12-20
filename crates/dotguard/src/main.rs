@@ -9,8 +9,8 @@
 //! `core.hooksPath` in the global Git configuration points every repository at that hooks directory, so no repository needs to opt in.
 
 use dotguard::{
-    attribution, bypass, gitargv, lang, local_state_rules, prepush, provenance_rules, real_git,
-    refusal, staged,
+    attribution, bypass, git_wrapper, gitargv, lang, local_state_rules, prepush, provenance_rules,
+    real_git, refusal, staged,
 };
 
 use bypass::Rule;
@@ -23,7 +23,7 @@ fn main() -> ExitCode {
     let mut process_args = std::env::args();
     let invoked = process_args.next().unwrap_or_default();
     if invoked_as_git(&invoked) {
-        return git_wrapper(&process_args.collect::<Vec<_>>());
+        return git_wrapper::run(&process_args.collect::<Vec<_>>());
     }
     let Some(cmd) = process_args.next() else {
         usage();
@@ -31,7 +31,7 @@ fn main() -> ExitCode {
     };
 
     match cmd.as_str() {
-        "git" => git_wrapper(&process_args.collect::<Vec<_>>()),
+        "git" => git_wrapper::run(&process_args.collect::<Vec<_>>()),
         "pre-push" => code(prepush::run(
             process_args.next().as_deref().unwrap_or("origin"),
         )),
@@ -85,9 +85,6 @@ fn companion(mode: &str, arguments: impl Iterator<Item = String>) -> ExitCode {
     }
     #[cfg(windows)]
     {
-        if mode == "git" {
-            dotguard::git_wrapper::ignore_console_interrupts();
-        }
         match command.status() {
             Ok(status) => std::process::exit(status.code().unwrap_or(1)),
             Err(error) => companion_failure(&error),
@@ -121,17 +118,6 @@ fn usage() {
 ",
         env!("CARGO_PKG_VERSION")
     );
-}
-
-fn git_wrapper(argv: &[String]) -> ExitCode {
-    let globals = gitargv::global_options(argv);
-    if matches!(
-        argv.get(globals.len()).map(String::as_str),
-        Some("commit" | "push")
-    ) {
-        return companion("git", argv.iter().cloned());
-    }
-    dotguard::git_wrapper::run::<false>(argv)
 }
 
 /// `ALLOW_FOREIGN=1` before the Git command whose hook refused, when that command passed through the wrapper.
