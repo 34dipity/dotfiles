@@ -1,7 +1,7 @@
 {
-  "revision": "080dd094b7e1e9a8cc96a35aa5000bb30d7986f515f6b53aaa54dc15674287ec",
+  "revision": "e46d9cc2e2e61436c8afb4d491b3d1f39c2ab6e7ae74ffe4595019b37fd05d40",
   "outcome": "implemented",
-  "reason": "Bind the existing PR workflow to GitHub CLI 2.107.0, whose 2.106.0 predecessor fixes seven security defects.\nLive repository and issue checks pass with the pinned client.\nThe existing entrypoint retains the conditional authoring references and review requirements.",
+  "reason": "Let a requested change in a personal non-fork repository authorize its ready transition and merge unless the user holds a step.\nKeep the user's separate request for every step in other repositories.\nPreserve the issue prerequisite, required checks, review findings, and the draft start.",
   "evidence": [
     "docs/adr/merge-after-coderabbit-review-limits.md",
     "docs/adr/scope-contribution-exceptions-to-upstream-sources.md",
