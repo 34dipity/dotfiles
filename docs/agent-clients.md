@@ -22,6 +22,13 @@ With sample events, the hooks refused `cat`, flagged an unquoted shell variable,
 The line ending hook converted CRLF to LF even when `PATH` lacked the runtime directory.
 The checks used `command/exec` directly, so they didn't cover launching ChatGPT from the Dock or responding to macOS permission prompts.
 
+### Return to adapter registration
+
+An earlier adapter installer adds `dotfiles line-endings hook` without removing the absolute command.
+Before running that installer, open `~/.codex/hooks.json` and remove only the `PostToolUse` handler that runs `line-endings hook` with the absolute path to `~/.local/bin/dotfiles`.
+Remove the group if it becomes empty and keep handlers pinned to other installations.
+After setup, review the restored command in `/hooks` and check that it appears once.
+
 ## Claude Code permission evaluation in auto mode
 
 With `defaultMode: "auto"`, the auto mode classifier runs before the `deny`, `ask`, and `allow` rules that the [permissions documentation](https://code.claude.com/docs/en/permissions.md) describes.
