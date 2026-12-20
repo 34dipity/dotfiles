@@ -70,18 +70,26 @@ fn inspect(observations: &mut impl Observations) -> Result<Inspection> {
         abandoned: u16::try_from(abandoned).unwrap_or(u16::MAX),
         responding: servers > 0 && observations.responding()?,
     });
-    let mut stale_daemons = Vec::new();
-    for process in &processes {
-        if process.role == Role::Codex && observations.dead_socket(process)? {
-            stale_daemons.push(process.clone());
-        }
-    }
+    let stale_daemons = stale_daemons(observations, &processes)?;
     Ok(Inspection {
         agent,
         launch,
         processes,
         stale_daemons,
     })
+}
+
+fn stale_daemons(
+    observations: &mut impl Observations,
+    processes: &[Process],
+) -> Result<Vec<Process>> {
+    let mut stale = Vec::new();
+    for process in processes {
+        if process.role == Role::Codex && observations.dead_socket(process)? {
+            stale.push(process.clone());
+        }
+    }
+    Ok(stale)
 }
 
 struct Native<'a> {
@@ -242,11 +250,27 @@ impl Inspection {
             }
         }
         if findings.dead_daemon_socket {
-            for daemon in &self.stale_daemons {
-                messages.push(format!("{:?} daemon PID {} has a dead SSH agent in its environment; adopt the managed SSH configuration and reopen the daemon when its work is saved", daemon.role, daemon.pid));
-            }
+            messages.extend(self.stale_daemons.iter().map(daemon_warning));
         }
         messages
+    }
+}
+
+fn daemon_warning(daemon: &Process) -> String {
+    format!(
+        "{:?} daemon PID {} has a dead SSH agent in its environment; adopt the managed SSH configuration and reopen the daemon when its work is saved",
+        daemon.role, daemon.pid
+    )
+}
+
+fn session_messages(observations: &mut impl Observations, place: Place) -> Result<Vec<String>> {
+    match place {
+        Place::Inside => Ok(inspect(observations)?.messages(place)),
+        Place::Outside => {
+            let processes = observations.processes()?;
+            let stale = stale_daemons(observations, &processes)?;
+            Ok(stale.iter().map(daemon_warning).collect())
+        }
     }
 }
 
@@ -264,7 +288,7 @@ pub fn health(home: &Path) -> Result<bool> {
 
 /// Prints one line per finding that concerns `place` and returns whether there was none.
 fn report(home: &Path, place: Place) -> Result<bool> {
-    let messages = inspect(&mut Native::new(home))?.messages(place);
+    let messages = session_messages(&mut Native::new(home), place)?;
     for message in &messages {
         println!("{message}");
     }
@@ -669,6 +693,54 @@ mod tests {
         assert_eq!(report.launch, Launch::Attach);
         assert_eq!(report.messages(Place::Inside).len(), 1);
         assert!(report.messages(Place::Inside)[0].contains("Missing"));
+        Ok(())
+    }
+
+    #[test]
+    fn an_outside_session_leaves_the_herdr_agent_socket_untouched() -> Result<()> {
+        let home = tempfile::tempdir()?;
+        let socket = home.path().join(dotguard::herdr::SOCKET);
+        std::fs::create_dir_all(socket.parent().context("missing socket directory")?)?;
+        let listener = std::os::unix::net::UnixListener::bind(socket)?;
+        listener.set_nonblocking(true)?;
+        report(home.path(), Place::Outside)?;
+        assert!(
+            matches!(listener.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn an_outside_session_checks_only_codex_sockets_even_with_a_running_server() -> Result<()> {
+        struct Outside;
+
+        impl Observations for Outside {
+            fn agent(&mut self) -> Agent {
+                panic!("unexpected Herdr agent query")
+            }
+
+            fn processes(&mut self) -> Result<Vec<Process>> {
+                Ok(vec![
+                    process(10, Role::Server),
+                    process(11, Role::Client),
+                    process(12, Role::Codex),
+                    process(13, Role::Codex),
+                ])
+            }
+
+            fn responding(&mut self) -> Result<bool> {
+                panic!("unexpected Herdr server query")
+            }
+
+            fn dead_socket(&mut self, daemon: &Process) -> Result<bool> {
+                assert_eq!(daemon.role, Role::Codex);
+                Ok(daemon.pid == 13)
+            }
+        }
+
+        let warnings = session_messages(&mut Outside, Place::Outside)?;
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].contains("Codex daemon PID 13"));
         Ok(())
     }
 

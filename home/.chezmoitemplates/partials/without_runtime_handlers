@@ -1,10 +1,11 @@
 {{- $retained := list -}}
+{{- $commands := dig "commands" (list) . -}}
 {{- range .groups -}}
 {{-   $handlers := list -}}
 {{-   $before := len .hooks -}}
 {{-   range .hooks -}}
 {{-     $command := default "" .command -}}
-{{-     $owned := false -}}
+{{-     $owned := has $command $commands -}}
 {{-     range $.suffixes -}}
 {{-       if and (hasSuffix . $command) (regexMatch `^('([^']|'"'"')*[/\\]dotfiles(-xtask)?(\.exe)?'|([^[:space:]'"]*[/\\])?dotfiles(-xtask)?(\.exe)?)$` (trimSuffix . $command)) -}}{{- $owned = true -}}{{- end -}}
 {{-     end -}}
