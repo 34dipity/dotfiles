@@ -739,6 +739,16 @@ fn actionlint_command(path: &Path, root: Option<&Path>) -> Result<Command> {
     Ok(platform::tool::external(program))
 }
 
+/// The `OComment` that reads the governing configuration: the repository's pin for its own, and the installed copy for the machine-wide one.
+/// `PATH` belongs to the session's project, whose release can refuse a newer configuration.
+fn ocomment_command(root: Option<&Path>, source: Configuration) -> Command {
+    let program = match (source, root) {
+        (Configuration::Repository, Some(root)) => Tool::Ocomment.pinned_in(root),
+        _ => Tool::Ocomment.installed(),
+    };
+    program.map_or_else(|| Tool::Ocomment.command(), crate::tool::external)
+}
+
 fn lint_command(
     path: &Path,
     linter: Linter,
@@ -749,6 +759,7 @@ fn lint_command(
     let mut command = match linter {
         Linter::Biome => biome_command(path, root)?,
         Linter::Actionlint => actionlint_command(path, root)?,
+        Linter::Ocomment => ocomment_command(root, source),
         _ => tool(linter).command(),
     };
     let directory = if linter == Linter::Biome && source == Configuration::Repository {
