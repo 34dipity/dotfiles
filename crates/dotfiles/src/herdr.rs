@@ -711,6 +711,40 @@ mod tests {
     }
 
     #[test]
+    fn an_outside_session_checks_only_codex_sockets_even_with_a_running_server() -> Result<()> {
+        struct Outside;
+
+        impl Observations for Outside {
+            fn agent(&mut self) -> Agent {
+                panic!("unexpected Herdr agent query")
+            }
+
+            fn processes(&mut self) -> Result<Vec<Process>> {
+                Ok(vec![
+                    process(10, Role::Server),
+                    process(11, Role::Client),
+                    process(12, Role::Codex),
+                    process(13, Role::Codex),
+                ])
+            }
+
+            fn responding(&mut self) -> Result<bool> {
+                panic!("unexpected Herdr server query")
+            }
+
+            fn dead_socket(&mut self, daemon: &Process) -> Result<bool> {
+                assert_eq!(daemon.role, Role::Codex);
+                Ok(daemon.pid == 13)
+            }
+        }
+
+        let warnings = session_messages(&mut Outside, Place::Outside)?;
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].contains("Codex daemon PID 13"));
+        Ok(())
+    }
+
+    #[test]
     fn a_session_outside_herdr_names_only_the_stale_codex_daemon() -> Result<()> {
         let mut fake = Fake {
             agent: Agent::Missing,
