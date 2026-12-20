@@ -1,5 +1,5 @@
 {
-  "revision": "56ea55a3b6ebff97f901cb0be63dcb2dc1d07b7e3a666bb3e1c76d61f1dacd36",
+  "revision": "2386204a70a5e9a9ae4a4a7980f1c7d5ead44e25a19d92009df3378523116f88",
   "outcome": "implemented",
   "reason": "Name three conditions that hid defects in a telephone server. A paused Tokio clock moved forward while a real socket waited, readiness became visible before the state it announces, and one failed datagram ended the server.",
   "evidence": [

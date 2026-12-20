@@ -38,7 +38,8 @@ Probe the condition the user needs, such as a ready endpoint, not only process e
 Treat resource limits, cache eviction, disk exhaustion, file-descriptor limits, and subprocess output backpressure as external failure inputs.
 Control their limits in tests and keep the primary cause.
 Decide whether a failed datagram ends one message, one connection, or the process.
-Disconnect the container from its network during an exchange to check the decision, and then require the next exchange to succeed.
+Disconnect the container from its network during an exchange, and check that only the decided part ends.
+Reconnect it, and require a surviving server to complete the next exchange.
 When the contract includes platform behavior, use the project's documented hosted platform runners or pinned container.
 
 ## Separate host filtering from remote behavior
