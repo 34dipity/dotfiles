@@ -239,24 +239,6 @@ pub(crate) fn source_speech(root: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     )
 }
 
-pub(crate) fn validate_source_speech(root: &Path, paths: &[String]) -> Result<()> {
-    let prefix = format!("{SPEECH_SOURCE}/audio/");
-    if paths
-        .iter()
-        .any(|path| path.starts_with(&prefix) || path == &format!("{SPEECH_SOURCE}/materials.tsv"))
-    {
-        let materials = source_speech(root)?;
-        for path in paths.iter().filter(|path| path.starts_with(&prefix)) {
-            let name = path.strip_prefix(&prefix).context("speech source prefix")?;
-            ensure!(
-                materials.contains_key(&format!("{SPEECH_AUDIO}{name}")),
-                "undeclared prepared speech: {path}"
-            );
-        }
-    }
-    Ok(())
-}
-
 #[derive(Debug)]
 pub(crate) struct PreparedSpeech {
     files: BTreeMap<String, Vec<u8>>,
@@ -696,84 +678,6 @@ mod tests {
             sha256(text(&after)?.as_bytes())
         );
         Ok(())
-    }
-
-    fn pcm(sample: u8) -> Vec<u8> {
-        let length: u32 = 44_100;
-        let mut bytes = Vec::new();
-        bytes.extend(b"RIFF");
-        bytes.extend((length + 36).to_le_bytes());
-        bytes.extend(b"WAVEfmt ");
-        bytes.extend(16u32.to_le_bytes());
-        bytes.extend(1u16.to_le_bytes());
-        bytes.extend(1u16.to_le_bytes());
-        bytes.extend(22_050u32.to_le_bytes());
-        bytes.extend(length.to_le_bytes());
-        bytes.extend(2u16.to_le_bytes());
-        bytes.extend(16u16.to_le_bytes());
-        bytes.extend(b"data");
-        bytes.extend(length.to_le_bytes());
-        bytes.resize(bytes.len() + usize::try_from(length).unwrap(), 0);
-        bytes[44] = sample;
-        bytes
-    }
-
-    fn speech_fixture(sample: u8) -> tempfile::TempDir {
-        let fixture = tempfile::tempdir().unwrap();
-        fs::write(fixture.path().join(".chezmoiroot"), "home\n").unwrap();
-        let directory = fixture.path().join(SPEECH_SOURCE);
-        fs::create_dir_all(directory.join("audio")).unwrap();
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let names = dotfiles::notifications::prepared_materials(&root.join(SPEECH_SOURCE)).unwrap();
-        let mut manifest = String::from("dotfiles-notifications-v1\n");
-        let bytes = pcm(sample);
-        for material in names {
-            fs::write(
-                directory
-                    .join("audio")
-                    .join(format!("{}.wav", material.name)),
-                &bytes,
-            )
-            .unwrap();
-            writeln!(
-                manifest,
-                "{}\t{}\t{}\t1000",
-                material.name,
-                sha256(&bytes),
-                bytes.len()
-            )
-            .unwrap();
-        }
-        fs::write(directory.join(platform::speech::MATERIALS), manifest).unwrap();
-        fixture
-    }
-
-    fn native_speech(root: &Path) -> (Value, PreparedSpeech) {
-        let scope = Scope::new(&json!({})).unwrap();
-        let data = json!({});
-        let dump = serde_json::from_slice(
-            &scope
-                .run(
-                    root,
-                    &data,
-                    &["dump", "--include", "files", "--format", "json"],
-                )
-                .unwrap(),
-        )
-        .unwrap();
-        let speech = rendered_speech(root, &dump, |paths| {
-            let names = paths
-                .iter()
-                .map(|path| scope.destination.join(path))
-                .collect::<Vec<_>>();
-            let mut arguments = vec!["cat", "--"];
-            for path in &names {
-                arguments.push(path.to_str().unwrap());
-            }
-            scope.run(root, &data, &arguments)
-        })
-        .unwrap();
-        (dump, speech)
     }
 
     #[test]
