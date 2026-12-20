@@ -19,6 +19,7 @@ pub enum Node<'a> {
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Form {
     Expansion,
     Substitution,
@@ -60,7 +61,8 @@ pub fn misread(node: Node<'_>) -> Option<Form> {
         Node::Call { name, arguments } => {
             let shadowed = match name {
                 "[" => return Some(Form::Compound),
-                "source" | "." | "eval" | "unset" | "alias" => return Some(Form::Builtin),
+                "source" | "." | "eval" | "unset" | "alias" | "set" | "shopt" | "trap"
+                | "pushd" | "popd" => return Some(Form::Builtin),
                 "find" | "open" | "ps" | "sort" | "uniq" | "date" | "sleep" | "split" | "watch"
                 | "join" | "tee" => !arguments.is_empty(),
                 "mkdir" | "du" | "echo" | "kill" => {
@@ -101,6 +103,67 @@ pub const fn advice(form: Form) -> &'static str {
         Form::Builtin => "Nushell doesn't have this Bash built-in.",
         Form::Shadowed => {
             "A Nushell command of the same name takes other arguments, so write `^` before the name."
+        }
+    }
+}
+
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    #[kani::proof]
+    #[kani::unwind(12)]
+    fn a_pipe_is_the_only_operator_both_shells_share() {
+        let kind = "BinaryCmd";
+        let operator = match kani::any::<u8>() {
+            0 => "|",
+            1 => "&&",
+            2 => "||",
+            _ => "|&",
+        };
+        let form = misread(Node::Syntax { kind, operator });
+        assert!(form.is_none() == (operator == "|"));
+        kani::cover!(form.is_none());
+        kani::cover!(form == Some(Form::List));
+    }
+
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn a_shell_block_reaches_the_user_unless_it_starts_with_a_shebang() {
+        let (language, shell) = match kani::any::<u8>() {
+            0 => ("sh", true),
+            1 => ("bash", true),
+            2 => ("zsh", true),
+            3 => ("shell", true),
+            4 => ("nu", false),
+            _ => ("", false),
+        };
+        let bytes: [u8; 2] = kani::any();
+        if let Ok(text) = core::str::from_utf8(&bytes) {
+            let handed = handed_over(language, text);
+            assert!(handed == (shell && bytes != *b"#!"));
+            kani::cover!(handed);
+            kani::cover!(!handed);
+        }
+    }
+
+    #[kani::proof]
+    fn every_form_has_advice() {
+        let form: Form = kani::any();
+        assert!(!advice(form).is_empty());
+        kani::cover!(form == Form::Expansion);
+        kani::cover!(form == Form::Shadowed);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn an_unquoted_byte_keeps_its_meaning_unless_it_is_a_backslash() {
+        let bytes: [u8; 1] = kani::any();
+        if let Ok(text) = core::str::from_utf8(&bytes) {
+            let escaped = misread(Node::Unquoted(text)) == Some(Form::Escape);
+            assert!(escaped == (bytes == *b"\\"));
+            kani::cover!(escaped);
+            kani::cover!(!escaped);
         }
     }
 }
@@ -158,7 +221,9 @@ mod tests {
     fn a_shared_name_keeps_its_meaning_until_its_arguments_differ() {
         let call = |name, arguments| misread(Node::Call { name, arguments });
         assert_eq!(call("[", &["-f", "x", "]"]), Some(Form::Compound));
-        for name in ["source", ".", "eval", "unset", "alias"] {
+        for name in [
+            "source", ".", "eval", "unset", "alias", "set", "shopt", "trap", "pushd", "popd",
+        ] {
             assert_eq!(call(name, &["x"]), Some(Form::Builtin), "{name}");
         }
         for name in [
