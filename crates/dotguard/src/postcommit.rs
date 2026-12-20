@@ -292,7 +292,8 @@ fn unsigned_refusal(pre_head: &str, target: Target, shape: Shape, head: Option<&
         "signing failed, so the unsigned commit was not left on HEAD.\n\
          Likely cause: 1Password is locked or its SSH agent confirmation timed out.\n\
          Other causes: ssh-keygen is missing, the signing key is not loaded, or gpg.ssh.program is misconfigured.\n\
-         Unlock 1Password or restart the SSH agent, then commit again with the same message.",
+         Unlock 1Password or restart the SSH agent, then commit again with the same message.\n\
+         1Password hides the prompt of an app or window in the background; while the commit waits, select the 1Password icon in the menu bar, taskbar, or system tray, then `SSH request waiting`.",
         format!("git commit --reuse-message={pre_head}"),
     )
     .evidence(format!("unsigned commit {pre_head} is kept in the reflog"))
@@ -337,6 +338,13 @@ mod tests {
             Some("git commit --reuse-message=abc1234")
         );
         assert_eq!(unsigned.bypass, None);
+        assert!(
+            unsigned
+                .cause
+                .split_once("commit again")
+                .is_some_and(|(_, retry)| retry.contains("SSH request waiting")),
+            "only the request of a running commit waits for approval: {unsigned:?}"
+        );
     }
 
     #[test]
