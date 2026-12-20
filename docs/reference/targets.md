@@ -146,7 +146,6 @@ Each profile in the set removes the target when it applies.
 | `.config/nushell/autoload/carapace.nu` | mac | mac |
 | `.config/nushell/autoload/starship.nu` | mac | mac |
 | `.config/nushell/autoload/zoxide.nu` | mac | mac |
-| `.config/nushell/login.nu` | linux | linux |
 | `.config/nushell/mise.nu` | desktop | mac, linux |
 | `.config/opencode/plugins/notifications.ts` | every | mac, linux, windows, wsl |
 | `.config/opencode/plugins/prose.ts` | unix | mac, linux, wsl |
@@ -162,7 +161,6 @@ Each profile in the set removes the target when it applies.
 | `.local/bin/dotfiles-wm-defaults` | mac | mac |
 | `.local/bin/dotfiles-xtask` | unix | mac, linux, wsl |
 | `.local/bin/dotfiles-xtask.exe` | windows | windows |
-| `.local/bin/renovate-local` | mac | mac |
 | `.local/bin/wezterm.cmd` | windows | windows |
 | `.local/state/dotfiles/notifications` | every | mac, linux, windows, wsl |
 | `AppData/Local/Programs/WezTerm-nightly` | windows | windows |
