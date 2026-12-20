@@ -366,7 +366,7 @@
     {"mode":"0755","path":".codex","sha256":null,"type":"dir"},
     {"mode":"0644","path":".codex/AGENTS.md","sha256":"0263fbfd4cf032e79fcd458adf9b202592ef9f43fa94d9a54b41c2b2d718b91c","type":"file"},
     {"mode":"0644","path":".codex/config.toml","sha256":"43199a7e8e0ea35e3703a7d05d6827ce47eecd4980a31ec286768da41007b622","type":"file"},
-    {"mode":"0644","path":".codex/hooks.json","sha256":"8446a982b909ea3ebb493d57212064ec1a517cd576abb22ca82154fda6f0e93d","type":"file"},
+    {"mode":"0644","path":".codex/hooks.json","sha256":"62423681586d8df4c68f2d89a8031c12274793c4f65a6d6d8c46037c268f1183","type":"file"},
     {"mode":"0755","path":".config","sha256":null,"type":"dir"},
     {"mode":"0755","path":".config/assure","sha256":null,"type":"dir"},
     {"mode":"0644","path":".config/assure/catalog.toml","sha256":"0d55a1ae19e660c81a8c676c75d456e407c225de8ba98f390504ffa79968f6a4","type":"file"},
