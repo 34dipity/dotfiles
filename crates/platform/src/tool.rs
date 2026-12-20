@@ -538,20 +538,31 @@ impl Tool {
     #[must_use]
     pub fn chezmoi_in(root: &std::path::Path) -> Command {
         let mut command = crate::process::command(
-            Self::pinned_chezmoi(root).unwrap_or_else(|| Self::Chezmoi.executable()),
+            Self::Chezmoi
+                .pinned_in(root)
+                .unwrap_or_else(|| Self::Chezmoi.executable()),
         );
         command.arg("--source").arg(root);
         command
     }
 
-    /// The installed chezmoi that the checkout's mise configuration pins, or `None` while mise or the pinned version is missing.
+    /// The copy that a setup step installs in `~/.local/bin`, or `None` while the host has none.
+    #[must_use]
+    pub fn installed(self) -> Option<PathBuf> {
+        let name = format!("{}{}", self.program(), std::env::consts::EXE_SUFFIX);
+        let program = crate::home::home()?.join(".local/bin").join(name);
+        program.is_file().then_some(program)
+    }
+
+    /// The installed copy that the checkout's mise configuration pins, or `None` while mise or the pinned version is missing.
     /// chezmoi's own `.chezmoiversion` check then refuses a fallback older than the pin.
-    fn pinned_chezmoi(root: &std::path::Path) -> Option<PathBuf> {
+    #[must_use]
+    pub fn pinned_in(self, root: &std::path::Path) -> Option<PathBuf> {
         let output = Self::Mise
             .command()
             .arg("--cd")
             .arg(root)
-            .args(["which", Self::Chezmoi.program()])
+            .args(["which", self.program()])
             .env("MISE_AUTO_INSTALL", "false")
             .output()
             .ok()?;
