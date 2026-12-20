@@ -40,7 +40,8 @@ Set **Ask for approval** to **Once for each app**.
 Set **Approval lasts** to **8 hours**.
 One approval then covers every window and subprocess of the app for each key, and it remains valid after 1Password locks.
 1Password 8.12.50 applies these values to new installations and keeps the earlier values of an existing one.
+The exception is an earlier lifetime of 4 or 12 hours, which becomes 8 hours.
 
 1Password hides an approval prompt when the requesting app or window is in the background.
-To approve the request, select the 1Password icon in the menu bar and select **SSH request waiting**.
+To approve the request, select the 1Password icon in the menu bar, taskbar, or system tray, and select **SSH request waiting**.
 The 1Password documentation describes the [approval settings](https://www.1password.dev/ssh/agent/authorization).
