@@ -1,7 +1,8 @@
 //! Session recovery observes processes and agents before applying the pure decisions.
 
-use crate::herdr_rules::{self as rules, Agent, Instances, Launch};
+use crate::herdr_rules::{self as rules, Agent, Instances, Launch, Place};
 use anyhow::{Context, Result, ensure};
+use std::ffi::OsString;
 use std::io::{IsTerminal, Write};
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
@@ -20,6 +21,7 @@ const LAUNCH_LOCK: &str = ".local/state/herdr/launch.lock";
 const LAUNCH_WAIT_LIMIT: Duration = Duration::from_secs(10);
 const LAUNCH_WAIT_INTERVAL: Duration = Duration::from_millis(25);
 const SSH_CONFIG: &str = ".config/dotfiles/ssh-agent.conf";
+const SESSION_MARKER: &str = "HERDR_ENV";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Role {
@@ -213,12 +215,15 @@ impl Observations for Native<'_> {
 }
 
 impl Inspection {
-    fn messages(&self) -> Vec<String> {
-        let findings = rules::health(rules::Health {
-            agent: self.agent,
-            instances: self.launch,
-            dead_daemon_socket: !self.stale_daemons.is_empty(),
-        });
+    fn messages(&self, place: Place) -> Vec<String> {
+        let findings = rules::session(
+            place,
+            rules::Health {
+                agent: self.agent,
+                instances: self.launch,
+                dead_daemon_socket: !self.stale_daemons.is_empty(),
+            },
+        );
         let mut messages = Vec::new();
         if let Some(agent) = findings.agent {
             messages.push(format!("Herdr agent: {agent:?}; SSH falls back to 1Password; run `herdr-agent ensure` to reload keys"));
@@ -250,15 +255,29 @@ impl Inspection {
 /// # Errors
 /// Returns errors from bounded observations.
 pub fn health(home: &Path) -> Result<bool> {
-    let inspection = inspect(&mut Native::new(home))?;
-    let messages = inspection.messages();
+    let healthy = report(home, Place::Inside)?;
+    if healthy {
+        println!("Herdr agent, sessions, and daemon environments are healthy");
+    }
+    Ok(healthy)
+}
+
+/// Prints one line per finding that concerns `place` and returns whether there was none.
+fn report(home: &Path, place: Place) -> Result<bool> {
+    let messages = inspect(&mut Native::new(home))?.messages(place);
     for message in &messages {
         println!("{message}");
     }
-    if messages.is_empty() {
-        println!("Herdr agent, sessions, and daemon environments are healthy");
-    }
     Ok(messages.is_empty())
+}
+
+/// Herdr sets the marker to `1` in every pane it opens.
+fn place(marker: Option<OsString>) -> Place {
+    if marker.is_some_and(|value| value == "1") {
+        Place::Inside
+    } else {
+        Place::Outside
+    }
 }
 
 /// Add advisory findings to the existing session start hook.
@@ -266,7 +285,7 @@ pub fn session_start(home: &Path) {
     if !home.join(SSH_CONFIG).is_file() {
         return;
     }
-    if let Err(error) = health(home) {
+    if let Err(error) = report(home, place(std::env::var_os(SESSION_MARKER))) {
         println!("Herdr health unavailable: {error:#}; run `dotfiles herdr health` when ready");
     }
 }
@@ -648,8 +667,36 @@ mod tests {
             dead: vec![],
         })?;
         assert_eq!(report.launch, Launch::Attach);
-        assert_eq!(report.messages().len(), 1);
-        assert!(report.messages()[0].contains("Missing"));
+        assert_eq!(report.messages(Place::Inside).len(), 1);
+        assert!(report.messages(Place::Inside)[0].contains("Missing"));
         Ok(())
+    }
+
+    #[test]
+    fn a_session_outside_herdr_names_only_the_stale_codex_daemon() -> Result<()> {
+        let mut fake = Fake {
+            agent: Agent::Missing,
+            processes: vec![process(11, Role::Client), process(12, Role::Codex)],
+            responding: false,
+            dead: vec![12],
+        };
+        let outside = inspect(&mut fake)?.messages(Place::Outside);
+        assert_eq!(outside.len(), 1, "{outside:?}");
+        assert!(outside[0].contains("daemon PID 12"), "{outside:?}");
+        assert!(inspect(&mut fake)?.messages(Place::Inside).len() > 1);
+        fake.dead.clear();
+        assert!(
+            inspect(&mut fake)?.messages(Place::Outside).is_empty(),
+            "a healthy session prints nothing"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn only_the_marker_that_herdr_sets_places_a_session_inside() {
+        assert_eq!(place(Some("1".into())), Place::Inside);
+        for other in [None, Some("".into()), Some("0".into())] {
+            assert_eq!(place(other), Place::Outside);
+        }
     }
 }
