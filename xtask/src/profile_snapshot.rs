@@ -245,10 +245,6 @@ pub(crate) struct PreparedSpeech {
 }
 
 impl PreparedSpeech {
-    pub(crate) fn contains(&self, path: &str) -> bool {
-        self.files.contains_key(path)
-    }
-
     pub(crate) fn digest(&self, path: &str) -> Option<String> {
         self.files.get(path).map(|bytes| sha256(bytes))
     }
