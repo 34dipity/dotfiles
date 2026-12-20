@@ -319,6 +319,33 @@ fn reject_passing_after_oom() {
 
 [[obligation]]
 verifier = "kani"
+source = "crates/rules/src/nushell_rules.rs"
+probes = '''
+use production::{Form, Node, handed_over, misread};
+#[kani::proof]
+#[kani::unwind(8)]
+fn reject_handing_over_a_script_listing() {
+    assert!(handed_over("sh", "#!"));
+}
+#[kani::proof]
+#[kani::unwind(12)]
+fn reject_admitting_a_list_operator() {
+    assert!(misread(Node::Syntax { kind: "BinaryCmd", operator: "&&" }).is_none());
+}
+#[kani::proof]
+#[kani::unwind(12)]
+fn reject_refusing_a_pipe() {
+    assert!(misread(Node::Syntax { kind: "BinaryCmd", operator: "|" }) == Some(Form::List));
+}
+#[kani::proof]
+#[kani::unwind(4)]
+fn reject_admitting_an_unquoted_backslash() {
+    assert!(misread(Node::Unquoted("\\")).is_none());
+}
+'''
+
+[[obligation]]
+verifier = "kani"
 source = "crates/rules/src/notify_chain_rules.rs"
 probes = '''
 #[kani::proof]

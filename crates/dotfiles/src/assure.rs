@@ -2514,6 +2514,9 @@ fn reply_text_reasons(reply: &str, language: Option<Language>) -> Result<Vec<Str
             ));
         }
     }
+    if let Some(home) = platform::home::home() {
+        reasons.extend(crate::nushell::reasons(&home, reply));
+    }
     if language.is_some() {
         for finding in prose::sentence_per_line(&prose::Input::new("reply", reply, false)) {
             reasons.push(format!("Reply line {}: {}", finding.line, finding.message));

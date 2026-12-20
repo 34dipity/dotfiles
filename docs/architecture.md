@@ -109,6 +109,7 @@ Agents resolve required blocked checks or ask the user for a concrete decision b
 The [confirmation decision](adr/confirm-verification-with-a-short-reason.md) removes automatic answer-evidence submissions and owner-side code-shape holds from completion and publication.
 Explicit `dotfiles assure start`, `dotfiles assure stop`, and answer-evidence commands keep their inspection contracts.
 Claude Code and Codex pass the user's `reply_language` to `dotfiles assure reply` to check final reply prose, with at most one continuation, as [the language decision](adr/check-owner-reply-language-at-stop.md) describes.
+On a host with `~/.config/nushell/config.nu`, the same check returns a fenced shell block that Nushell refuses or runs differently, as `crates/rules/src/nushell_rules.rs` decides.
 The hook and every prose channel share the sentence layout rules in `crates/rules/src/prose_rules.rs`.
 They refuse two sentences on one line and a sentence that wraps across adjacent prose lines.
 They report the first line and tell writers to split long sentences when a channel limits line length.

@@ -342,6 +342,68 @@ fn both_clients_admit_sentence_lines_and_markdown_reply_shapes() -> Result<()> {
 }
 
 #[test]
+fn commands_that_nushell_misreads_return_to_the_agent() -> Result<()> {
+    let home = tempfile::tempdir()?;
+    let reply = |language: &str, block: &str| json!(format!("OK\n```{language}\n{block}\n```\n"));
+    let misread = [
+        ("echo a\nls \"$HOME/x\"", 4, "Nushell.Expansion"),
+        ("ls $((1 + 2))", 3, "Nushell.Expansion"),
+        ("ls \"$(date)\"", 3, "Nushell.Substitution"),
+        ("cargo build && cargo test", 3, "Nushell.List"),
+        ("export A=1", 3, "Nushell.Declaration"),
+        ("A=1", 3, "Nushell.Declaration"),
+        ("if true; then ls; fi", 3, "Nushell.Compound"),
+        ("rg x > out.txt", 3, "Nushell.Redirection"),
+        ("cargo run &", 3, "Nushell.Background"),
+        ("ls a\\ b", 3, "Nushell.Escape"),
+        ("cargo build \\\n  --release", 3, "Nushell.Continuation"),
+        ("source ~/.zshrc", 3, "Nushell.Builtin"),
+        ("mkdir -p a/b", 3, "Nushell.Shadowed"),
+        ("open https://example.invalid", 3, "Nushell.Shadowed"),
+    ];
+    let (command, ..) = misread[0];
+    let payload = input("claude", reply("sh", command), false);
+    assert_eq!(
+        answer(&stop(home.path(), "Japanese", &payload)?)?,
+        json!({}),
+        "a host without Nushell keeps Bash commands"
+    );
+    let config = home.path().join(".config/nushell");
+    std::fs::create_dir_all(&config)?;
+    std::fs::write(config.join("config.nu"), "")?;
+    for (index, (command, line, rule)) in misread.into_iter().enumerate() {
+        let client = ["claude", "codex"][index % 2];
+        let payload = input(client, reply("sh", command), false);
+        let blocked = answer(&stop(home.path(), "Japanese", &payload)?)?;
+        assert_eq!(blocked["decision"], "block", "{command}: {blocked}");
+        let reason = blocked["reason"].as_str().unwrap();
+        assert!(
+            reason.contains(&format!("Reply line {line}: {rule}: ")),
+            "{command}: {blocked}"
+        );
+        let remedies = reason.matches("wrap it in `bash -c '...'`").count();
+        assert_eq!(remedies, 1, "{command}: {blocked}");
+    }
+    let quoted = json!("OK\n> ```sh\n> export A=1\n> ```\n");
+    let admitted = [
+        ("sh", "bash -c 'cd /tmp && ls \"$HOME\" > out \\\n  x'"),
+        ("sh", "#!/bin/sh\nexport A=1"),
+        ("sh", "A=1 just check --all | rg 'a$' # $HOME && \\\nls ~/x"),
+        ("sh", "^find . -name x; mkdir a; cp a b"),
+        ("sh", "codex-discipline test -- <command>"),
+        ("nu", "ls $env.HOME"),
+        ("yaml", "run: a && b"),
+    ]
+    .map(|(language, block)| reply(language, block));
+    for reply in admitted.into_iter().chain([quoted]) {
+        let payload = input("claude", reply.clone(), false);
+        let answered = answer(&stop(home.path(), "Japanese", &payload)?)?;
+        assert_eq!(answered, json!({}), "{reply}");
+    }
+    Ok(())
+}
+
+#[test]
 fn unsupported_languages_and_malformed_stop_inputs_fail_explicitly() -> Result<()> {
     let home = tempfile::tempdir()?;
     for (language, payload) in [
