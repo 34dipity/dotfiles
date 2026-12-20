@@ -381,6 +381,8 @@ fn commands_that_nushell_misreads_return_to_the_agent() -> Result<()> {
             reason.contains(&format!("Reply line {line}: {rule}: ")),
             "{command}: {blocked}"
         );
+        let remedies = reason.matches("wrap it in `bash -c '...'`").count();
+        assert_eq!(remedies, 1, "{command}: {blocked}");
     }
     let quoted = json!("OK\n> ```sh\n> export A=1\n> ```\n");
     let admitted = [

@@ -1,14 +1,15 @@
 //! The reply check for commands that the user pastes into Nushell.
 
-use crate::lint_hook::shell_syntax_tree;
+use crate::lint_hook::{SyntaxRejected, shell_syntax_tree};
+use crate::nushell_rules::{Form, Node, advice, handed_over, misread};
 use anyhow::{Context, Result};
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
-use rules::nushell_rules::{Form, Node, advice, handed_over, misread};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
 
 const CONFIGURATION: &str = ".config/nushell/config.nu";
+const SUMMARY: &str = "The user pastes a shell block into Nushell.\nRewrite the command, or wrap it in `bash -c '...'`.\nPut Nushell syntax in a `nu` block, and start a script listing with its shebang line.";
 
 struct Block {
     line: usize,
@@ -171,6 +172,7 @@ fn forms(text: &str) -> Result<BTreeSet<(usize, Form)>> {
 }
 
 /// The corrections for the shell blocks of a reply on a host whose user works in Nushell.
+/// A host that can't run the pinned parser reports that on standard error and refuses nothing for it.
 #[must_use]
 pub fn reasons(home: &Path, reply: &str) -> Vec<String> {
     if !home.join(CONFIGURATION).is_file() {
@@ -178,13 +180,17 @@ pub fn reasons(home: &Path, reply: &str) -> Vec<String> {
     }
     let mut reasons = Vec::new();
     for block in blocks(reply) {
-        for (line, form) in forms(&block.text).unwrap_or_default() {
-            let line = block.line + line;
-            reasons.push(format!(
-                "Reply line {line}: Nushell.{form:?}: {}",
-                advice(form)
-            ));
+        match forms(&block.text) {
+            Ok(forms) => reasons.extend(forms.into_iter().map(|(line, form)| {
+                let line = block.line + line;
+                format!("Reply line {line}: Nushell.{form:?}: {}", advice(form))
+            })),
+            Err(error) if error.is::<SyntaxRejected>() => {}
+            Err(error) => eprintln!("dotfiles: the Nushell reply check is unavailable: {error:#}"),
         }
+    }
+    if !reasons.is_empty() {
+        reasons.push(SUMMARY.to_owned());
     }
     reasons
 }
