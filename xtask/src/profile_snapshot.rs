@@ -18,7 +18,6 @@ const HOME: &str = "/fixture/home";
 const SOURCE: &str = "/fixture/source";
 const SPEECH_SOURCE: &str = "home/dot_config/dotfiles/notifications";
 const SPEECH_AUDIO: &str = ".config/dotfiles/notifications/audio/";
-const SPEECH_MANIFEST: &str = ".config/dotfiles/notifications/materials.tsv";
 const EXPORT_SCHEMA: u32 = 1;
 const PUBLIC_KEY: &str =
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFixtureFixtureFixtureFixtureFixtureFixture fixture";
@@ -225,6 +224,15 @@ fn mode(entry: &Value) -> Value {
         .map_or(Value::Null, |perm| json!(format!("{perm:04o}")))
 }
 
+fn digest(entry: &Value) -> Option<String> {
+    let text = match entry["type"].as_str()? {
+        "file" => &entry["contents"],
+        "symlink" => &entry["linkname"],
+        _ => return None,
+    };
+    text.as_str().map(|text| sha256(text.as_bytes()))
+}
+
 pub(crate) fn source_speech(root: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     Ok(
         dotfiles::notifications::prepared_materials(&root.join(SPEECH_SOURCE))?
@@ -237,75 +245,6 @@ pub(crate) fn source_speech(root: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
             })
             .collect(),
     )
-}
-
-#[derive(Debug)]
-pub(crate) struct PreparedSpeech {
-    files: BTreeMap<String, Vec<u8>>,
-}
-
-impl PreparedSpeech {
-    pub(crate) fn digest(&self, path: &str) -> Option<String> {
-        self.files.get(path).map(|bytes| sha256(bytes))
-    }
-}
-
-pub(crate) fn rendered_speech(
-    root: &Path,
-    dump: &Value,
-    cat: impl FnOnce(&[String]) -> Result<Vec<u8>>,
-) -> Result<PreparedSpeech> {
-    let targets = dump.as_object().context("profile dump must be a mapping")?;
-    if !targets.contains_key(SPEECH_MANIFEST)
-        && !targets.keys().any(|path| path.starts_with(SPEECH_AUDIO))
-    {
-        return Ok(PreparedSpeech {
-            files: BTreeMap::new(),
-        });
-    }
-    let expected = source_speech(root)?;
-    let manifest = fs::read_to_string(root.join(SPEECH_SOURCE).join(platform::speech::MATERIALS))?;
-    ensure!(
-        targets
-            .get(SPEECH_MANIFEST)
-            .is_some_and(|entry| entry["type"] == "file"
-                && entry["contents"].as_str() == Some(manifest.as_str())),
-        "rendered speech manifest differs from the validated source"
-    );
-    for path in targets.keys().filter(|path| path.starts_with(SPEECH_AUDIO)) {
-        ensure!(
-            expected.contains_key(path),
-            "undeclared rendered speech: {path}"
-        );
-    }
-    for path in expected.keys() {
-        ensure!(
-            targets
-                .get(path)
-                .is_some_and(|entry| entry["type"] == "file"),
-            "missing rendered PCM file: {path}"
-        );
-    }
-    let paths = expected.keys().cloned().collect::<Vec<_>>();
-    let raw = cat(&paths)?;
-    let mut offset: usize = 0;
-    let mut actual = BTreeMap::new();
-    for (path, bytes) in expected {
-        let end = offset
-            .checked_add(bytes.len())
-            .context("prepared speech length overflow")?;
-        let rendered = raw
-            .get(offset..end)
-            .context("truncated raw prepared speech rendering")?;
-        ensure!(
-            rendered == bytes,
-            "rendered PCM differs from its validated manifest: {path}"
-        );
-        actual.insert(path, rendered.to_vec());
-        offset = end;
-    }
-    ensure!(offset == raw.len(), "unexpected extra raw speech bytes");
-    Ok(PreparedSpeech { files: actual })
 }
 
 /// The manifest of one combination: every target with its type, mode, and content digest, and every script with its phase, position, and body digest.
@@ -325,17 +264,6 @@ pub(crate) fn manifest(source: &Path, combination: Combination) -> Result<Value>
             "json",
         ],
     )?)?;
-    let speech = rendered_speech(source, &serde_json::to_value(&dump)?, |paths| {
-        let names = paths
-            .iter()
-            .map(|path| scope.destination.join(path))
-            .collect::<Vec<_>>();
-        let mut arguments = vec!["cat", "--"];
-        for path in &names {
-            arguments.push(path.to_str().context("PCM target is not UTF-8")?);
-        }
-        scope.run(source, &overrides, &arguments)
-    })?;
     let listing = scope.run(
         source,
         &overrides,
@@ -362,20 +290,10 @@ pub(crate) fn manifest(source: &Path, combination: Combination) -> Result<Value>
         let kind = entry["type"]
             .as_str()
             .context("dump entry without a type")?;
-        let digest = match kind {
-            "file" => speech.digest(path).or_else(|| {
-                entry["contents"]
-                    .as_str()
-                    .map(|text| sha256(text.as_bytes()))
-            }),
-            "symlink" => entry["linkname"]
-                .as_str()
-                .map(|text| sha256(text.as_bytes())),
-            _ => None,
-        };
         if kind != "script" {
-            targets
-                .push(json!({"path": path, "type": kind, "mode": mode(entry), "sha256": digest}));
+            targets.push(
+                json!({"path": path, "type": kind, "mode": mode(entry), "sha256": digest(entry)}),
+            );
         }
     }
     let mut scripts = Vec::new();
@@ -674,6 +592,15 @@ mod tests {
             sha256(text(&after)?.as_bytes())
         );
         Ok(())
+    }
+
+    #[test]
+    fn a_manifest_digest_covers_file_text_and_link_targets() {
+        let body = Some(sha256(b"body"));
+        assert_eq!(digest(&json!({"type": "file", "contents": "body"})), body);
+        let link = json!({"type": "symlink", "linkname": "body"});
+        assert_eq!(digest(&link), body);
+        assert_eq!(digest(&json!({"type": "dir"})), None);
     }
 
     #[test]
