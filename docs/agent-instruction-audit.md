@@ -227,9 +227,17 @@ Judgment: finding support and applicable checks require review of the current ch
 
 Judgment: the user's instruction grants merge authority, and repository requirements and publication holds keep their scope.
 
-> - Commit, push, reply to or resolve PR threads, request reviews, and merge only when the user asks.
+> - Treat a requested change in a personal non-fork repository as permission to commit, push, publish its PR, answer its review threads, and merge after required checks pass.
 
-Judgment: authorization comes from the user's own messages, and no tool separates them from an agent's.
+Judgment: the request defines the change, and `pr-workflow` checks who owns the repository.
+
+>   Follow the user's instruction to hold or skip a step.
+
+Judgment: an instruction comes from the user's own messages, and no tool separates them from an agent's.
+
+>   Ask before a manual review request, a release, a deployment, a deletion of data, or a change to another person's repository.
+
+Judgment: each named action spends an allowance, reaches other people, or resists reversal.
 
 > - Use japanese-lexicon to verify Japanese readings and romanizations with identified public lexical records or major dictionaries and a named spelling standard.
 
@@ -685,12 +693,12 @@ Experimental skill maintenance stays off until the machine's explicit opt-in.
 | Load `ci-budget` before an authorized push or PR update. | Gate and skill | The pre-push dispatcher refuses while `~/.config/git/push-paused` exists in `crates/dotfiles/src/hooks.rs`, and `ci-budget` states the local checks. |
 | Load `coderabbit-review` for an initial substantive PR. | Gate and skill | The CodeRabbit guard admits a CLI review only within its local limits in `crates/coderabbit-guard/src/lib.rs`, and `coderabbit-review` states the trigger. |
 | Use `floor(capacity * 0.9 * 0.8)` budgets and hold publication on unverified capacity. | Gate | The floored budget in `crates/rules/src/review_rules.rs` applies where a review pool has an allowance, and the CLI pool has none. |
-| Elapsed time alone gives no permission to push. | Merged | Merged into `Commit, push, reply to or resolve PR threads`. |
+| Elapsed time alone gives no permission to push. | Merged | Merged into `Follow the user's instruction to hold or skip a step`. |
 | Honor an explicit CodeRabbit pause. | Gate | The CodeRabbit guard refuses every service call while paused in `crates/rules/src/review_rules.rs`, with a Kani proof. |
 | Use `reliability` for intermittent failures. | Skill | `reliability` states the trigger in its description and the rule in its body. |
 | Load `dotfiles` for dotfiles changes. | Skill | `dotfiles` states the trigger and the rule in its description. |
 | Prefer `skill-ops load NAME` for shared skills. | Gate and skill | The `skill-ops stop` hook refuses completion with pending maintenance in `crates/skill-ops/src/main.rs` and names `skill-operations`. |
-| Commit and push only on request. | Merged | Merged into `only when the user asks`. |
+| Commit and push only on request. | Merged | Replaced by `Treat a requested change in a personal non-fork repository as permission`. |
 | CodeRabbit automatically reviews ready PRs. | Skill | `coderabbit-review` states it once. |
 | Load `coderabbit-review` on an existing PR or an authorized PR update. | Skill | `coderabbit-review` states the trigger in its description and the inspection in its body. |
 | Wait for the automatic review of the final pushed head. | Skill | `coderabbit-review` states it once. |
@@ -698,7 +706,7 @@ Experimental skill maintenance stays off until the machine's explicit opt-in.
 | The PR completion line, before the current wording. | Merged | Reworded as `Resolve supported review findings and pass required checks`. |
 | A passing CodeRabbit check alone doesn't establish a completed review. | Skill | `coderabbit-review` states it once. |
 | Use the existing PR review before requesting a CLI review of the same diff. | Gate and skill | `coderabbit-review` states the order, and the guard enforces the local CLI limits in `crates/coderabbit-guard/src/lib.rs`. |
-| Commit, push, PR replies, thread resolution, manual review triggers, and merge still require authorization. | Merged | Merged into `only when the user asks`. |
+| Commit, push, PR replies, thread resolution, manual review triggers, and merge still require authorization. | Merged | Merged into `Ask before a manual review request`, and the requested change permits the other steps. |
 | The former nine-sentence prose rules and their rationale. | Gate | The global pre-commit hook runs `ocomment fix --tidy --staged`, which reflows a touched paragraph in `home/dot_config/lefthook/global.yml`. |
 | Use the `multi-machine` skill for remote execution. | Skill | `multi-machine` and `domyjob` state the trigger in their descriptions. |
 | The template actions that rendered the machine-local notes file into every instruction file. | Merged | The retained line names the file to read instead: `when it exists, before operating another host`. |

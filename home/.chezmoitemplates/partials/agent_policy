@@ -62,4 +62,6 @@ A project's own instructions take precedence when they conflict.
   Use automatic incremental PR reviews without requiring manual commands or a full review.
 - Resolve supported review findings and pass required checks before declaring a PR complete.
   Honor an explicit instruction to merge despite an unavailable optional CodeRabbit review, while preserving repository-required reviews and publication holds.
-- Commit, push, reply to or resolve PR threads, request reviews, and merge only when the user asks.
+- Treat a requested change in a personal non-fork repository as permission to commit, push, publish its PR, answer its review threads, and merge after required checks pass.
+  Follow the user's instruction to hold or skip a step.
+  Ask before a manual review request, a release, a deployment, a deletion of data, or a change to another person's repository.
