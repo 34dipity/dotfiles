@@ -4,6 +4,7 @@
 [retired]
 ".config/aerospace" = "mac"
 ".config/borders" = "mac"
+".config/dotfiles/notifications" = "every"
 ".config/git/hooks/dotguard-delegate.sh" = "unix"
 ".config/git/hooks/lefthook-delegate.sh" = "unix"
 ".config/git/hooks/renovate-freshness.sh" = "unix"
@@ -17,6 +18,7 @@
 ".config/nushell/autoload/zoxide.nu" = "mac"
 ".config/nushell/login.nu" = "linux"
 ".config/nushell/mise.nu" = "desktop"
+".config/opencode/plugins/notifications.ts" = "every"
 ".config/opencode/plugins/prose.ts" = "unix"
 ".config/shell/github-token.sh" = "unix"
 ".config/sketchybar" = "mac"
@@ -32,6 +34,7 @@
 ".local/bin/dotfiles-xtask.exe" = "windows"
 ".local/bin/renovate-local" = "mac"
 ".local/bin/wezterm.cmd" = "windows"
+".local/state/dotfiles/notifications" = "every"
 "AppData/Local/Programs/WezTerm-nightly" = "windows"
 "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/WezTerm Nightly.lnk" = "windows"
 "Documents/PowerShell/modules/00-readline.ps1" = "windows"
