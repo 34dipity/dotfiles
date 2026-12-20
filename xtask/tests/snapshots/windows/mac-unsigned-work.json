@@ -461,7 +461,7 @@
     {"mode":"0755","path":".config/herdr","sha256":null,"type":"dir"},
     {"mode":"0755","path":".config/herdr-agent","sha256":null,"type":"dir"},
     {"mode":"0644","path":".config/herdr-agent/keys","sha256":"10ed2b5dcb108beaa49f2fedfbd18e7778a2b21caae36d1122efe61334b94e1b","type":"file"},
-    {"mode":"0644","path":".config/herdr/config.toml","sha256":"d0343106d4759437b01e82f8e6afd0641368f3c6863dfebf13e8387f0d3d04ef","type":"file"},
+    {"mode":"0644","path":".config/herdr/config.toml","sha256":"5af2973a12bea22021c1fe08e664414046594aae672ad0d51703f3e3063b4c73","type":"file"},
     {"mode":"0755","path":".config/homebrew","sha256":null,"type":"dir"},
     {"mode":"0644","path":".config/homebrew/Brewfile","sha256":"ddda584cf7a3239341084a0f8a6798ca347873af55248a7e0a97fa4654a87f17","type":"file"},
     {"mode":"0755","path":".config/jj","sha256":null,"type":"dir"},
