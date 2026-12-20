@@ -1,73 +1,36 @@
-{{- /*
-Both writers preserve the app outside dotfiles.
-notify_chain_rules is the Rust reference, checked against this template on every profile.
-*/ -}}
+{{- /* Cuts the retired `dotfiles notifications agent codex` link out of a Codex notify chain. */ -}}
 {{- $maxDepth := 32 -}}
-{{- $maxArguments := 32 -}}
-{{- $dotfiles := list .tool "notifications" "agent" "codex" -}}
 {{- $command := .previous -}}
-{{- $links := list -}}
+{{- $edge := 0 -}}
+{{- range $index, $word := $command -}}
+{{-   if and (gt $index 0) (has $word (list "--forward-notify" "--previous-notify")) -}}{{- $edge = $index -}}{{- break -}}{{- end -}}
+{{- end -}}
 {{- /* Validate the JSON string-vector grammar before fromJson, which otherwise aborts the modify step. */ -}}
 {{- $unicode := `u([0-9a-cA-Ce-fE-F][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2}|[dD][89aAbB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2})` -}}
 {{- $string := printf `"([^"\\\x00-\x1f]|\\(["\\/bfnrt]|%s))*"` $unicode -}}
 {{- $vector := printf `^[ \t\r\n]*\[[ \t\r\n]*(%s[ \t\r\n]*(,[ \t\r\n]*%s[ \t\r\n]*)*)?\][ \t\r\n]*$` $string $string -}}
-{{- range until $maxDepth -}}
-{{-   $valid := kindIs "slice" $command -}}
-{{-   if $valid -}}
-{{-     $valid = and (gt (len $command) 0) (le (len $command) $maxArguments) -}}
-{{-     range $command -}}{{- if not (kindIs "string" .) -}}{{- $valid = false -}}{{- end -}}{{- end -}}
-{{-   end -}}
-{{-   if not $valid -}}{{- break -}}{{- end -}}
-{{-   $program := index $command 0 -}}
-{{-   if eq $program "" -}}{{- break -}}{{- end -}}
-{{-   $kind := "other" -}}
-{{-   if and (regexMatch `(^|[/\\])dotfiles(\.exe)?$` $program) (ge (len $command) 4) -}}
-{{-     if and (eq (index $command 1) "notifications") (eq (index $command 2) "agent") (eq (index $command 3) "codex") -}}{{- $kind = "dotfiles" -}}{{- end -}}
-{{-   else if and (regexMatch `(^|[/\\])SkyComputerUseClient$` $program) (ge (len $command) 2) -}}
-{{-     if eq (index $command 1) "turn-ended" -}}{{- $kind = "app" -}}{{- end -}}
-{{-   end -}}
-{{-   $flag := "" -}}
-{{-   $json := "" -}}
-{{-   range $index, $word := $command -}}
-{{-     if and (gt $index 0) (has $word (list "--forward-notify" "--previous-notify")) -}}
-{{-       $flag = $word -}}
-{{-       if lt (add $index 1 | int) (len $command) -}}{{- $json = index $command (add $index 1 | int) -}}{{- end -}}
-{{-       $command = slice $command 0 $index -}}
-{{-       break -}}
-{{-     end -}}
-{{-   end -}}
-{{-   if eq (len $command) 0 -}}{{- break -}}{{- end -}}
-{{-   $forward := default "--forward-notify" $flag -}}
-{{-   if eq $kind "dotfiles" -}}
-{{-     $command = slice $command 0 (min (len $command) 4 | int) -}}
-{{-     $forward = "--forward-notify" -}}
-{{-   else if eq $kind "app" -}}
-{{-     $command = slice $command 0 (min (len $command) 2 | int) -}}
-{{-     $forward = "--previous-notify" -}}
-{{-   end -}}
-{{-   $links = append $links (dict "kind" $kind "command" $command "flag" $forward) -}}
-{{-   if or (eq $flag "") (not (regexMatch $vector $json)) -}}{{- break -}}{{- end -}}
-{{-   $command = fromJson $json -}}
+{{- $next := add $edge 1 | int -}}
+{{- $inner := list -}}
+{{- if and (gt $edge 0) (lt $next (len $command)) (lt .depth $maxDepth) -}}
+{{-   $json := index $command $next -}}
+{{-   if and (kindIs "string" $json) (regexMatch $vector (toString $json)) -}}{{- $inner = fromJson $json -}}{{- end -}}
 {{- end -}}
-{{- $selected := list (dict "kind" "dotfiles" "command" $dotfiles "flag" "--forward-notify") -}}
-{{- range $links -}}
-{{-   if eq .kind "app" -}}
-{{-     $selected = prepend $selected . -}}
-{{-     break -}}
+{{- $kept := list -}}
+{{- if $inner -}}
+{{-   $kept = includeTemplate "partials/codex_notify" (dict "previous" $inner "depth" (add $.depth 1 | int)) | fromJson -}}
+{{- end -}}
+{{- $result := $command -}}
+{{- $words := toJson (slice $command (min (len $command) 1 | int) (min (len $command) 4 | int)) -}}
+{{- if and (eq $words `["notifications","agent","codex"]`) (regexMatch `(^|[/\\])dotfiles(\.exe)?$` (index $command 0 | toString)) -}}
+{{-   $result = $kept -}}
+{{- else if ne (toJson $kept) (toJson $inner) -}}
+{{-   $head := slice $command 0 $edge -}}
+{{-   if not $kept -}}
+{{-     $result = concat $head (slice $command (add $next 1 | int)) -}}
+{{-   else if eq (toJson $head) (toJson (slice $kept 0 (min (len $kept) $edge | int))) -}}
+{{-     $result = $kept -}}
+{{-   else -}}
+{{-     $result = concat (slice $command 0 $next) (list (toJson $kept)) (slice $command (add $next 1 | int)) -}}
 {{-   end -}}
 {{- end -}}
-{{- $seen := list -}}
-{{- range $links -}}
-{{-   $identity := toJson .command -}}
-{{-   if and (eq .kind "other") (lt (len $selected) $maxDepth) (not (has $identity $seen)) -}}
-{{-     $selected = append $selected . -}}
-{{-     $seen = append $seen $identity -}}
-{{-   end -}}
-{{- end -}}
-{{- $notify := list -}}
-{{- range reverse $selected -}}
-{{-   $command := .command -}}
-{{-   if gt (len $notify) 0 -}}{{- $command = concat $command (list .flag (toJson $notify)) -}}{{- end -}}
-{{-   $notify = $command -}}
-{{- end -}}
-{{- toJson $notify -}}
+{{- toJson $result -}}
