@@ -493,7 +493,7 @@
     {"mode":"0755","path":".config/prose/nlp","sha256":null,"type":"dir"},
     {"mode":"0644","path":".config/prose/nlp/GrammarAnnotations.java","sha256":"dc6b317571fbd32bd0176c61b4a5a3d96e33b9809925fe18fdee3fc0fccab267","type":"file"},
     {"mode":"0644","path":".config/prose/nlp/annotations.py","sha256":"fe1ff90c6bdaa4102eba23baf627f02215bc320f72c19295e977e53b6888d007","type":"file"},
-    {"mode":"0644","path":".config/prose/nlp/languagetool.toml","sha256":"2648b950730c2ecaf634f2e136b97a490011120229181f170faf7bc26eeb0297","type":"file"},
+    {"mode":"0644","path":".config/prose/nlp/languagetool.toml","sha256":"d77bd841a9c9bc7eb6d880ddfda6c5a4bb4b9e8b10e65fedfd583b9fecb2b442","type":"file"},
     {"mode":"0644","path":".config/prose/nlp/pyproject.toml","sha256":"47b774138de53d4bfd1d4a2356187db1b764029ef20df2f751bf03935871c67a","type":"file"},
     {"mode":"0644","path":".config/prose/nlp/python-version","sha256":"2d82946ffb2ecf549699ebb86ecbbe663bbc19d53c49c681a1a425f003f80ddb","type":"file"},
     {"mode":"0755","path":".config/prose/nlp/stubs","sha256":null,"type":"dir"},
