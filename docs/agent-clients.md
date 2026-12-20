@@ -1,7 +1,26 @@
 # Agent client behavior
 
-Observed behavior of the managed agent clients that no setting in this repository changes.
-Each entry records what the client does and how to work with it.
+Each entry describes how a managed client behaves and which settings or permissions affect it.
+
+## Local Codex in ChatGPT on macOS
+
+Open the repository or its linked Git worktree in a local Codex thread in the [ChatGPT desktop app](https://learn.chatgpt.com/docs/app).
+Work skips local command hooks with [cloud orchestration](https://learn.chatgpt.com/docs/hooks#hooks-with-cloud-orchestration).
+If macOS prompts for access to the external volume, grant ChatGPT access in [Privacy & Security > Files & Folders](https://support.apple.com/guide/mac-help/control-access-to-files-and-folders-on-mac-mchld5a35146/mac).
+Unlock [1Password](https://developer.1password.com/docs/ssh/agent/) and approve the SSH signing request when prompted.
+
+After applying the profile, open [`/hooks`](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks) in the CLI.
+Review the `PostToolUse` command for `line-endings hook` and check that it names the absolute path to `~/.local/bin/dotfiles`.
+Codex skips a changed hook until you trust its new definition.
+
+The [Codex App Server](https://learn.chatgpt.com/docs/app-server) bundled with ChatGPT and the CLI found the same hooks, trust states, and user skills in both checkouts on an external volume.
+Without Herdr or Ghostty, a [noninteractive zsh login](https://zsh.sourceforge.io/Doc/Release/Files.html) read `.zprofile` and found the mise shim for `shfmt` and the Git wrapper.
+The bundled executable created a signed Git commit through the 1Password SSH agent.
+Both clients verified the signature and listed tools from the `1password` and `node_repl` MCP servers.
+
+With sample events, the hooks refused `cat`, flagged an unquoted shell variable, and rejected a reply with two sentences on one line.
+The line ending hook converted CRLF to LF even when `PATH` lacked the runtime directory.
+The checks used `command/exec` directly, so they didn't cover launching ChatGPT from the Dock or responding to macOS permission prompts.
 
 ## Claude Code permission evaluation in auto mode
 
