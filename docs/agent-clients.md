@@ -24,7 +24,7 @@ macOS refuses to list the directory of the socket, although the socket accepts c
 Test the agent with `ssh-add -l` instead of a directory listing.
 
 The 1Password, gcloud, and yomydev MCP servers connect, and an external volume is readable and writable.
-A refused MCP connection or agent socket needs the macOS permission in [Configure 1Password](onepassword-mcp.md#grant-an-app-access-to-1password-on-macos-27).
+If macOS closes the 1Password connection, grant the permission in [Configure 1Password](onepassword-mcp.md#grant-an-app-access-to-1password-on-macos-27).
 
 By default, the app shows a macOS banner in the background when Claude needs approval, asks a question, or finishes.
 
