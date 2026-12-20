@@ -27,6 +27,7 @@ pub mod line_endings;
 pub mod lint_hook;
 pub mod maintenance;
 pub mod notifications;
+pub mod nushell;
 pub mod profiles;
 pub mod ready_push;
 pub mod repository;
