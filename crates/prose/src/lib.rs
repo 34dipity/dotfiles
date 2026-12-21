@@ -1314,6 +1314,10 @@ fn house_findings(bundle: &Bundle, input: &Input) -> Result<Vec<Finding>> {
 }
 
 fn markdown_layout_count(text: &str, rule: &str) -> Option<usize> {
+    if rule == house::HIDDEN_COMMENT {
+        let findings = house::layout_findings("", text).ok()?;
+        return Some(findings.iter().filter(|item| item.rule == rule).count());
+    }
     let mut count = 0;
     let mut quotes = 0_usize;
     let mut metadata = false;

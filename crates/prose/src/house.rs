@@ -5,6 +5,7 @@ use anyhow::{Result, ensure};
 use html5ever::tendril::TendrilSink;
 use markup5ever_rcdom::{NodeData, RcDom};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use rules::directive_rules::is_directive;
 use rules::editorial_rules::{Context, Layout, layout_review};
 use serde::Deserialize;
 use std::collections::BTreeSet;
@@ -18,9 +19,10 @@ pub const DEMONSTRATIVE: &str = "House.JapaneseDemonstrative";
 pub const TERMINOLOGY: &str = "House.TechnicalTerm";
 pub const LIST: &str = "House.List";
 pub const TABLE: &str = "House.Table";
+pub const HIDDEN_COMMENT: &str = "House.HiddenComment";
 const MAX_LAYOUT_BYTES: usize = 1_048_576;
 
-/// Checks authored Markdown and HTML layout while preserving code, metadata, and quotations.
+/// Checks authored Markdown and HTML layout and hidden comments while preserving code, metadata, quotations, and one-line directives.
 ///
 /// # Errors
 ///
@@ -66,6 +68,7 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
     let document =
         html5ever::parse_document(RcDom::default(), html5ever::ParseOpts::default()).one(rendered);
     let mut layouts = Vec::new();
+    let mut hidden = Vec::new();
     let mut pending = vec![(document.document.clone(), Context::Authored)];
     while let Some((node, inherited)) = pending.pop() {
         let name = match &node.data {
@@ -87,6 +90,12 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
         if layout_review(context, layout) && !layouts.contains(&layout) {
             layouts.push(layout);
         }
+        if let NodeData::Comment { contents } = &node.data
+            && context == Context::Authored
+            && !machine_comment(contents)
+        {
+            hidden.push(String::from(&**contents));
+        }
         pending.extend(
             node.children
                 .borrow()
@@ -95,17 +104,47 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
                 .map(|child| (child, context)),
         );
     }
+    let hidden = comment_starts(source, &hidden, html_start.unwrap_or_default());
     Ok(layouts.into_iter().filter_map(|layout| {
         let start = locations.iter().find(|(candidate, _)| *candidate == layout)
             .map_or_else(|| html_start.unwrap_or_default(), |(_, start)| *start);
-        let end = start + source.get(start..).and_then(|text| text.chars().next()).map_or(0, char::len_utf8);
         let (rule, message) = match layout {
             Layout::List => (LIST, "Use connected paragraphs or a diagram of the actual relationships instead of a bulleted or numbered list."),
             Layout::Table => (TABLE, "Express the comparison in connected prose or a suitable diagram instead of a table."),
             Layout::Flow => return None,
         };
-        Some(Diagnostic::source(path, source, start..end, rule, Severity::Error, "pulldown-cmark+html5ever", message))
+        Some((start, rule, message))
+    }).chain(hidden.into_iter().map(|start| (start, HIDDEN_COMMENT, "Write the note as visible prose or delete it instead of hiding it in an HTML comment."))).map(|(start, rule, message)| {
+        let end = start + source.get(start..).and_then(|text| text.chars().next()).map_or(0, char::len_utf8);
+        Diagnostic::source(path, source, start..end, rule, Severity::Error, "pulldown-cmark+html5ever", message)
     }).collect())
+}
+
+/// Whether a comment holds one machine directive or an `SPDX-` license tag rather than a note for readers.
+fn machine_comment(contents: &str) -> bool {
+    let line = contents.trim();
+    let tag = line
+        .strip_prefix("SPDX-")
+        .and_then(|rest| rest.split_once(':'));
+    is_directive(line.as_bytes())
+        || tag.is_some_and(|(tag, _)| {
+            !tag.is_empty()
+                && tag
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+}
+
+/// The source offset of each hidden comment in order, so a baseline can count them.
+fn comment_starts(source: &str, hidden: &[String], fallback: usize) -> Vec<usize> {
+    let mut starts = Vec::new();
+    for contents in hidden {
+        let marker = format!("<!--{contents}-->");
+        let start = (source.match_indices(&marker)).find(|(start, _)| !starts.contains(start));
+        starts.push(start.map_or(fallback, |(start, _)| start));
+    }
+    starts.sort_unstable();
+    starts
 }
 
 #[derive(Debug, Deserialize)]
@@ -391,7 +430,6 @@ mod tests {
             "<blockquote><ul><li>A quoted item.</li></ul></blockquote>",
             "<pre><code><ul><li>A literal item.</li></ul></code></pre>",
             "<script>const literal = '<ul><li>Literal</li></ul>';</script>",
-            "<!-- <ul><li>A comment.</li></ul> -->",
             "&lt;ul&gt;A literal tag.&lt;/ul&gt;",
             "---\ntitle: Literal metadata\nitems:\n  - A metadata item\n---\n\nA paragraph.\n",
         ] {
@@ -401,6 +439,57 @@ mod tests {
             );
         }
         assert!(layout_findings("large.md", &"x".repeat(MAX_LAYOUT_BYTES + 1)).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn layout_parsing_refuses_hidden_comments_and_keeps_directives_and_literals() -> Result<()> {
+        for source in [
+            "A paragraph.\n\n<!-- 再検証 2026-12-18: checked the card. -->\n",
+            "Visible text <!-- an inline note --> continues.\n",
+            "<!--\nA note\nacross lines.\n-->\n",
+            "<details>\n<!-- A note inside HTML. -->\n</details>\n",
+            "<!-- vale off -->\n",
+            "<!-- <ul><li>A comment.</li></ul> -->",
+        ] {
+            let rules: Vec<_> = layout_findings("fixture.md", source)?
+                .into_iter()
+                .map(|finding| finding.rule)
+                .collect();
+            assert_eq!(rules, ["House.HiddenComment"], "{source}");
+        }
+        let lines: Vec<_> = layout_findings(
+            "fixture.md",
+            "<!-- A note. -->\n\nText.\n\n<!-- A note. -->\n",
+        )?
+        .into_iter()
+        .map(|finding| (finding.rule, finding.line))
+        .collect();
+        assert_eq!(
+            lines,
+            [
+                ("House.HiddenComment".into(), 1),
+                ("House.HiddenComment".into(), 5)
+            ]
+        );
+        for source in [
+            "<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->\n",
+            "<!-- SPDX-FileCopyrightText: 2026 Example contributors -->\n",
+            "<!-- prettier-ignore -->\n\nA paragraph.\n",
+            "<!-- x-release-please-start-version -->\nVersion 1.0.0\n<!-- x-release-please-end -->\n",
+            "<!-- chezmoi:modify-template -->\n",
+            "`<!-- inline code -->`\n",
+            "```html\n<!-- A literal comment. -->\n```\n",
+            "> <!-- A quoted comment. -->\n",
+            "<blockquote><!-- A quoted comment. --></blockquote>",
+            "<pre><!-- A literal comment. --></pre>",
+            "\\<!-- An escaped marker. --\\>\n",
+        ] {
+            assert!(
+                layout_findings("fixture.md", source)?.is_empty(),
+                "{source}"
+            );
+        }
         Ok(())
     }
 
