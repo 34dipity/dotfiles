@@ -5,7 +5,8 @@ These checks read documents without rewriting them or calling a hosted model API
 The shared house policy also applies to replies, persisted prose, human-readable metadata, and both editorial profiles.
 Its native Japanese pass enforces the configured orthography rules and its token pass rejects the defined demonstratives and technical term variants.
 The shared structural pass rejects authored lists and tables in Markdown and rendered HTML while preserving code, metadata, and attributed quotations.
-It also rejects an authored HTML comment unless it holds one machine directive, such as `prettier-ignore`, or an `SPDX-` tag, and it keeps the existing comments of an edited document.
+It also rejects an authored HTML comment unless it holds one machine directive, such as `prettier-ignore`, or an SPDX license or copyright tag.
+An edited document keeps its existing comments.
 Representation choice, diagram meaning, and interaction quality still need editorial review.
 The managed reply hook checks the same house policy without an answer receipt.
 
