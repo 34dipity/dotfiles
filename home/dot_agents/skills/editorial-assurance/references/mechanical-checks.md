@@ -8,7 +8,8 @@ The shared structural pass rejects authored lists and tables in Markdown and ren
 It also rejects an authored HTML comment unless the comment is one line with one machine directive, such as `prettier-ignore`.
 A one-line `SPDX-License-Identifier:` or `SPDX-FileCopyrightText:` tag with a value also passes.
 A check bypass such as `vale off` counts as a hidden note and fails.
-An edited document keeps its existing comments.
+The repository check of an edited document from a registered upstream source keeps the comments of its original.
+A `prose copyedit` run reads the current text alone and reports every hidden note in it.
 Representation choice, diagram meaning, and interaction quality still need editorial review.
 The managed reply hook checks the same house policy without an answer receipt.
 
