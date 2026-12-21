@@ -8,7 +8,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use rules::directive_rules::is_directive;
 use rules::editorial_rules::{Context, Layout, layout_review};
 use serde::Deserialize;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::ops::Range;
 
 const POLICY: &str = include_str!("../../../home/dot_config/prose/house.toml");
@@ -39,6 +39,7 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
     let mut quotes = 0_usize;
     let mut locations = Vec::new();
     let mut html = Vec::new();
+    let mut html_start = None;
     for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
         match &event {
             Event::Start(Tag::MetadataBlock(_)) => metadata = true,
@@ -52,7 +53,10 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
             Event::Start(Tag::Table(_)) if quotes == 0 => {
                 locations.push((Layout::Table, range.start));
             }
-            Event::Html(_) | Event::InlineHtml(_) if quotes == 0 => html.push(range.clone()),
+            Event::Html(_) | Event::InlineHtml(_) => {
+                html_start = html_start.or((quotes == 0).then_some(range.start));
+                html.push(range.clone());
+            }
             _ => {}
         }
         if !matches!(
@@ -62,7 +66,6 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
             events.push(event);
         }
     }
-    let html_start = html.first().map(|range| range.start);
     let mut rendered = String::new();
     pulldown_cmark::html::push_html(&mut rendered, events.into_iter());
     let document =
@@ -90,11 +93,9 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
         if layout_review(context, layout) && !layouts.contains(&layout) {
             layouts.push(layout);
         }
-        if let NodeData::Comment { contents } = &node.data
-            && context == Context::Authored
-            && !machine_comment(contents)
-        {
-            hidden.push(String::from(&**contents));
+        if let NodeData::Comment { contents } = &node.data {
+            let note = context == Context::Authored && !machine_comment(contents);
+            hidden.push((String::from(&**contents), note));
         }
         pending.extend(child_nodes(&node).into_iter().map(|child| (child, context)));
     }
@@ -151,23 +152,42 @@ fn machine_comment(contents: &str) -> bool {
     !line.contains(['\n', '\r']) && (is_directive(line.as_bytes()) || tagged)
 }
 
-/// The source span of each hidden comment in order, taken from authored HTML events so a literal copy never claims it.
-/// Each span covers the whole comment, so an edit baseline can match a kept comment by its text.
+/// The source span of each hidden note, which pairs every parsed comment with the next occurrence of its text in the HTML events.
+/// The parse visits comments in reverse document order, and each span covers the whole comment so an edit baseline can match it by its text.
 fn comment_spans(
     source: &str,
     html: &[Range<usize>],
-    hidden: &[String],
+    comments: &[(String, bool)],
     fallback: Range<usize>,
 ) -> Vec<Range<usize>> {
-    let mut spans: Vec<Range<usize>> = Vec::new();
-    for contents in hidden {
-        let marker = format!("<!--{contents}-->");
-        let start = source.match_indices(&marker).find(|(start, _)| {
-            spans.iter().all(|span| span.start != *start)
-                && html.iter().any(|range| range.contains(start))
-        });
-        spans.push(start.map_or(fallback.clone(), |(start, _)| start..start + marker.len()));
+    const OPEN: &str = "<!--";
+    const CLOSE: &str = "-->";
+    let mut occurrences = HashMap::<&str, VecDeque<usize>>::new();
+    let mut cursor = 0;
+    for range in html {
+        let mut at = range.start.max(cursor);
+        while let Some(offset) = source.get(at..range.end).and_then(|text| text.find(OPEN)) {
+            let start = at + offset;
+            let Some(length) = source[start + OPEN.len()..].find(CLOSE) else {
+                break;
+            };
+            cursor = start + OPEN.len() + length + CLOSE.len();
+            occurrences
+                .entry(&source[start..cursor])
+                .or_default()
+                .push_back(start);
+            at = cursor;
+        }
     }
+    let mut spans: Vec<_> = (comments.iter().rev())
+        .filter_map(|(contents, note)| {
+            let marker = format!("{OPEN}{contents}{CLOSE}");
+            let start = occurrences
+                .get_mut(marker.as_str())
+                .and_then(VecDeque::pop_front);
+            note.then(|| start.map_or(fallback.clone(), |start| start..start + marker.len()))
+        })
+        .collect();
     spans.sort_unstable_by_key(|span| span.start);
     spans
 }
@@ -500,6 +520,18 @@ mod tests {
                 ("House.HiddenComment".into(), 7)
             ]
         );
+        for source in [
+            "<blockquote><!-- A note. --></blockquote>\n\n<!-- A note. -->\n",
+            "> <!-- A note. -->\n\n<!-- A note. -->\n",
+        ] {
+            let lines: Vec<_> = layout_findings("fixture.md", source)?
+                .into_iter()
+                .map(|finding| finding.line)
+                .collect();
+            assert_eq!(lines, [3], "{source}");
+        }
+        let repeated = "<!-- A note. -->\n\n".repeat(2000);
+        assert_eq!(layout_findings("fixture.md", &repeated)?.len(), 2000);
         for source in [
             "<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->\n",
             "<!-- SPDX-FileCopyrightText: 2026 Example contributors -->\n",
