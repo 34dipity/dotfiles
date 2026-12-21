@@ -149,7 +149,7 @@ fn machine_comment(contents: &str) -> bool {
             line.strip_prefix(tag)
                 .is_some_and(|value| !value.trim().is_empty())
         });
-    !line.contains(['\n', '\r']) && (is_directive(line.as_bytes()) || tagged)
+    !contents.contains(['\n', '\r']) && (is_directive(line.as_bytes()) || tagged)
 }
 
 /// The source span of each hidden note, which pairs every parsed comment with the next comment of the same contents in the HTML events.
@@ -162,12 +162,12 @@ fn comment_spans(
 ) -> Vec<Range<usize>> {
     let mut occurrences = HashMap::<String, VecDeque<Range<usize>>>::new();
     let mut cursor = 0;
-    for range in html {
+    'scan: for range in html {
         let mut at = range.start.max(cursor);
         while let Some(offset) = source.get(at..range.end).and_then(|text| text.find(OPEN)) {
             let start = at + offset;
             let Some((contents, end)) = comment_end(source, start + OPEN.len()) else {
-                break;
+                break 'scan;
             };
             let entry = occurrences.entry(parsed_newlines(contents));
             entry.or_default().push_back(start..end);
@@ -186,18 +186,28 @@ fn comment_spans(
 }
 
 const OPEN: &str = "<!--";
+const DASHES: &str = "--";
 
 /// The contents and end offset of the comment whose contents begin at `from`, with the abrupt and bang endings that the HTML tokenizer accepts.
+/// One forward scan stops at the first accepted ending, so a document of many comments costs one pass.
 fn comment_end(source: &str, from: usize) -> Option<(&str, usize)> {
     let rest = source.get(from..)?;
     if let Some(abrupt) = ["->", ">"].iter().find(|close| rest.starts_with(**close)) {
         return Some(("", from + abrupt.len()));
     }
-    let (length, close) = ["-->", "--!>"]
-        .iter()
-        .filter_map(|close| rest.find(close).map(|length| (length, close.len())))
-        .min()?;
-    Some((&rest[..length], from + length + close))
+    let mut at = 0;
+    while let Some(offset) = rest.get(at..)?.find(DASHES) {
+        let dashes = at + offset;
+        let after = dashes + DASHES.len();
+        if let Some(close) = [">", "!>"]
+            .iter()
+            .find(|close| rest[after..].starts_with(**close))
+        {
+            return Some((&rest[..dashes], from + after + close.len()));
+        }
+        at = dashes + 1;
+    }
+    None
 }
 
 /// The text as the HTML parser reads it, after its input stream turns each carriage return into a line feed.
@@ -512,6 +522,8 @@ mod tests {
             "<template><!-- A note inside a template. --></template>",
             "<!-- SPDX-Note: check the card later. -->\n",
             "<!-- SPDX-License-Identifier: MIT\nCheck the card later. -->\n",
+            "<!--\nSPDX-License-Identifier: MIT\n-->\n",
+            "<!--\r\nprettier-ignore\r\n-->\r\n",
         ] {
             let rules: Vec<_> = layout_findings("fixture.md", source)?
                 .into_iter()
