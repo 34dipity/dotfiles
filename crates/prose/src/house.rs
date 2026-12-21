@@ -107,13 +107,9 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
                     .and_then(|text| text.chars().next())
                     .map_or(0, char::len_utf8)
     };
-    let hidden = comment_spans(
-        source,
-        &html,
-        &hidden,
-        first(html_start.unwrap_or_default()),
-    );
-    Ok(layouts.into_iter().filter_map(|layout| {
+    let fallback = first(html_start.unwrap_or_default());
+    let hidden = comment_spans(source, &html, &hidden, fallback);
+    let findings = layouts.into_iter().filter_map(|layout| {
         let start = locations.iter().find(|(candidate, _)| *candidate == layout)
             .map_or_else(|| html_start.unwrap_or_default(), |(_, start)| *start);
         let (rule, message) = match layout {
@@ -122,9 +118,14 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
             Layout::Flow => return None,
         };
         Some((first(start), rule, message))
-    }).chain(hidden.into_iter().map(|span| (span, HIDDEN_COMMENT, "Write the note as visible prose or delete it instead of hiding it in an HTML comment."))).map(|(span, rule, message)| {
-        Diagnostic::source(path, source, span, rule, Severity::Error, "pulldown-cmark+html5ever", message)
-    }).collect())
+    }).chain(hidden.into_iter().map(|span| (span, HIDDEN_COMMENT, "Write the note as visible prose or delete it instead of hiding it in an HTML comment.")));
+    Ok(Diagnostic::sources(
+        path,
+        source,
+        Severity::Error,
+        "pulldown-cmark+html5ever",
+        findings,
+    ))
 }
 
 /// The child nodes of a node, including the contents of a `template` element, which the parser keeps apart from its children.

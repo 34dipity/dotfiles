@@ -42,6 +42,52 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    /// Diagnostics for spans of one source, which count lines and columns in one forward pass while the spans ascend.
+    #[must_use]
+    pub fn sources<'a>(
+        path: &str,
+        source: &str,
+        severity: Severity,
+        engine: &str,
+        findings: impl IntoIterator<Item = (Range<usize>, &'a str, &'a str)>,
+    ) -> Vec<Self> {
+        let (mut offset, mut line, mut column) = (0, 1, 1);
+        let mut diagnostics = Vec::new();
+        for (span, rule, message) in findings {
+            if span.start < offset {
+                (offset, line, column) = (0, 1, 1);
+            }
+            for character in source[offset..span.start].chars() {
+                (line, column) = if character == '\n' {
+                    (line + 1, 1)
+                } else {
+                    (line, column + 1)
+                };
+            }
+            offset = span.start;
+            let excerpt = source[span.clone()].to_owned();
+            let identity = crate::build_inputs::hex(&Sha256::digest(format!(
+                "{path}\0{rule}\0{}\0{}\0{excerpt}",
+                span.start, span.end
+            )));
+            diagnostics.push(Self {
+                path: path.to_owned(),
+                line,
+                column,
+                start: span.start,
+                end: span.end,
+                rule: rule.to_owned(),
+                severity,
+                engine: engine.to_owned(),
+                message: message.to_owned(),
+                excerpt,
+                identity,
+            });
+        }
+        diagnostics
+    }
+
+    /// The diagnostic for one span, which `sources` builds from the single finding.
     #[must_use]
     pub fn source(
         path: &str,
@@ -52,33 +98,7 @@ impl Diagnostic {
         engine: &str,
         message: &str,
     ) -> Self {
-        let prefix = &source[..span.start];
-        let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
-        let column = prefix
-            .rsplit('\n')
-            .next()
-            .unwrap_or_default()
-            .chars()
-            .count()
-            + 1;
-        let excerpt = source[span.clone()].to_owned();
-        let identity = crate::build_inputs::hex(&Sha256::digest(format!(
-            "{path}\0{rule}\0{}\0{}\0{excerpt}",
-            span.start, span.end
-        )));
-        Self {
-            path: path.to_owned(),
-            line,
-            column,
-            start: span.start,
-            end: span.end,
-            rule: rule.to_owned(),
-            severity,
-            engine: engine.to_owned(),
-            message: message.to_owned(),
-            excerpt,
-            identity,
-        }
+        Self::sources(path, source, severity, engine, [(span, rule, message)]).swap_remove(0)
     }
 }
 
@@ -391,4 +411,18 @@ pub fn check(
         context.english()?;
     }
     Ok(context.findings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Diagnostic, Severity};
+
+    #[test]
+    fn diagnostics_of_one_source_count_lines_and_characters_in_any_order() {
+        let source = "一行目\n<!-- a -->\n三行目 <!-- b -->\n";
+        let findings = [10..16, 31..37, 3..9].map(|span| (span, "House.Rule", "message"));
+        let found = Diagnostic::sources("fixture.md", source, Severity::Error, "test", findings);
+        let positions: Vec<_> = found.iter().map(|item| (item.line, item.column)).collect();
+        assert_eq!(positions, [(2, 1), (3, 5), (1, 2)]);
+    }
 }
