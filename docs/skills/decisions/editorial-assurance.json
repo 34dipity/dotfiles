@@ -1,7 +1,7 @@
 {
-  "revision": "6818a49ed0b4938538872e635994c3afdff1fddff04a8ecbd77c516152a8e29a",
+  "revision": "88971cfe4575f5443476b3d6f09896d2516794cdfc78041a92ca4a679eefaeb4",
   "outcome": "implemented",
-  "reason": "Refuse notes hidden in authored HTML comments, which a rendered page omits and a raw copy exposes, while allowing one-line machine directives and SPDX license or copyright tags and keeping the existing comments of an edited document.",
+  "reason": "Refuse notes hidden in authored HTML comments, which a rendered page omits and a raw copy exposes, while allowing one-line machine directives and SPDX license or copyright tags with a value, refusing check bypasses, and keeping the existing comments of an edited document.",
   "evidence": [
     "home/dot_agents/skills/editorial-assurance/SKILL.md",
     "home/dot_agents/skills/editorial-assurance/references/editorial-review.md",
