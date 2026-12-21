@@ -89,7 +89,7 @@
     {"mode":"0755","path":".agents/skills/editorial-assurance/references","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/editorial-assurance/references/editorial-review.md","sha256":"454fbc08ba4725f1bbada479eee652c3e126ebf168c0b731120020ddff888bb1","type":"file"},
     {"mode":"0644","path":".agents/skills/editorial-assurance/references/japanese-style.md","sha256":"19bb58e51bca9dacc378ac8cb4d6ad7461226b8b14c8c33a4032095049706329","type":"file"},
-    {"mode":"0644","path":".agents/skills/editorial-assurance/references/mechanical-checks.md","sha256":"e6c319a01040f1e8bcb63d6c2abfe8c4564a53369bb15703959bf8ac34e0d509","type":"file"},
+    {"mode":"0644","path":".agents/skills/editorial-assurance/references/mechanical-checks.md","sha256":"ab8f44c6ecab6e08e9c8438e8b7223962106dcef2988ec24686d670d8901f358","type":"file"},
     {"mode":"0644","path":".agents/skills/editorial-assurance/references/public-urls.md","sha256":"a3337206cb13a51e541623ef9e74fb4f24d9059ad5e25873a8a236d53cd2ad1d","type":"file"},
     {"mode":"0644","path":".agents/skills/editorial-assurance/references/representation.md","sha256":"5303be3f92d896627d3be0521e6b7bf8914e9e5bbdde55315a70318c6f3518f0","type":"file"},
     {"mode":"0644","path":".agents/skills/editorial-assurance/references/technical-explanations.md","sha256":"99e75167317efbb3b226ba12b84eb615f166a45aa32fdb13b9be4294cfa3243c","type":"file"},
