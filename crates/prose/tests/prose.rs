@@ -644,6 +644,11 @@ fn editing_upstream_lists_tables_and_comments_preserves_shape_and_rejects_growth
         .map(|finding| (finding.line, finding.sentence))
         .collect();
     assert_eq!(lines, [(6, "<!-- A new note. -->".to_owned())]);
+    let oversized = format!("Text.\n\n{}\n", "word ".repeat(300_000));
+    let edited = b"Text.\n\n<!-- A new note. -->\n";
+    let compared =
+        prose::upstream_prose_inputs(root.path(), "guide.md", oversized.as_bytes(), edited);
+    assert!(compared.is_err());
     Ok(())
 }
 

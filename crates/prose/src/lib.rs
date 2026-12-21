@@ -1069,22 +1069,19 @@ fn authored_paragraphs(mut current: Input, baseline: &str) -> Input {
 }
 
 /// The hidden comments an edit adds, classified in the whole document so a reduced fragment never moves one into a literal block.
-fn added_comments(path: &str, original: &str, current: &str) -> Option<Vec<Finding>> {
+/// The comparison fails when either version exceeds the layout size limit, because a fragment can't decide a comment's context.
+fn added_comments(path: &str, original: &str, current: &str) -> Result<Vec<Finding>> {
     let comments = |text| {
-        house::layout_findings(path, text).ok().map(|items| {
-            items
-                .into_iter()
-                .filter(|item| item.rule == house::HIDDEN_COMMENT)
-                .collect::<Vec<_>>()
-        })
+        house::layout_findings(path, text)
+            .context("the upstream comment comparison needs both versions within the layout limit")
     };
     let mut kept = kept_comments(comments(original)?);
     let whole = Input::new(path, current, true);
     let added = comments(current)?
         .into_iter()
-        .filter(|item| unkept(&mut kept, &item.excerpt))
+        .filter(|item| item.rule == house::HIDDEN_COMMENT && unkept(&mut kept, &item.excerpt))
         .map(|item| whole.comment_finding(&item));
-    Some(added.collect())
+    Ok(added.collect())
 }
 
 /// The count of each kept hidden comment by its text, so matching a current comment costs one lookup.
@@ -1109,7 +1106,6 @@ fn unkept(kept: &mut HashMap<String, usize>, excerpt: &str) -> bool {
 
 fn upstream_document(root: &Path, path: &str, original: &str, current: &str) -> Result<Input> {
     let mut input = authored_paragraphs(Input::new(path, current, true), original);
-    input.added_comments = added_comments(path, original, current);
     match fs::read_to_string(root.join(".ocomment.toml")) {
         Ok(text) => {
             let config: toml::Value = toml::from_str(&text)?;
@@ -1136,7 +1132,8 @@ pub fn upstream_prose_inputs(
     if documents(root, &[path.to_owned()])?.contains(path) {
         let original = std::str::from_utf8(original).context("upstream document is not UTF-8")?;
         let current = std::str::from_utf8(current).context("authored document is not UTF-8")?;
-        let input = upstream_document(root, path, original, current)?;
+        let mut input = upstream_document(root, path, original, current)?;
+        input.added_comments = Some(added_comments(path, original, current)?);
         return Ok((!input.text.is_empty())
             .then_some(input)
             .into_iter()
