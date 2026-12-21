@@ -13,6 +13,10 @@ After applying the profile, open [`/hooks`](https://learn.chatgpt.com/docs/hooks
 Review the `PostToolUse` command for `line-endings hook` and check that it names the absolute path to `~/.local/bin/dotfiles`.
 Codex skips a changed hook until you trust its new definition.
 
+A local Codex thread in ChatGPT ran `git status --short --branch` through `/bin/zsh -lc` in a repository on an external volume.
+Git reported a clean working tree on `main`.
+In a linked worktree, run the same command and check the branch name on the first line before editing.
+
 The [Codex App Server](https://learn.chatgpt.com/docs/app-server) bundled with ChatGPT and the CLI found the same hooks, trust states, and user skills in both checkouts on an external volume.
 Without Herdr or Ghostty, a [noninteractive zsh login](https://zsh.sourceforge.io/Doc/Release/Files.html) read `.zprofile` and found the mise shim for `shfmt` and the Git wrapper.
 The bundled executable created a signed Git commit through the 1Password SSH agent.
@@ -20,7 +24,8 @@ Both clients verified the signature and listed tools from the `1password` and `n
 
 With sample events, the hooks refused `cat`, flagged an unquoted shell variable, and rejected a reply with two sentences on one line.
 The line ending hook converted CRLF to LF even when `PATH` lacked the runtime directory.
-The checks used `command/exec` directly, so they didn't cover launching ChatGPT from the Dock or responding to macOS permission prompts.
+The hook tests used `command/exec` directly.
+The checks didn't establish how ChatGPT launched or whether macOS prompted for access.
 
 ### Return to adapter registration
 
