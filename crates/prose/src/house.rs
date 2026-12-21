@@ -174,6 +174,7 @@ fn comment_spans(
 
 const OPEN: &str = "<!--";
 const DASHES: &str = "--";
+const DOCTYPE: &str = "doctype";
 const RAW_ELEMENTS: &[&str] = &[
     "script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript",
 ];
@@ -203,8 +204,7 @@ fn comment_tokens(source: &str, html: &[Range<usize>]) -> HashMap<String, VecDeq
                     let start = at + offset;
                     let rest = &source[start + 1..];
                     let letter = |text: &str| text.starts_with(|c: char| c.is_ascii_alphabetic());
-                    if rest.starts_with("!--") {
-                        let (contents, end) = comment_end(source, start + OPEN.len());
+                    if let Some((contents, end)) = comment_at(source, start) {
                         let entry = tokens.entry(parsed_newlines(contents));
                         entry.or_default().push_back(start..end);
                         (Scan::Data, end)
@@ -244,6 +244,26 @@ fn comment_tokens(source: &str, html: &[Range<usize>]) -> HashMap<String, VecDeq
         cursor = cursor.max(at);
     }
     tokens
+}
+
+/// The contents and end offset of the comment that opens at `start`, including the bogus comments that `<!`, `<?`, and `</` open.
+fn comment_at(source: &str, start: usize) -> Option<(&str, usize)> {
+    let rest = &source[start + 1..];
+    let doctype = rest
+        .get(1..=DOCTYPE.len())
+        .is_some_and(|word| word.eq_ignore_ascii_case(DOCTYPE));
+    let from = match rest.as_bytes() {
+        [b'!', b'-', b'-', ..] => return Some(comment_end(source, start + OPEN.len())),
+        [b'!', ..] if !doctype => start + 2,
+        [b'?', ..] => start + 1,
+        [b'/', next, ..] if !next.is_ascii_alphabetic() && *next != b'>' => start + 2,
+        _ => return None,
+    };
+    let rest = &source[from..];
+    let end = rest.find('>');
+    Some(end.map_or((rest, source.len()), |length| {
+        (&rest[..length], from + length + 1)
+    }))
 }
 
 /// The contents and end offset of the comment whose contents begin at `from`, with the abrupt, bang, and end-of-file endings that the HTML tokenizer accepts.
@@ -611,6 +631,8 @@ mod tests {
             "<p title=\"<!-- A note. -->\">Visible.</p>\n\n<!-- A note. -->\n",
             "<script>let a = '<!-- A note. -->';</script>\n\n<!-- A note. -->\n",
             "<p>Visible.</p>\n\n<!-- A note.\n",
+            "<p>Visible.</p>\n\n<?note?>\n",
+            "<p>Visible.</p>\n\n<!note>\n",
         ] {
             let lines: Vec<_> = layout_findings("fixture.md", source)?
                 .into_iter()
