@@ -3,12 +3,13 @@
 use crate::copyedit::{Annotation, Diagnostic, Language, Segment, Severity};
 use anyhow::{Result, ensure};
 use html5ever::tendril::TendrilSink;
-use markup5ever_rcdom::{NodeData, RcDom};
+use markup5ever_rcdom::{Handle, NodeData, RcDom};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use rules::directive_rules::is_directive;
 use rules::editorial_rules::{Context, Layout, layout_review};
 use serde::Deserialize;
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 const POLICY: &str = include_str!("../../../home/dot_config/prose/house.toml");
 const SCHEMA: u32 = 1;
@@ -37,7 +38,7 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
     let mut metadata = false;
     let mut quotes = 0_usize;
     let mut locations = Vec::new();
-    let mut html_start = None;
+    let mut html = Vec::new();
     for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
         match &event {
             Event::Start(Tag::MetadataBlock(_)) => metadata = true,
@@ -51,9 +52,7 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
             Event::Start(Tag::Table(_)) if quotes == 0 => {
                 locations.push((Layout::Table, range.start));
             }
-            Event::Html(_) | Event::InlineHtml(_) if quotes == 0 => {
-                html_start.get_or_insert(range.start);
-            }
+            Event::Html(_) | Event::InlineHtml(_) if quotes == 0 => html.push(range.clone()),
             _ => {}
         }
         if !matches!(
@@ -63,6 +62,7 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
             events.push(event);
         }
     }
+    let html_start = html.first().map(|range| range.start);
     let mut rendered = String::new();
     pulldown_cmark::html::push_html(&mut rendered, events.into_iter());
     let document =
@@ -96,15 +96,22 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
         {
             hidden.push(String::from(&**contents));
         }
-        pending.extend(
-            node.children
-                .borrow()
-                .iter()
-                .cloned()
-                .map(|child| (child, context)),
-        );
+        pending.extend(child_nodes(&node).into_iter().map(|child| (child, context)));
     }
-    let hidden = comment_starts(source, &hidden, html_start.unwrap_or_default());
+    let first = |start: usize| {
+        start
+            ..start
+                + source
+                    .get(start..)
+                    .and_then(|text| text.chars().next())
+                    .map_or(0, char::len_utf8)
+    };
+    let hidden = comment_spans(
+        source,
+        &html,
+        &hidden,
+        first(html_start.unwrap_or_default()),
+    );
     Ok(layouts.into_iter().filter_map(|layout| {
         let start = locations.iter().find(|(candidate, _)| *candidate == layout)
             .map_or_else(|| html_start.unwrap_or_default(), |(_, start)| *start);
@@ -113,38 +120,56 @@ pub fn layout_findings(path: &str, source: &str) -> Result<Vec<Diagnostic>> {
             Layout::Table => (TABLE, "Express the comparison in connected prose or a suitable diagram instead of a table."),
             Layout::Flow => return None,
         };
-        Some((start, rule, message))
-    }).chain(hidden.into_iter().map(|start| (start, HIDDEN_COMMENT, "Write the note as visible prose or delete it instead of hiding it in an HTML comment."))).map(|(start, rule, message)| {
-        let end = start + source.get(start..).and_then(|text| text.chars().next()).map_or(0, char::len_utf8);
-        Diagnostic::source(path, source, start..end, rule, Severity::Error, "pulldown-cmark+html5ever", message)
+        Some((first(start), rule, message))
+    }).chain(hidden.into_iter().map(|span| (span, HIDDEN_COMMENT, "Write the note as visible prose or delete it instead of hiding it in an HTML comment."))).map(|(span, rule, message)| {
+        Diagnostic::source(path, source, span, rule, Severity::Error, "pulldown-cmark+html5ever", message)
     }).collect())
 }
 
-/// Whether a comment holds one machine directive or an `SPDX-` license tag rather than a note for readers.
-fn machine_comment(contents: &str) -> bool {
-    let line = contents.trim();
-    let tag = line
-        .strip_prefix("SPDX-")
-        .and_then(|rest| rest.split_once(':'));
-    is_directive(line.as_bytes())
-        || tag.is_some_and(|(tag, _)| {
-            !tag.is_empty()
-                && tag
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-        })
+/// The child nodes of a node, including the contents of a `template` element, which the parser keeps apart from its children.
+fn child_nodes(node: &Handle) -> Vec<Handle> {
+    let mut children = node.children.borrow().clone();
+    if let NodeData::Element {
+        template_contents, ..
+    } = &node.data
+        && let Some(contents) = template_contents.borrow().clone()
+    {
+        children.push(contents);
+    }
+    children
 }
 
-/// The source offset of each hidden comment in order, so a baseline can count them.
-fn comment_starts(source: &str, hidden: &[String], fallback: usize) -> Vec<usize> {
-    let mut starts = Vec::new();
+/// Whether a comment holds one line with a machine directive or an SPDX license or copyright tag rather than a note for readers.
+fn machine_comment(contents: &str) -> bool {
+    let line = contents.trim();
+    let tagged = ["SPDX-License-Identifier:", "SPDX-FileCopyrightText:"]
+        .iter()
+        .any(|tag| {
+            line.strip_prefix(tag)
+                .is_some_and(|value| !value.trim().is_empty())
+        });
+    !line.contains(['\n', '\r']) && (is_directive(line.as_bytes()) || tagged)
+}
+
+/// The source span of each hidden comment in order, taken from authored HTML events so a literal copy never claims it.
+/// Each span covers the whole comment, so an edit baseline can match a kept comment by its text.
+fn comment_spans(
+    source: &str,
+    html: &[Range<usize>],
+    hidden: &[String],
+    fallback: Range<usize>,
+) -> Vec<Range<usize>> {
+    let mut spans: Vec<Range<usize>> = Vec::new();
     for contents in hidden {
         let marker = format!("<!--{contents}-->");
-        let start = (source.match_indices(&marker)).find(|(start, _)| !starts.contains(start));
-        starts.push(start.map_or(fallback, |(start, _)| start));
+        let start = source.match_indices(&marker).find(|(start, _)| {
+            spans.iter().all(|span| span.start != *start)
+                && html.iter().any(|range| range.contains(start))
+        });
+        spans.push(start.map_or(fallback.clone(), |(start, _)| start..start + marker.len()));
     }
-    starts.sort_unstable();
-    starts
+    spans.sort_unstable_by_key(|span| span.start);
+    spans
 }
 
 #[derive(Debug, Deserialize)]
@@ -451,6 +476,9 @@ mod tests {
             "<details>\n<!-- A note inside HTML. -->\n</details>\n",
             "<!-- vale off -->\n",
             "<!-- <ul><li>A comment.</li></ul> -->",
+            "<template><!-- A note inside a template. --></template>",
+            "<!-- SPDX-Note: check the card later. -->\n",
+            "<!-- SPDX-License-Identifier: MIT\nCheck the card later. -->\n",
         ] {
             let rules: Vec<_> = layout_findings("fixture.md", source)?
                 .into_iter()
@@ -460,7 +488,7 @@ mod tests {
         }
         let lines: Vec<_> = layout_findings(
             "fixture.md",
-            "<!-- A note. -->\n\nText.\n\n<!-- A note. -->\n",
+            "<!-- A note. -->\n\n```html\n<!-- A note. -->\n```\n\n<!-- A note. -->\n",
         )?
         .into_iter()
         .map(|finding| (finding.rule, finding.line))
@@ -469,7 +497,7 @@ mod tests {
             lines,
             [
                 ("House.HiddenComment".into(), 1),
-                ("House.HiddenComment".into(), 5)
+                ("House.HiddenComment".into(), 7)
             ]
         );
         for source in [
