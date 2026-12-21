@@ -193,6 +193,7 @@ enum Scan {
 fn comment_tokens(source: &str, html: &[Range<usize>]) -> HashMap<String, VecDeque<Range<usize>>> {
     let mut tokens = HashMap::<String, VecDeque<Range<usize>>>::new();
     let (mut scan, mut cursor) = (Scan::Data, 0);
+    let named = |byte: &u8| !byte.is_ascii_whitespace() && !matches!(byte, b'/' | b'>');
     for range in html {
         let mut at = range.start.max(cursor);
         while at < range.end {
@@ -209,7 +210,7 @@ fn comment_tokens(source: &str, html: &[Range<usize>]) -> HashMap<String, VecDeq
                         entry.or_default().push_back(start..end);
                         (Scan::Data, end)
                     } else if letter(rest) {
-                        let name = rest.bytes().take_while(u8::is_ascii_alphanumeric).count();
+                        let name = rest.bytes().take_while(named).count();
                         let tag = rest[..name].to_ascii_lowercase();
                         let raw = RAW_ELEMENTS.iter().copied().find(|raw| *raw == tag);
                         (Scan::Tag(raw, None, false), start + 1 + name)
@@ -231,13 +232,16 @@ fn comment_tokens(source: &str, html: &[Range<usize>]) -> HashMap<String, VecDeq
                     (next, at + 1)
                 }
                 Scan::Raw(name) => {
-                    let text = source[at..range.end].to_ascii_lowercase();
-                    match text.find(&format!("</{name}")) {
-                        Some(offset) => {
-                            (Scan::Tag(None, None, false), at + offset + 2 + name.len())
-                        }
-                        None => (scan, range.end),
-                    }
+                    let end = source[at..range.end]
+                        .match_indices("</")
+                        .find_map(|(offset, _)| {
+                            let from = at + offset + 2;
+                            let after = from + name.len();
+                            let word = source.get(from..after)?;
+                            let closed = !source.as_bytes().get(after).is_some_and(named);
+                            (word.eq_ignore_ascii_case(name) && closed).then_some(after)
+                        });
+                    end.map_or((scan, range.end), |end| (Scan::Tag(None, None, false), end))
                 }
             };
         }
@@ -630,6 +634,8 @@ mod tests {
             "<p>Visible.</p>\n\n<!-- A note. --!>\n",
             "<p title=\"<!-- A note. -->\">Visible.</p>\n\n<!-- A note. -->\n",
             "<script>let a = '<!-- A note. -->';</script>\n\n<!-- A note. -->\n",
+            "<script>let a = '</scripture><!-- A note. -->';</script>\n\n<!-- A note. -->\n",
+            "<p>Visible.</p>\n\n<title-card><!-- A note. --></title-card>\n",
             "<p>Visible.</p>\n\n<!-- A note.\n",
             "<p>Visible.</p>\n\n<?note?>\n",
             "<p>Visible.</p>\n\n<!note>\n",
@@ -642,6 +648,8 @@ mod tests {
         }
         let repeated = "<!-- A note. -->\n\n".repeat(2000);
         assert_eq!(layout_findings("fixture.md", &repeated)?.len(), 2000);
+        let scripts = "<script></script>".repeat(20_000) + "\n\n<!-- A note. -->\n";
+        assert_eq!(layout_findings("fixture.md", &scripts)?[0].line, 3);
         for source in [
             "<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->\n",
             "<!-- SPDX-FileCopyrightText: 2026 Example contributors -->\n",
