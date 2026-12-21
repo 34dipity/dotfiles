@@ -428,6 +428,7 @@ pub struct Input {
     pub lines: Vec<usize>,
     preserve_layout: bool,
     baseline_prose: String,
+    added_comments: Option<Vec<Finding>>,
 }
 
 impl Input {
@@ -440,6 +441,7 @@ impl Input {
             markdown_document,
             preserve_layout: false,
             baseline_prose: String::new(),
+            added_comments: None,
         }
     }
 
@@ -1042,8 +1044,34 @@ fn authored_paragraphs(mut current: Input, baseline: &str) -> Input {
     current
 }
 
+/// The hidden comments an edit adds, classified in the whole document so a reduced fragment never moves one into a literal block.
+fn added_comments(path: &str, original: &str, current: &str) -> Option<Vec<Finding>> {
+    let comments = |text| {
+        house::layout_findings(path, text).ok().map(|items| {
+            items
+                .into_iter()
+                .filter(|item| item.rule == house::HIDDEN_COMMENT)
+                .collect::<Vec<_>>()
+        })
+    };
+    let mut kept = comments(original)?;
+    let whole = Input::new(path, current, true);
+    let added = comments(current)?
+        .into_iter()
+        .filter(|item| unkept(&mut kept, &item.excerpt))
+        .map(|item| whole.finding(item.line, item.column, &item.rule, &item.message));
+    Some(added.collect())
+}
+
+/// Whether a comment is new, consuming the matching kept comment otherwise.
+fn unkept(kept: &mut Vec<copyedit::Diagnostic>, excerpt: &str) -> bool {
+    let index = kept.iter().position(|item| item.excerpt == excerpt);
+    index.map(|index| kept.swap_remove(index)).is_none()
+}
+
 fn upstream_document(root: &Path, path: &str, original: &str, current: &str) -> Result<Input> {
     let mut input = authored_paragraphs(Input::new(path, current, true), original);
+    input.added_comments = added_comments(path, original, current);
     match fs::read_to_string(root.join(".ocomment.toml")) {
         Ok(text) => {
             let config: toml::Value = toml::from_str(&text)?;
@@ -1261,6 +1289,7 @@ pub fn scanned_comments(jsonl: &str) -> Result<Vec<Input>> {
                 lines,
                 preserve_layout: false,
                 baseline_prose: String::new(),
+                added_comments: None,
             });
         }
     }
@@ -1289,14 +1318,19 @@ pub fn check_inputs(bundle: &Bundle, inputs: &[Input]) -> Result<Vec<Finding>> {
 }
 
 fn house_findings(bundle: &Bundle, input: &Input) -> Result<Vec<Finding>> {
-    let inherited = house::layout_findings(&input.path, &input.baseline_prose)?
-        .into_iter()
-        .map(|item| item.rule)
+    let mut kept = house::layout_findings(&input.path, &input.baseline_prose)?;
+    let inherited = kept
+        .iter()
+        .map(|item| item.rule.clone())
         .collect::<BTreeSet<_>>();
+    kept.retain(|item| item.rule == house::HIDDEN_COMMENT);
     Ok(
         house::check(&input.path, &input.text, || Ok(bundle.clone()))?
             .into_iter()
             .filter(|item| {
+                if item.rule == house::HIDDEN_COMMENT {
+                    return input.added_comments.is_none() && unkept(&mut kept, &item.excerpt);
+                }
                 if !inherited.contains(&item.rule) {
                     return true;
                 }
@@ -1309,15 +1343,12 @@ fn house_findings(bundle: &Bundle, input: &Input) -> Result<Vec<Finding>> {
                 }
             })
             .map(|item| input.finding(item.line, item.column, &item.rule, &item.message))
+            .chain(input.added_comments.iter().flatten().cloned())
             .collect(),
     )
 }
 
 fn markdown_layout_count(text: &str, rule: &str) -> Option<usize> {
-    if rule == house::HIDDEN_COMMENT {
-        let findings = house::layout_findings("", text).ok()?;
-        return Some(findings.iter().filter(|item| item.rule == rule).count());
-    }
     let mut count = 0;
     let mut quotes = 0_usize;
     let mut metadata = false;
