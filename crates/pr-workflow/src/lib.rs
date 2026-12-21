@@ -67,8 +67,8 @@ pub use rules::{pr_ready_rules, pr_rules, wip_rules};
 use crate::pr_ready_rules::{Action as Move, Report, Settlement, State, Workflow};
 use crate::pr_rules::{
     Blocker, Checks, Dependency, DependencySkip, Effect, Exclusion, IssueGate, Lifecycle,
-    MergeState, Operation, PathMerge, Step, Stop, api_quota_available, dependency, dependency_skip,
-    head_checks, issue_gate, merge_step, plan,
+    MergeState, Operation, PathMerge, Step, Stop, api_quota_available, conflict_merge, dependency,
+    dependency_skip, head_checks, issue_gate, merge_step, plan,
 };
 use crate::refusal::{Refusal, command};
 use crate::tool::Tool;
@@ -3313,16 +3313,35 @@ fn merge_stack(
 
 const GIT_MERGE_CONFLICT: i32 = 1;
 
-fn merge_heads(head: &str, other: &str) -> Result<PathMerge> {
+/// Merges two heads and ignores conflicts that `other` already has with `trunk` in paths `head` never changed.
+fn merge_heads(
+    trunk: &str,
+    head: &str,
+    other: &str,
+    changed: &BTreeSet<String>,
+) -> Result<(PathMerge, Vec<String>)> {
+    let Some(conflicts) = conflicted_paths(head, other)? else {
+        return Ok((PathMerge::Clean, Vec::new()));
+    };
+    let inherited = conflicted_paths(trunk, other)?.unwrap_or_default();
+    let changed: Vec<String> = changed.iter().cloned().collect();
+    Ok((conflict_merge(&conflicts, &inherited, &changed), conflicts))
+}
+
+/// The paths where merging `other` into `head` conflicts, or `None` for a clean merge.
+fn conflicted_paths(head: &str, other: &str) -> Result<Option<Vec<String>>> {
     let output = Tool::Git
         .command()
-        .args(["merge-tree", "--write-tree", head, other])
+        .args(["merge-tree", "--write-tree", "--name-only", "--no-messages"])
+        .args([head, other])
         .output()
         .context("start git merge-tree")?;
     if output.status.success() {
-        Ok(PathMerge::Clean)
+        Ok(None)
     } else if output.status.code() == Some(GIT_MERGE_CONFLICT) {
-        Ok(PathMerge::Conflict)
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let paths = stdout.lines().skip(1).filter(|line| !line.is_empty());
+        Ok(Some(paths.map(str::to_owned).collect()))
     } else {
         bail!(
             "git merge-tree --write-tree {head} {other} failed with {}: {}",
@@ -3376,7 +3395,7 @@ fn refuse_dependent(
     if others.is_empty() {
         return Ok(());
     }
-    let trunk = if let Some(base) = base {
+    let branch = if let Some(base) = base {
         base.to_owned()
     } else {
         let repository: Repository = github.read(&format!("repos/{}", target.repo))?;
@@ -3385,7 +3404,7 @@ fn refuse_dependent(
             .context("GitHub reported no default branch")?
     };
     git_output(&["fetch", "--quiet", "origin"])?;
-    let trunk = format!("refs/remotes/origin/{trunk}");
+    let trunk = format!("refs/remotes/origin/{branch}");
     let remote_head = format!("refs/remotes/origin/{head}");
     let tip = if git_output(&["rev-parse", "--verify", "--quiet", &remote_head]).is_ok() {
         remote_head
@@ -3406,12 +3425,17 @@ fn refuse_dependent(
         let theirs = format!("refs/remotes/origin/{}", other.head_ref_name);
         let shared_commits = !own_commits.is_disjoint(&commits(&theirs)?);
         let shared_paths = !own_paths.is_disjoint(&paths(&theirs)?);
-        let merge = if shared_paths {
-            merge_heads(&tip, &theirs)?
+        let (merge, conflicts) = if shared_paths {
+            merge_heads(&trunk, &tip, &theirs, &own_paths)?
         } else {
-            PathMerge::Disjoint
+            (PathMerge::Disjoint, Vec::new())
         };
         let Some(found) = dependency(shared_commits, merge) else {
+            if merge == PathMerge::InheritedConflict {
+                let pr = format!("#{} ({})", other.number, other.head_ref_name);
+                let paths = conflicts.join(", ");
+                println!("ignored {pr}: it already conflicts with {branch} in {paths}");
+            }
             continue;
         };
         if !ancestors.is_empty() {

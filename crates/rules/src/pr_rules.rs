@@ -397,6 +397,19 @@ pub enum PathMerge {
     Disjoint,
     Clean,
     Conflict,
+    InheritedConflict,
+}
+
+/// Classifies two heads whose merge conflicts in `conflicts`.
+/// A path counts unless the trunk already conflicts there with the other head and the branch never changed it.
+#[must_use]
+pub fn conflict_merge<T: PartialEq>(conflicts: &[T], trunk: &[T], changed: &[T]) -> PathMerge {
+    let inherited = |path: &T| trunk.contains(path) && !changed.contains(path);
+    if !conflicts.is_empty() && conflicts.iter().all(inherited) {
+        PathMerge::InheritedConflict
+    } else {
+        PathMerge::Conflict
+    }
 }
 
 /// Why a new branch must open on another open PR's branch.
@@ -776,6 +789,25 @@ mod proofs {
             head == HeadChecks::Success,
             failed == 0 && total != 0 && unfinished == 0
         );
+    }
+
+    #[cfg(kani)]
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn only_conflicts_the_trunk_already_has_in_unchanged_paths_are_inherited() {
+        let paths: [[u8; 2]; 3] = kani::any();
+        let lengths: [usize; 3] = kani::any();
+        kani::assume(lengths.iter().all(|length| *length <= 2));
+        let [conflicts, trunk, changed] = core::array::from_fn(|set| &paths[set][..lengths[set]]);
+        let counted = conflicts
+            .iter()
+            .any(|path| !trunk.contains(path) || changed.contains(path));
+        let merge = conflict_merge(conflicts, trunk, changed);
+        let inherited = !conflicts.is_empty() && !counted;
+        assert_eq!(merge == PathMerge::InheritedConflict, inherited);
+        assert_eq!(merge == PathMerge::Conflict, !inherited);
+        kani::cover!(merge == PathMerge::InheritedConflict);
+        kani::cover!(merge == PathMerge::Conflict);
     }
 
     /// The flag decisions admit exactly what their rules name.

@@ -8576,6 +8576,44 @@ fn dependency_check_refuses_conflicting_ordinary_prs() -> Result<()> {
 }
 
 #[test]
+fn dependency_check_ignores_a_conflict_that_the_other_head_already_has_with_the_trunk() -> Result<()>
+{
+    let (fixture, checkout) = dependency_fixture()?;
+    let scope = fixture.directory.path();
+    let commit = |branch: &str, from: &str, file: &str, contents: &str| -> Result<()> {
+        scoped_git(&checkout, scope, &["checkout", "-q", "-B", branch, from]);
+        fs::write(checkout.join(file), contents)?;
+        scoped_git(&checkout, scope, &["commit", "-q", "-am", branch]);
+        scoped_git(&checkout, scope, &["push", "-q", "../remote.git", branch]);
+        Ok(())
+    };
+    commit("stale", "main", "README", "stale")?;
+    commit(
+        "stale",
+        "stale",
+        "shared.txt",
+        "stale\n1\n2\n3\n4\n5\nend\n",
+    )?;
+    commit("main", "main", "README", "moved")?;
+    commit(
+        "fresh",
+        "main",
+        "shared.txt",
+        "start\n1\n2\n3\n4\n5\nfresh\n",
+    )?;
+    let refspec = "+refs/heads/*:refs/remotes/origin/*";
+    scoped_git(&checkout, scope, &["fetch", "-q", "../remote.git", refspec]);
+    let open = r#"[{"number":5,"headRefName":"stale","baseRefName":"main","author":{"login":"contributor"},"mergeable":"MERGEABLE"}]"#;
+    let output = create_among_open_prs(&fixture, &checkout, "fresh", open)?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("ignored #5 (stale): it already conflicts with main in README\n"));
+    assert!(fixture.log()?.contains("\ncreate\n"));
+    Ok(())
+}
+
+#[test]
 fn a_stack_member_keeps_dependency_checks_for_prs_outside_its_parent_chain() -> Result<()> {
     let (fixture, checkout) = dependency_fixture()?;
     let scope = fixture.directory.path();
