@@ -152,7 +152,7 @@ fn machine_comment(contents: &str) -> bool {
     !line.contains(['\n', '\r']) && (is_directive(line.as_bytes()) || tagged)
 }
 
-/// The source span of each hidden note, which pairs every parsed comment with the next occurrence of its text in the HTML events.
+/// The source span of each hidden note, which pairs every parsed comment with the next comment of the same contents in the HTML events.
 /// The parse visits comments in reverse document order, and each span covers the whole comment so an edit baseline can match it by its text.
 fn comment_spans(
     source: &str,
@@ -160,36 +160,49 @@ fn comment_spans(
     comments: &[(String, bool)],
     fallback: Range<usize>,
 ) -> Vec<Range<usize>> {
-    const OPEN: &str = "<!--";
-    const CLOSE: &str = "-->";
-    let mut occurrences = HashMap::<&str, VecDeque<usize>>::new();
+    let mut occurrences = HashMap::<String, VecDeque<Range<usize>>>::new();
     let mut cursor = 0;
     for range in html {
         let mut at = range.start.max(cursor);
         while let Some(offset) = source.get(at..range.end).and_then(|text| text.find(OPEN)) {
             let start = at + offset;
-            let Some(length) = source[start + OPEN.len()..].find(CLOSE) else {
+            let Some((contents, end)) = comment_end(source, start + OPEN.len()) else {
                 break;
             };
-            cursor = start + OPEN.len() + length + CLOSE.len();
-            occurrences
-                .entry(&source[start..cursor])
-                .or_default()
-                .push_back(start);
+            let entry = occurrences.entry(parsed_newlines(contents));
+            entry.or_default().push_back(start..end);
+            cursor = end;
             at = cursor;
         }
     }
     let mut spans: Vec<_> = (comments.iter().rev())
         .filter_map(|(contents, note)| {
-            let marker = format!("{OPEN}{contents}{CLOSE}");
-            let start = occurrences
-                .get_mut(marker.as_str())
-                .and_then(VecDeque::pop_front);
-            note.then(|| start.map_or(fallback.clone(), |start| start..start + marker.len()))
+            let span = occurrences.get_mut(contents).and_then(VecDeque::pop_front);
+            note.then(|| span.unwrap_or_else(|| fallback.clone()))
         })
         .collect();
     spans.sort_unstable_by_key(|span| span.start);
     spans
+}
+
+const OPEN: &str = "<!--";
+
+/// The contents and end offset of the comment whose contents begin at `from`, with the abrupt and bang endings that the HTML tokenizer accepts.
+fn comment_end(source: &str, from: usize) -> Option<(&str, usize)> {
+    let rest = source.get(from..)?;
+    if let Some(abrupt) = ["->", ">"].iter().find(|close| rest.starts_with(**close)) {
+        return Some(("", from + abrupt.len()));
+    }
+    let (length, close) = ["-->", "--!>"]
+        .iter()
+        .filter_map(|close| rest.find(close).map(|length| (length, close.len())))
+        .min()?;
+    Some((&rest[..length], from + length + close))
+}
+
+/// The text as the HTML parser reads it, after its input stream turns each carriage return into a line feed.
+fn parsed_newlines(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 #[derive(Debug, Deserialize)]
@@ -523,6 +536,8 @@ mod tests {
         for source in [
             "<blockquote><!-- A note. --></blockquote>\n\n<!-- A note. -->\n",
             "> <!-- A note. -->\n\n<!-- A note. -->\n",
+            "<p>Visible.</p>\r\n\r\n<!--\r\nA note\r\n-->\r\n",
+            "<p>Visible.</p>\n\n<!-- A note. --!>\n",
         ] {
             let lines: Vec<_> = layout_findings("fixture.md", source)?
                 .into_iter()
