@@ -161,21 +161,7 @@ fn comment_spans(
     comments: &[(String, bool)],
     fallback: Range<usize>,
 ) -> Vec<Range<usize>> {
-    let mut occurrences = HashMap::<String, VecDeque<Range<usize>>>::new();
-    let mut cursor = 0;
-    'scan: for range in html {
-        let mut at = range.start.max(cursor);
-        while let Some(offset) = source.get(at..range.end).and_then(|text| text.find(OPEN)) {
-            let start = at + offset;
-            let Some((contents, end)) = comment_end(source, start + OPEN.len()) else {
-                break 'scan;
-            };
-            let entry = occurrences.entry(parsed_newlines(contents));
-            entry.or_default().push_back(start..end);
-            cursor = end;
-            at = cursor;
-        }
-    }
+    let mut occurrences = comment_tokens(source, html);
     let mut spans: Vec<_> = (comments.iter().rev())
         .filter_map(|(contents, note)| {
             let span = occurrences.get_mut(contents).and_then(VecDeque::pop_front);
@@ -188,27 +174,98 @@ fn comment_spans(
 
 const OPEN: &str = "<!--";
 const DASHES: &str = "--";
+const RAW_ELEMENTS: &[&str] = &[
+    "script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript",
+];
 
-/// The contents and end offset of the comment whose contents begin at `from`, with the abrupt and bang endings that the HTML tokenizer accepts.
+/// The tokenizer state that HTML events share.
+/// A tag holds the raw text element it opens, its open quote, and whether an attribute value comes next.
+#[derive(Clone, Copy)]
+enum Scan {
+    Data,
+    Tag(Option<&'static str>, Option<u8>, bool),
+    Raw(&'static str),
+}
+
+/// The comments that the HTML tokenizer reads in the HTML events, keyed by their parsed contents with their source spans in order.
+/// The scan follows tags, quoted attribute values, and raw text elements, so a marker inside them opens no comment.
+fn comment_tokens(source: &str, html: &[Range<usize>]) -> HashMap<String, VecDeque<Range<usize>>> {
+    let mut tokens = HashMap::<String, VecDeque<Range<usize>>>::new();
+    let (mut scan, mut cursor) = (Scan::Data, 0);
+    for range in html {
+        let mut at = range.start.max(cursor);
+        while at < range.end {
+            (scan, at) = match scan {
+                Scan::Data => {
+                    let Some(offset) = source[at..range.end].find('<') else {
+                        break;
+                    };
+                    let start = at + offset;
+                    let rest = &source[start + 1..];
+                    let letter = |text: &str| text.starts_with(|c: char| c.is_ascii_alphabetic());
+                    if rest.starts_with("!--") {
+                        let (contents, end) = comment_end(source, start + OPEN.len());
+                        let entry = tokens.entry(parsed_newlines(contents));
+                        entry.or_default().push_back(start..end);
+                        (Scan::Data, end)
+                    } else if letter(rest) {
+                        let name = rest.bytes().take_while(u8::is_ascii_alphanumeric).count();
+                        let tag = rest[..name].to_ascii_lowercase();
+                        let raw = RAW_ELEMENTS.iter().copied().find(|raw| *raw == tag);
+                        (Scan::Tag(raw, None, false), start + 1 + name)
+                    } else if rest.strip_prefix('/').is_some_and(letter) {
+                        (Scan::Tag(None, None, false), start + 2)
+                    } else {
+                        (Scan::Data, start + 1)
+                    }
+                }
+                Scan::Tag(raw, quote, value) => {
+                    let byte = source.as_bytes()[at];
+                    let equals = byte == b'=' || (value && byte.is_ascii_whitespace());
+                    let next = match (quote, byte) {
+                        (Some(open), _) => Scan::Tag(raw, (byte != open).then_some(open), false),
+                        (None, b'>') => raw.map_or(Scan::Data, Scan::Raw),
+                        (None, b'"' | b'\'') if value => Scan::Tag(raw, Some(byte), false),
+                        (None, _) => Scan::Tag(raw, None, equals),
+                    };
+                    (next, at + 1)
+                }
+                Scan::Raw(name) => {
+                    let text = source[at..range.end].to_ascii_lowercase();
+                    match text.find(&format!("</{name}")) {
+                        Some(offset) => {
+                            (Scan::Tag(None, None, false), at + offset + 2 + name.len())
+                        }
+                        None => (scan, range.end),
+                    }
+                }
+            };
+        }
+        cursor = cursor.max(at);
+    }
+    tokens
+}
+
+/// The contents and end offset of the comment whose contents begin at `from`, with the abrupt, bang, and end-of-file endings that the HTML tokenizer accepts.
 /// One forward scan stops at the first accepted ending, so a document of many comments costs one pass.
-fn comment_end(source: &str, from: usize) -> Option<(&str, usize)> {
-    let rest = source.get(from..)?;
+fn comment_end(source: &str, from: usize) -> (&str, usize) {
+    let rest = &source[from..];
     if let Some(abrupt) = ["->", ">"].iter().find(|close| rest.starts_with(**close)) {
-        return Some(("", from + abrupt.len()));
+        return ("", from + abrupt.len());
     }
     let mut at = 0;
-    while let Some(offset) = rest.get(at..)?.find(DASHES) {
+    while let Some(offset) = rest[at..].find(DASHES) {
         let dashes = at + offset;
         let after = dashes + DASHES.len();
         if let Some(close) = [">", "!>"]
             .iter()
             .find(|close| rest[after..].starts_with(**close))
         {
-            return Some((&rest[..dashes], from + after + close.len()));
+            return (&rest[..dashes], from + after + close.len());
         }
         at = dashes + 1;
     }
-    None
+    (rest, source.len())
 }
 
 /// The text as the HTML parser reads it, after its input stream turns each carriage return into a line feed.
@@ -551,6 +608,9 @@ mod tests {
             "> <!-- A note. -->\n\n<!-- A note. -->\n",
             "<p>Visible.</p>\r\n\r\n<!--\r\nA note\r\n-->\r\n",
             "<p>Visible.</p>\n\n<!-- A note. --!>\n",
+            "<p title=\"<!-- A note. -->\">Visible.</p>\n\n<!-- A note. -->\n",
+            "<script>let a = '<!-- A note. -->';</script>\n\n<!-- A note. -->\n",
+            "<p>Visible.</p>\n\n<!-- A note.\n",
         ] {
             let lines: Vec<_> = layout_findings("fixture.md", source)?
                 .into_iter()
