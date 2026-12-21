@@ -8575,9 +8575,11 @@ fn dependency_check_refuses_conflicting_ordinary_prs() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn dependency_check_ignores_a_conflict_that_the_other_head_already_has_with_the_trunk() -> Result<()>
-{
+const STALE_PR: &str = r#"[{"number":5,"headRefName":"stale","baseRefName":"main","author":{"login":"contributor"},"mergeable":"MERGEABLE"}]"#;
+
+/// Opens `stale` on the old main and moves main, so `stale` already conflicts with main in `README`.
+/// The branch `fresh` then starts on the moved main with one edit.
+fn inherited_conflict(file: &str, contents: &str) -> Result<(Fixture, PathBuf)> {
     let (fixture, checkout) = dependency_fixture()?;
     let scope = fixture.directory.path();
     let commit = |branch: &str, from: &str, file: &str, contents: &str| -> Result<()> {
@@ -8595,21 +8597,41 @@ fn dependency_check_ignores_a_conflict_that_the_other_head_already_has_with_the_
         "stale\n1\n2\n3\n4\n5\nend\n",
     )?;
     commit("main", "main", "README", "moved")?;
-    commit(
-        "fresh",
-        "main",
-        "shared.txt",
-        "start\n1\n2\n3\n4\n5\nfresh\n",
-    )?;
+    commit("fresh", "main", file, contents)?;
     let refspec = "+refs/heads/*:refs/remotes/origin/*";
     scoped_git(&checkout, scope, &["fetch", "-q", "../remote.git", refspec]);
-    let open = r#"[{"number":5,"headRefName":"stale","baseRefName":"main","author":{"login":"contributor"},"mergeable":"MERGEABLE"}]"#;
-    let output = create_among_open_prs(&fixture, &checkout, "fresh", open)?;
+    Ok((fixture, checkout))
+}
+
+#[test]
+fn dependency_check_ignores_a_conflict_that_the_other_head_already_has_with_the_trunk() -> Result<()>
+{
+    let (fixture, checkout) = inherited_conflict("shared.txt", "start\n1\n2\n3\n4\n5\nfresh\n")?;
+    let output = create_among_open_prs(&fixture, &checkout, "fresh", STALE_PR)?;
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "{stderr}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("ignored #5 (stale): it already conflicts with main in README\n"));
     assert!(fixture.log()?.contains("\ncreate\n"));
+    Ok(())
+}
+
+#[test]
+fn dependency_check_refuses_conflicts_beyond_the_one_the_other_head_has_with_the_trunk()
+-> Result<()> {
+    for (file, contents) in [
+        ("shared.txt", "fresh\n1\n2\n3\n4\n5\nend\n"),
+        ("README", "fresh"),
+    ] {
+        let (fixture, checkout) = inherited_conflict(file, contents)?;
+        let output = create_among_open_prs(&fixture, &checkout, "fresh", STALE_PR)?;
+        let record = refusal(&output);
+        assert_eq!(record["rule"], "pr.dependency", "{file}");
+        let next = record["next"].as_str().unwrap();
+        assert!(next.ends_with("--head fresh --base stale"), "{next}");
+        assert!(!String::from_utf8_lossy(&output.stdout).contains("ignored"));
+        assert!(!fixture.log()?.contains("\ncreate\n"));
+    }
     Ok(())
 }
 
