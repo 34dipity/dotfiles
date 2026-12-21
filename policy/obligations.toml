@@ -2445,6 +2445,22 @@ fn reject_requiring_a_stack_for_a_clean_merge() {
     assert!(production::dependency(false, production::PathMerge::Clean).is_some());
 }
 #[kani::proof]
+fn reject_requiring_a_stack_for_an_inherited_conflict() {
+    assert!(production::dependency(false, production::PathMerge::InheritedConflict).is_some());
+}
+#[kani::proof]
+fn reject_ignoring_a_conflict_outside_the_trunk_conflict() {
+    assert!(production::conflict_merge(&[1u8, 2], &[1], &[]) == production::PathMerge::InheritedConflict);
+}
+#[kani::proof]
+fn reject_ignoring_a_trunk_conflict_in_a_changed_path() {
+    assert!(production::conflict_merge(&[1u8], &[1], &[1]) == production::PathMerge::InheritedConflict);
+}
+#[kani::proof]
+fn reject_ignoring_a_conflict_without_listed_paths() {
+    assert!(production::conflict_merge::<u8>(&[], &[1], &[]) == production::PathMerge::InheritedConflict);
+}
+#[kani::proof]
 fn reject_checking_an_app_authored_pr_for_dependencies() {
     assert!(production::dependency_skip("app/p4suta-release-plz", None, false, None).is_none());
 }
