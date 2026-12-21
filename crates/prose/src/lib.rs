@@ -16,7 +16,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -51,6 +51,8 @@ const DATE_SEPARATORS: [usize; 2] = [4, 7];
 const OCOMMENT_FINDINGS: i32 = 1;
 /// A remote with a one-letter authority names a Windows drive letter, not an SSH host.
 const MIN_SSH_AUTHORITY: usize = 2;
+/// A hidden comment's finding shows at most this many characters of the comment, so a long comment keeps a short finding.
+const SHOWN_COMMENT_CHARACTERS: usize = 120;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum Channel {
@@ -451,6 +453,28 @@ impl Input {
             .lines()
             .nth(line.saturating_sub(1))
             .unwrap_or_default();
+        self.located(line, column, rule, message, sentence_at(source, column))
+    }
+
+    /// The finding for a hidden comment, which shows the start of the comment on one line and reads no other source line.
+    fn comment_finding(&self, item: &copyedit::Diagnostic) -> Finding {
+        let start: String = item
+            .excerpt
+            .chars()
+            .take(SHOWN_COMMENT_CHARACTERS)
+            .collect();
+        let shown = start.split_whitespace().collect::<Vec<_>>().join(" ");
+        self.located(item.line, item.column, &item.rule, &item.message, shown)
+    }
+
+    fn located(
+        &self,
+        line: usize,
+        column: usize,
+        rule: &str,
+        message: &str,
+        sentence: String,
+    ) -> Finding {
         Finding {
             path: self.path.clone(),
             line: self
@@ -461,7 +485,7 @@ impl Input {
             column,
             rule: rule.to_owned(),
             message: message.to_owned(),
-            sentence: sentence_at(source, column),
+            sentence,
         }
     }
 }
@@ -1054,19 +1078,33 @@ fn added_comments(path: &str, original: &str, current: &str) -> Option<Vec<Findi
                 .collect::<Vec<_>>()
         })
     };
-    let mut kept = comments(original)?;
+    let mut kept = kept_comments(comments(original)?);
     let whole = Input::new(path, current, true);
     let added = comments(current)?
         .into_iter()
         .filter(|item| unkept(&mut kept, &item.excerpt))
-        .map(|item| whole.finding(item.line, item.column, &item.rule, &item.message));
+        .map(|item| whole.comment_finding(&item));
     Some(added.collect())
 }
 
+/// The count of each kept hidden comment by its text, so matching a current comment costs one lookup.
+fn kept_comments(items: Vec<copyedit::Diagnostic>) -> HashMap<String, usize> {
+    let mut kept = HashMap::new();
+    for item in items {
+        if item.rule == house::HIDDEN_COMMENT {
+            *kept.entry(item.excerpt).or_default() += 1;
+        }
+    }
+    kept
+}
+
 /// Whether a comment is new, consuming the matching kept comment otherwise.
-fn unkept(kept: &mut Vec<copyedit::Diagnostic>, excerpt: &str) -> bool {
-    let index = kept.iter().position(|item| item.excerpt == excerpt);
-    index.map(|index| kept.swap_remove(index)).is_none()
+fn unkept(kept: &mut HashMap<String, usize>, excerpt: &str) -> bool {
+    let Some(count) = kept.get_mut(excerpt).filter(|count| **count > 0) else {
+        return true;
+    };
+    *count -= 1;
+    false
 }
 
 fn upstream_document(root: &Path, path: &str, original: &str, current: &str) -> Result<Input> {
@@ -1318,12 +1356,12 @@ pub fn check_inputs(bundle: &Bundle, inputs: &[Input]) -> Result<Vec<Finding>> {
 }
 
 fn house_findings(bundle: &Bundle, input: &Input) -> Result<Vec<Finding>> {
-    let mut kept = house::layout_findings(&input.path, &input.baseline_prose)?;
-    let inherited = kept
+    let baseline = house::layout_findings(&input.path, &input.baseline_prose)?;
+    let inherited = baseline
         .iter()
         .map(|item| item.rule.clone())
         .collect::<BTreeSet<_>>();
-    kept.retain(|item| item.rule == house::HIDDEN_COMMENT);
+    let mut kept = kept_comments(baseline);
     Ok(
         house::check(&input.path, &input.text, || Ok(bundle.clone()))?
             .into_iter()
@@ -1342,7 +1380,10 @@ fn house_findings(bundle: &Bundle, input: &Input) -> Result<Vec<Finding>> {
                     _ => true,
                 }
             })
-            .map(|item| input.finding(item.line, item.column, &item.rule, &item.message))
+            .map(|item| match item.rule.as_str() {
+                house::HIDDEN_COMMENT => input.comment_finding(&item),
+                _ => input.finding(item.line, item.column, &item.rule, &item.message),
+            })
             .chain(input.added_comments.iter().flatten().cloned())
             .collect(),
     )

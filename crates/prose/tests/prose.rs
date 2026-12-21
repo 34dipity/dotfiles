@@ -636,14 +636,14 @@ fn editing_upstream_lists_tables_and_comments_preserves_shape_and_rejects_growth
         root.path(),
         "guide.md",
         b"<pre>\nbefore\n\n</pre>\n\nText.\n",
-        b"<pre>\nafter\n\n</pre>\n\n<!-- A new note. -->\n\nText.\n",
+        b"<pre>\nafter\n\n</pre>\n\n<!--\nA new note.\n-->\n\nText.\n",
     )?;
     let lines: Vec<_> = prose::check_inputs(&source()?, &after_block)?
         .into_iter()
         .filter(|finding| finding.rule == "House.HiddenComment")
-        .map(|finding| finding.line)
+        .map(|finding| (finding.line, finding.sentence))
         .collect();
-    assert_eq!(lines, [6]);
+    assert_eq!(lines, [(6, "<!-- A new note. -->".to_owned())]);
     Ok(())
 }
 
