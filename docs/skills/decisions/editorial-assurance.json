@@ -1,7 +1,7 @@
 {
-  "revision": "75e716d06ad9f9252c7d4edc73d669f961ada489463fc74c1a4816b6a823d715",
+  "revision": "5c50965e3e76b48b3f1910e923b04e29c2348b7b40b36d29901519d54df29dd6",
   "outcome": "implemented",
-  "reason": "Choose product copy and operational notes from reader tasks, preserving exact UI labels in instructions, requested technical depth, and required disclosures.",
+  "reason": "Refuse notes hidden in authored HTML comments, which a rendered page omits and a raw copy exposes, while allowing one-line machine directives and SPDX tags and keeping the existing comments of an edited document.",
   "evidence": [
     "home/dot_agents/skills/editorial-assurance/SKILL.md",
     "home/dot_agents/skills/editorial-assurance/references/editorial-review.md",
