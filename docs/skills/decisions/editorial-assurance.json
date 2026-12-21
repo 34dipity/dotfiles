@@ -1,7 +1,7 @@
 {
-  "revision": "20b49fc511d7facc3bbb77cf00d5c74e5216e28acf1162a3309be46726738d41",
+  "revision": "b9863bf84e81d1500f938f2531959788c9c45a5e57fcd5037e7196733879017c",
   "outcome": "implemented",
-  "reason": "Refuse notes hidden in authored HTML comments, which a rendered page omits and a raw copy exposes, while allowing one-line machine directives and SPDX license or copyright tags with a value, refusing check bypasses, keeping the original comments of an edited registered upstream document in the repository check, and stating that a copyedit run of the current text reports every hidden note.",
+  "reason": "Refuse notes hidden in authored HTML comments, which a rendered page omits and a raw copy exposes, while allowing one-line machine directives and SPDX license or copyright tags with a value, refusing check bypasses, keeping the original comments of a registered upstream document in agent edit and staged checks, and stating that the repository document scan runs no structural pass and that a copyedit run reports every hidden note.",
   "evidence": [
     "home/dot_agents/skills/editorial-assurance/SKILL.md",
     "home/dot_agents/skills/editorial-assurance/references/editorial-review.md",
