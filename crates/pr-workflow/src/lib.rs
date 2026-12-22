@@ -3313,25 +3313,33 @@ fn merge_stack(
 
 const GIT_MERGE_CONFLICT: i32 = 1;
 
+/// The commit `reference` names now, so one dependency check reads one snapshot.
+fn commit_of(reference: &str) -> Result<String> {
+    let commit = format!("{reference}^{{commit}}");
+    Ok(git_output(&["rev-parse", "--verify", "--quiet", &commit])?
+        .trim()
+        .to_owned())
+}
+
 /// Merges two heads and ignores conflicts that `other` already has with `trunk` in paths `head` never changed.
 fn merge_heads(
-    trunk: &str,
-    head: &str,
-    other: &str,
+    root: &Path,
+    [trunk, head, other]: [&str; 3],
     changed: &BTreeSet<String>,
 ) -> Result<(PathMerge, Vec<String>)> {
-    let Some(conflicts) = conflicted_paths(head, other)? else {
+    let Some(conflicts) = conflicted_paths(root, head, other)? else {
         return Ok((PathMerge::Clean, Vec::new()));
     };
-    let inherited = conflicted_paths(trunk, other)?.unwrap_or_default();
+    let inherited = conflicted_paths(root, trunk, other)?.unwrap_or_default();
     let changed: Vec<String> = changed.iter().cloned().collect();
     Ok((conflict_merge(&conflicts, &inherited, &changed), conflicts))
 }
 
-/// The paths where merging `other` into `head` conflicts, or `None` for a clean merge.
-fn conflicted_paths(head: &str, other: &str) -> Result<Option<Vec<String>>> {
+/// The root-relative paths where merging `other` into `head` conflicts, or `None` for a clean merge.
+fn conflicted_paths(root: &Path, head: &str, other: &str) -> Result<Option<Vec<String>>> {
     let output = Tool::Git
         .command()
+        .current_dir(root)
         .args(["merge-tree", "--write-tree", "--name-only", "--no-messages"])
         .args([head, other])
         .output()
@@ -3404,29 +3412,31 @@ fn refuse_dependent(
             .context("GitHub reported no default branch")?
     };
     git_output(&["fetch", "--quiet", "origin"])?;
-    let trunk = format!("refs/remotes/origin/{branch}");
+    let root = PathBuf::from(git_output(&["rev-parse", "--show-toplevel"])?.trim());
+    let trunk = commit_of(&format!("refs/remotes/origin/{branch}"))?;
     let remote_head = format!("refs/remotes/origin/{head}");
-    let tip = if git_output(&["rev-parse", "--verify", "--quiet", &remote_head]).is_ok() {
+    let tip = commit_of(&if commit_of(&remote_head).is_ok() {
         remote_head
     } else {
         format!("refs/heads/{head}")
-    };
+    })?;
     let commits = |tip: &str| git_set(&["rev-list", &format!("{trunk}..{tip}")]);
     let paths = |tip: &str| {
         git_set(&[
             "diff",
             "--name-only",
+            "--no-relative",
             "--no-renames",
             &format!("{trunk}...{tip}"),
         ])
     };
     let (own_commits, own_paths) = (commits(&tip)?, paths(&tip)?);
     for other in others {
-        let theirs = format!("refs/remotes/origin/{}", other.head_ref_name);
+        let theirs = commit_of(&format!("refs/remotes/origin/{}", other.head_ref_name))?;
         let shared_commits = !own_commits.is_disjoint(&commits(&theirs)?);
         let shared_paths = !own_paths.is_disjoint(&paths(&theirs)?);
         let (merge, conflicts) = if shared_paths {
-            merge_heads(&trunk, &tip, &theirs, &own_paths)?
+            merge_heads(&root, [&trunk, &tip, &theirs], &own_paths)?
         } else {
             (PathMerge::Disjoint, Vec::new())
         };

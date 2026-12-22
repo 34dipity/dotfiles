@@ -445,11 +445,12 @@ fn git(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
         let bare = std::env::var_os("PWF_FIXTURE_FETCH_BARE")
             .ok_or("owned fetch bare repository missing")?;
         let current = std::env::current_dir()?.canonicalize()?;
-        if current != std::path::Path::new(&checkout).canonicalize()? {
+        let checkout = std::path::Path::new(&checkout).canonicalize()?;
+        if !current.starts_with(&checkout) {
             return Err("fixture fetch escaped its declared checkout".into());
         }
         let repository = std::path::Path::new(&bare).canonicalize()?;
-        let parent = current.parent().ok_or("fixture parent missing")?;
+        let parent = checkout.parent().ok_or("fixture parent missing")?;
         if repository.parent() != Some(parent)
             || !repository.join("HEAD").is_file()
             || !repository.join("objects").is_dir()

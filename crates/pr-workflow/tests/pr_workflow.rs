@@ -8636,6 +8636,22 @@ fn dependency_check_refuses_conflicts_beyond_the_one_the_other_head_has_with_the
 }
 
 #[test]
+fn dependency_check_compares_root_paths_from_a_subdirectory() -> Result<()> {
+    let (fixture, checkout) = inherited_conflict("README", "fresh")?;
+    let subdirectory = checkout.join("nested");
+    fs::create_dir(&subdirectory)?;
+    let output = create_among_open_prs_command(&fixture, &checkout, "fresh", STALE_PR, "main")?
+        .args(["--base", "main"])
+        .current_dir(&subdirectory)
+        .output()?;
+    assert!(!output.status.success());
+    let record = refusal(&output);
+    assert_eq!(record["rule"], "pr.dependency", "{record}");
+    assert!(!fixture.log()?.contains("\ncreate\n"));
+    Ok(())
+}
+
+#[test]
 fn a_stack_member_keeps_dependency_checks_for_prs_outside_its_parent_chain() -> Result<()> {
     let (fixture, checkout) = dependency_fixture()?;
     let scope = fixture.directory.path();
