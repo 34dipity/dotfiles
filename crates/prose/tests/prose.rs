@@ -576,7 +576,7 @@ fn upstream_markdown_respects_explicit_preserved_layout_and_checks_wording() -> 
 }
 
 #[test]
-fn editing_upstream_lists_and_tables_preserves_shape_and_rejects_growth() -> Result<()> {
+fn editing_upstream_lists_tables_and_comments_preserves_shape_and_rejects_growth() -> Result<()> {
     for (original, edited, addition, rule) in [
         (
             "- Read the `before` value.\n- Keep the record.\n",
@@ -589,6 +589,12 @@ fn editing_upstream_lists_and_tables_preserves_shape_and_rejects_growth() -> Res
             "| Field | Value |\n| --- | --- |\n| Record | `after` |\n",
             "\n| Other | Value |\n| --- | --- |\n| Record | stored |\n",
             "House.Table",
+        ),
+        (
+            "Read the `before` value.\n<!-- An existing note. -->\n",
+            "Read the `after` value.\n<!-- An existing note. -->\n",
+            "\n<!-- A new note. -->\n",
+            "House.HiddenComment",
         ),
     ] {
         let root = tempfile::tempdir()?;
@@ -614,6 +620,35 @@ fn editing_upstream_lists_and_tables_preserves_shape_and_rejects_growth() -> Res
             );
         }
     }
+    let root = tempfile::tempdir()?;
+    let replaced = prose::upstream_prose_inputs(
+        root.path(),
+        "guide.md",
+        b"Read the `before` value.\n<!-- An existing note. -->\n",
+        b"Read the `after` value.\n<!-- A different note. -->\n",
+    )?;
+    assert!(
+        prose::check_inputs(&source()?, &replaced)?
+            .iter()
+            .any(|finding| finding.rule == "House.HiddenComment")
+    );
+    let after_block = prose::upstream_prose_inputs(
+        root.path(),
+        "guide.md",
+        b"<pre>\nbefore\n\n</pre>\n\nText.\n",
+        b"<pre>\nafter\n\n</pre>\n\n<!--\nA new note.\n-->\n\nText.\n",
+    )?;
+    let lines: Vec<_> = prose::check_inputs(&source()?, &after_block)?
+        .into_iter()
+        .filter(|finding| finding.rule == "House.HiddenComment")
+        .map(|finding| (finding.line, finding.sentence))
+        .collect();
+    assert_eq!(lines, [(6, "<!-- A new note. -->".to_owned())]);
+    let oversized = format!("Text.\n\n{}\n", "word ".repeat(300_000));
+    let edited = b"Text.\n\n<!-- A new note. -->\n";
+    let compared =
+        prose::upstream_prose_inputs(root.path(), "guide.md", oversized.as_bytes(), edited);
+    assert!(compared.is_err());
     Ok(())
 }
 

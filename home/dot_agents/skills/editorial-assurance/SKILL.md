@@ -18,7 +18,7 @@ Apply the relevant criteria in [editorial review](references/editorial-review.md
 Choose the representation from the reader's task and the information's relationships using [representation selection](references/representation.md).
 Choose and verify stable publication identifiers using [public article URLs](references/public-urls.md) when authoring or changing a public route.
 Use connected paragraphs for authored prose and replies, with diagrams, illustrations, or interaction where the task benefits.
-The shared house style prohibits bulleted lists, numbered lists, and tables.
+The shared house style prohibits bulleted lists, numbered lists, tables, and notes hidden in HTML comments.
 Don't use generative image models to create or edit images.
 For technical or release writing, also read [technical explanations](references/technical-explanations.md).
 Detailed technical reports must pass the `detailed-report` editorial profile and its required explanation length.

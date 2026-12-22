@@ -1,7 +1,7 @@
 {
-  "revision": "75e716d06ad9f9252c7d4edc73d669f961ada489463fc74c1a4816b6a823d715",
+  "revision": "b9863bf84e81d1500f938f2531959788c9c45a5e57fcd5037e7196733879017c",
   "outcome": "implemented",
-  "reason": "Choose product copy and operational notes from reader tasks, preserving exact UI labels in instructions, requested technical depth, and required disclosures.",
+  "reason": "Refuse notes hidden in authored HTML comments, which a rendered page omits and a raw copy exposes, while allowing one-line machine directives and SPDX license or copyright tags with a value, refusing check bypasses, keeping the original comments of a registered upstream document in agent edit and staged checks, and stating that the repository document scan runs no structural pass and that a copyedit run reports every hidden note.",
   "evidence": [
     "home/dot_agents/skills/editorial-assurance/SKILL.md",
     "home/dot_agents/skills/editorial-assurance/references/editorial-review.md",
