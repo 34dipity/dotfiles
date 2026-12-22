@@ -397,6 +397,19 @@ pub enum PathMerge {
     Disjoint,
     Clean,
     Conflict,
+    InheritedConflict,
+}
+
+/// Classifies two heads whose merge conflicts in `conflicts`.
+/// A path counts unless the trunk already conflicts there with the other head and the branch never changed it.
+#[must_use]
+pub fn conflict_merge<T: PartialEq>(conflicts: &[T], trunk: &[T], changed: &[T]) -> PathMerge {
+    let inherited = |path: &T| trunk.contains(path) && !changed.contains(path);
+    if !conflicts.is_empty() && conflicts.iter().all(inherited) {
+        PathMerge::InheritedConflict
+    } else {
+        PathMerge::Conflict
+    }
 }
 
 /// Why a new branch must open on another open PR's branch.
@@ -778,6 +791,33 @@ mod proofs {
         );
     }
 
+    /// An empty conflict list stays a conflict, and shared commits always need a stack.
+    pub fn spec_conflict_merge(conflicts: &[u8], trunk: &[u8], changed: &[u8]) {
+        let counted = conflicts
+            .iter()
+            .any(|path| !trunk.contains(path) || changed.contains(path));
+        let merge = conflict_merge(conflicts, trunk, changed);
+        let inherited = !conflicts.is_empty() && !counted;
+        assert_eq!(merge == PathMerge::InheritedConflict, inherited);
+        assert_eq!(merge == PathMerge::Conflict, !inherited);
+        assert_eq!(dependency(false, merge).is_none(), inherited);
+        assert_eq!(dependency(true, merge), Some(Dependency::Commits));
+    }
+
+    #[cfg(kani)]
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn only_conflicts_the_trunk_already_has_in_unchanged_paths_are_inherited() {
+        let paths: [[u8; 2]; 3] = kani::any();
+        let lengths: [usize; 3] = kani::any();
+        kani::assume(lengths.iter().all(|length| *length <= 2));
+        let [conflicts, trunk, changed] = core::array::from_fn(|set| &paths[set][..lengths[set]]);
+        spec_conflict_merge(conflicts, trunk, changed);
+        let merge = conflict_merge(conflicts, trunk, changed);
+        kani::cover!(merge == PathMerge::InheritedConflict);
+        kani::cover!(merge == PathMerge::Conflict);
+    }
+
     /// The flag decisions admit exactly what their rules name.
     pub fn spec_flags(first: bool, second: bool, third: bool) {
         let gate = issue_gate(first, second, third);
@@ -790,7 +830,11 @@ mod proofs {
         assert_eq!(kind == Exclusion::Owner, first && !second);
         assert_eq!(kind == Exclusion::Pause, first && second);
         let merge = if !second {
-            PathMerge::Disjoint
+            if third {
+                PathMerge::InheritedConflict
+            } else {
+                PathMerge::Disjoint
+            }
         } else if third {
             PathMerge::Clean
         } else {
@@ -991,6 +1035,8 @@ mod proofs {
         kani::cover!(!api_quota_available(remaining, reserve) & (reserve > 0));
         kani::cover!(dependency(false, PathMerge::Clean).is_none());
         kani::cover!(dependency(false, PathMerge::Conflict) == Some(Dependency::Conflict));
+        kani::cover!(dependency(false, PathMerge::InheritedConflict).is_none());
+        kani::cover!(dependency(true, PathMerge::InheritedConflict) == Some(Dependency::Commits));
     }
 
     #[cfg(kani)]
@@ -1099,6 +1145,29 @@ mod tests {
                         );
                         proofs::spec_dependency_skip(login, author_type, is_bot, mergeable);
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn only_trunk_conflicts_in_paths_the_branch_never_changed_are_inherited() {
+        for (conflicts, trunk, changed, dependent) in [
+            (&["README"][..], &["README"][..], &[][..], false),
+            (&["README", "shared.txt"], &["README"], &[], true),
+            (&["README"], &["README"], &["README"], true),
+            (&["README"], &[], &[], true),
+            (&[], &["README"], &[], true),
+        ] {
+            let merge = conflict_merge(conflicts, trunk, changed);
+            assert_eq!(dependency(false, merge).is_some(), dependent);
+            assert_eq!(dependency(true, merge), Some(Dependency::Commits));
+        }
+        let sets: [&[u8]; 6] = [&[], &[0], &[1], &[0, 1], &[1, 0], &[0, 0]];
+        for conflicts in sets {
+            for trunk in sets {
+                for changed in sets {
+                    proofs::spec_conflict_merge(conflicts, trunk, changed);
                 }
             }
         }
