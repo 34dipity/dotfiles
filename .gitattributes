@@ -7,6 +7,8 @@ xtask/tests/fixtures/njutest/*.json -text
 # A fuzzer reads each corpus entry byte for byte, so no conversion or text check may change it.
 fuzz/corpus/** binary
 xtask/proofs/fuzz-fixture/corpus/** binary
+# fcitx5 ends its profile with a blank line, and the source keeps the bytes fcitx5 writes.
+home/dot_config/private_fcitx5/private_profile whitespace=-blank-at-eof
 # The profile snapshot command writes every manifest.
 xtask/tests/snapshots/** linguist-generated
 specs/manifest_instance.als linguist-generated
