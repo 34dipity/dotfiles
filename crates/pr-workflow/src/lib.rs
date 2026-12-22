@@ -9,6 +9,7 @@ mod figure_migration;
 mod link_issue;
 mod local;
 mod merge;
+mod merge_tree;
 mod review_policy;
 mod screenshot;
 mod work;
@@ -3340,16 +3341,16 @@ fn conflicted_paths(root: &Path, head: &str, other: &str) -> Result<Option<Vec<S
     let output = Tool::Git
         .command()
         .current_dir(root)
-        .args(["merge-tree", "--write-tree", "--name-only", "--no-messages"])
+        .args(["merge-tree", "--write-tree", "--name-only", "-z"])
         .args([head, other])
         .output()
         .context("start git merge-tree")?;
     if output.status.success() {
         Ok(None)
     } else if output.status.code() == Some(GIT_MERGE_CONFLICT) {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let paths = stdout.lines().skip(1).filter(|line| !line.is_empty());
-        Ok(Some(paths.map(str::to_owned).collect()))
+        Ok(Some(merge_tree::conflicts(&String::from_utf8_lossy(
+            &output.stdout,
+        ))?))
     } else {
         bail!(
             "git merge-tree --write-tree {head} {other} failed with {}: {}",

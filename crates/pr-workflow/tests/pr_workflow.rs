@@ -8652,6 +8652,49 @@ fn dependency_check_compares_root_paths_from_a_subdirectory() -> Result<()> {
 }
 
 #[test]
+fn dependency_check_counts_a_conflict_that_lists_no_file() -> Result<()> {
+    let (fixture, checkout) = dependency_fixture()?;
+    let scope = fixture.directory.path();
+    let git = |arguments: &[&str]| scoped_git(&checkout, scope, arguments);
+    let write = |file: &str, contents: &str| fs::write(checkout.join(file), contents);
+    git(&["checkout", "-q", "main"]);
+    for directory in ["dir", "x", "y"] {
+        fs::create_dir(checkout.join(directory))?;
+    }
+    write("dir/a", "a\n")?;
+    write("dir/b", "b\n")?;
+    git(&["add", "dir"]);
+    git(&["commit", "-q", "-m", "directory"]);
+    git(&["checkout", "-q", "-b", "stale"]);
+    git(&["mv", "dir/a", "x/a"]);
+    git(&["mv", "dir/b", "y/b"]);
+    write("README", "stale")?;
+    write("shared.txt", "stale\n1\n2\n3\n4\n5\nend\n")?;
+    git(&["commit", "-q", "-am", "stale"]);
+    git(&["checkout", "-q", "main"]);
+    write("README", "moved")?;
+    git(&["commit", "-q", "-am", "moved"]);
+    git(&["checkout", "-q", "-b", "fresh"]);
+    write("dir/new", "new\n")?;
+    write("shared.txt", "start\n1\n2\n3\n4\n5\nfresh\n")?;
+    git(&["add", "dir/new"]);
+    git(&["commit", "-q", "-am", "fresh"]);
+    git(&["push", "-q", "../remote.git", "main", "stale", "fresh"]);
+    git(&[
+        "fetch",
+        "-q",
+        "../remote.git",
+        "+refs/heads/*:refs/remotes/origin/*",
+    ]);
+    let output = create_among_open_prs(&fixture, &checkout, "fresh", STALE_PR)?;
+    assert!(!output.status.success());
+    let record = refusal(&output);
+    assert_eq!(record["rule"], "pr.dependency", "{record}");
+    assert!(!fixture.log()?.contains("\ncreate\n"));
+    Ok(())
+}
+
+#[test]
 fn a_stack_member_keeps_dependency_checks_for_prs_outside_its_parent_chain() -> Result<()> {
     let (fixture, checkout) = dependency_fixture()?;
     let scope = fixture.directory.path();
