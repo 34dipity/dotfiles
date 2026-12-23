@@ -1,7 +1,7 @@
 {
-  "revision": "df7a3ca9c3b603b70f0d88f83f27ff00b71fb785158412398584118a0fbf4a07",
+  "revision": "a186937948c5ff973e4f3040f006d87e5bf5fc320946fa06d410c480b0d6b049",
   "outcome": "implemented",
-  "reason": "Call a fast checker from hooks and pull-request CI and a heavy one from the release workflow, which covers each supported OS.",
+  "reason": "Give a fast gate the examples that a small corpus lacks. A table of exceptions named 27 functions, its fast check agreed because the corpus used none of them at the head of a statement, and the installed modules refuted two entries at the release gate. A generated example of every function then refuted all 27 within seconds.",
   "evidence": [
     "home/dot_agents/skills/executable-policy/SKILL.md",
     "docs/adr/run-heavy-verification-at-the-release-gate.md",
