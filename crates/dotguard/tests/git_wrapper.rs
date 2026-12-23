@@ -484,6 +484,136 @@ fn a_forced_checkout_that_only_restores_deleted_files_passes() {
     );
 }
 
+/// The Claude desktop app fills a session worktree with `checkout --quiet --no-recurse-submodules <commit> -- <paths>` under its own hooks path.
+/// Git fires only `post-checkout` for those paths and leaves `HEAD` in place while the line keeps submodule recursion off.
+/// A branch switch, a line without `--no-recurse-submodules`, and a line with any other option stay refused under the same setting.
+#[test]
+fn an_admitted_path_checkout_passes_with_its_own_hooks_path() {
+    let wrapper = Wrapper::new("path-checkout");
+    let repository = wrapper.scope.join("repository");
+    let succeeds = |arguments: &[&str]| {
+        let output = wrapper.run(arguments, None);
+        assert!(
+            output.status.success(),
+            "git {arguments:?}: {}",
+            text(&output.stderr)
+        );
+        text(&output.stdout).trim().to_owned()
+    };
+    std::fs::write(repository.join("kept"), "kept\n").unwrap();
+    succeeds(&["add", "kept"]);
+    let tree = succeeds(&["write-tree"]);
+    let commit = succeeds(&["commit-tree", &tree, "-m", "c"]);
+    succeeds(&["update-ref", "HEAD", &commit]);
+    succeeds(&["branch", "other"]);
+    let head = succeeds(&["symbolic-ref", "HEAD"]);
+    let fired = wrapper.scope.join("fired");
+    let log = fired.to_string_lossy().replace('\\', "/");
+    std::fs::create_dir_all(repository.join(".git/hooks")).unwrap();
+    for name in [
+        "commit-msg",
+        "post-checkout",
+        "post-commit",
+        "post-merge",
+        "pre-commit",
+        "pre-push",
+        "reference-transaction",
+    ] {
+        let hook = repository.join(".git/hooks").join(name);
+        std::fs::write(&hook, format!("#!/bin/sh\necho {name} >>'{log}'\n")).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+    }
+    let revision = format!("{commit}^{{commit}}");
+    let off = "--no-recurse-submodules";
+    let paths = ["checkout", "--quiet", off, revision.as_str(), "--", "kept"];
+    let unhooked = ["-c", "core.hooksPath=/dev/null"];
+    for arguments in [paths.to_vec(), [&unhooked[..], &paths[..]].concat()] {
+        std::fs::remove_file(repository.join("kept")).unwrap();
+        succeeds(&arguments);
+        assert_eq!(
+            std::fs::read_to_string(repository.join("kept")).unwrap(),
+            "kept\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&fired).unwrap(),
+            "post-checkout\n",
+            "{arguments:?}"
+        );
+    }
+
+    for arguments in [
+        &["checkout", "other"][..],
+        &["checkout", "other", "--"][..],
+        &["checkout", off, "--pathspec-from-file", "--", "other"][..],
+        &["checkout", "--quiet", revision.as_str(), "--", "kept"][..],
+        &["checkout", off, "--recurse-sub", "other", "--", "kept"][..],
+    ] {
+        let refused = wrapper.run(&[&unhooked[..], arguments].concat(), None);
+        assert_eq!(last_record(&refused).rule, "git.no-verify", "{arguments:?}");
+    }
+    assert_eq!(succeeds(&["symbolic-ref", "HEAD"]), head);
+}
+
+/// `submodule.recurse` in the repository configuration asks Git to move the `HEAD` of a submodule that a path checkout names.
+/// `--no-recurse-submodules` on the admitted line wins over that setting, so the checkout moves only the index entry of the superproject.
+/// The same checkout without the option moves that `HEAD`, which shows the earlier assertions can fail.
+#[test]
+fn an_admitted_path_checkout_leaves_the_head_of_a_submodule_in_place() {
+    let wrapper = Wrapper::new("path-checkout-submodule");
+    let repository = wrapper.scope.join("repository");
+    let succeeds = |arguments: &[&str]| {
+        let output = wrapper.run(arguments, None);
+        assert!(
+            output.status.success(),
+            "git {arguments:?}: {}",
+            text(&output.stderr)
+        );
+        text(&output.stdout).trim().to_owned()
+    };
+    succeeds(&["init", "-q", "sub"]);
+    let [first, second] = ["one\n", "two\n"].map(|content| {
+        std::fs::write(repository.join("sub/kept"), content).unwrap();
+        succeeds(&["-C", "sub", "add", "kept"]);
+        let tree = succeeds(&["-C", "sub", "write-tree"]);
+        succeeds(&["-C", "sub", "commit-tree", &tree, "-m", "c"])
+    });
+    succeeds(&["-C", "sub", "update-ref", "HEAD", &second]);
+    let modules = "[submodule \"sub\"]\n\tpath = sub\n\turl = ./sub\n";
+    std::fs::write(repository.join(".gitmodules"), modules).unwrap();
+    succeeds(&["config", "submodule.sub.url", "./sub"]);
+    succeeds(&["config", "submodule.recurse", "true"]);
+    let link = |commit: &str| {
+        let entry = format!("160000,{commit},sub");
+        succeeds(&["update-index", "--add", "--cacheinfo", &entry]);
+    };
+    link(&first);
+    let tree = succeeds(&["write-tree"]);
+    let commit = succeeds(&["commit-tree", &tree, "-m", "c"]);
+    let revision = format!("{commit}^{{commit}}");
+    link(&second);
+    let head = || succeeds(&["-C", "sub", "rev-parse", "HEAD"]);
+    let off = "--no-recurse-submodules";
+    let unhooked = ["-c", "core.hooksPath=/dev/null", "checkout", "--quiet"];
+    let from = [revision.as_str(), "--", "sub"];
+
+    let orphan = ["--orphan", off, "--no-orphan"];
+    let refused = wrapper.run(&[&unhooked[..], &orphan[..], &from[..]].concat(), None);
+    assert_eq!(last_record(&refused).rule, "git.no-verify");
+    assert_eq!(head(), second);
+
+    succeeds(&[&unhooked[..], &[off][..], &from[..]].concat());
+    assert_eq!(head(), second);
+    assert!(succeeds(&["ls-files", "--stage", "sub"]).contains(&first));
+
+    link(&second);
+    succeeds(&[&["checkout", "--quiet"][..], &from[..]].concat());
+    assert_eq!(head(), first);
+}
+
 /// Git reads `--rep` as `--repo` and the next word as its value, so the refusal names only the branch Git deletes.
 #[test]
 fn an_abbreviated_option_value_is_not_a_deleted_branch() {

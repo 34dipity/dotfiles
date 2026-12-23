@@ -925,8 +925,9 @@ fn judge(argv: &[String], repo: &dyn Repository) -> Option<Denial> {
         !crate::git_ref_rules::throwaway_admits(repo.under_temporary(globals), effective == "push")
     };
 
+    let paths = names_paths(rest);
     for (setting, range) in &settings {
-        if let Some(mut denial) = config_override(setting, sub).filter(|_| refused(sub)) {
+        if let Some(mut denial) = config_override(setting, sub, paths).filter(|_| refused(sub)) {
             denial.next = Next::Git(
                 argv.iter()
                     .enumerate()
@@ -1538,10 +1539,10 @@ fn no_gpg_sign(call: &Invocation) -> Denial {
 ///
 /// so their polling skips your hooks.
 /// `rev-parse`, `status`, `remote get-url`, and `ls-files` run no hooks, so refusing them breaks the tool for no gain.
-fn config_override(setting: &str, sub: &str) -> Option<Denial> {
+fn config_override(setting: &str, sub: &str, paths: bool) -> Option<Denial> {
     let (key, value) = setting.split_once('=')?;
-    crate::guard_rules::overrides_policy(key.as_bytes(), value.as_bytes(), sub.as_bytes()).then(
-        || {
+    crate::guard_rules::overrides_policy(key.as_bytes(), value.as_bytes(), sub.as_bytes(), paths)
+        .then(|| {
             Denial::new(
                 Rule::NoVerify,
                 format!("-c {setting}"),
@@ -1550,8 +1551,28 @@ fn config_override(setting: &str, sub: &str) -> Option<Denial> {
                 ),
                 Next::Git(Vec::new()),
             )
-        },
-    )
+        })
+}
+
+/// Whether `args` are `[--quiet | --no-recurse-submodules]... <tree-ish> -- <path>...`, as the Claude desktop app sends them.
+/// Every word before the tree-ish is one of those two exact flags, and at least one is `--no-recurse-submodules`.
+/// The tree-ish is the one word before the first `--` and doesn't start with `-`, and at least one word follows that `--`.
+/// Git then writes those paths or refuses the line, and moves no `HEAD`.
+/// Git replaces the directory of a nested repository with a file that the tree holds at its path, and does so without the override too.
+/// The guard reads no option table for `checkout`, and another option may take a later word as its value or turn recursion back on.
+/// Git moves the `HEAD` of a submodule it recurses into, and `submodule.recurse` asks for that from any configuration scope.
+fn names_paths(args: &[String]) -> bool {
+    let Some(separator) = args.iter().position(|arg| arg == "--") else {
+        return false;
+    };
+    let Some((tree, flags)) = args[..separator].split_last() else {
+        return false;
+    };
+    let off = |flag: &String| flag == "--no-recurse-submodules";
+    separator + 1 < args.len()
+        && !tree.starts_with('-')
+        && flags.iter().all(|flag| flag == "--quiet" || off(flag))
+        && flags.iter().any(off)
 }
 
 /// argv up to `--`, because everything after it forms a pathspec and a file may carry the name `--force`.
@@ -2231,6 +2252,138 @@ mod tests {
             "should allow: git {}",
             args.join(" ")
         );
+    }
+
+    /// The Claude desktop app fills a session worktree with every hook off, the attribute files first and every other path after them, as it runs here.
+    #[test]
+    fn a_session_worktree_may_be_filled_without_hooks() {
+        for line in [
+            "-c core.hooksPath=/dev/null -c safe.directory=* -c core.fsmonitor= -c index.threads=1 \
+             -c core.unsetenvvars=PERL5LIB -c branch.autoSetupMerge=false -c gc.auto=0 \
+             -c maintenance.auto=false -c submodule.recurse=false -c merge.verifySignatures=false \
+             -c core.useReplaceRefs=false -c worktree.useRelativePaths=false \
+             -c safe.bareRepository=explicit -c core.commitGraph=false -c gc.writeCommitGraph=false \
+             -c filter.lfs.clean= -c filter.lfs.smudge= -c filter.lfs.process= \
+             -c filter.lfs.required=false -c diff.ignoreSubmodules=dirty -c diff.submodule=short \
+             -c status.submoduleSummary=false -c submodule.recurse=false -c core.splitIndex=false \
+             -c filter.lfs.clean= -c filter.lfs.smudge= -c filter.lfs.process= \
+             -c filter.lfs.required=false -c core.longpaths=true checkout --quiet \
+             --no-recurse-submodules 249498d93ccd51b1652ee7d7db3a2741f2ccffe9^{commit} -- \
+             .gitattributes .gitignore",
+            "-c core.hooksPath=/dev/null -c safe.directory=* -c core.fsmonitor= -c index.threads=1 \
+             -c core.unsetenvvars=PERL5LIB -c branch.autoSetupMerge=false -c gc.auto=0 \
+             -c maintenance.auto=false -c submodule.recurse=false -c merge.verifySignatures=false \
+             -c core.useReplaceRefs=false -c worktree.useRelativePaths=false \
+             -c safe.bareRepository=explicit -c core.commitGraph=false -c gc.writeCommitGraph=false \
+             -c filter.lfs.clean= -c filter.lfs.smudge= -c filter.lfs.process= \
+             -c filter.lfs.required=false -c diff.ignoreSubmodules=dirty -c diff.submodule=short \
+             -c status.submoduleSummary=false -c submodule.recurse=false -c core.splitIndex=false \
+             -c core.longpaths=true -c checkout.workers=16 checkout --quiet \
+             --no-recurse-submodules 249498d93ccd51b1652ee7d7db3a2741f2ccffe9^{commit} -- . \
+             :(exclude).claude",
+        ] {
+            let rule = inspect(&argv(line)).map(|denial| denial.rule.to_string());
+            assert_eq!(rule, None, "should allow: git {line}");
+        }
+    }
+
+    /// The override passes on `--quiet` and `--no-recurse-submodules` in any order, one tree-ish, the first `--`, and paths.
+    /// The guard reads no option table here, so any other word that starts with `-` before that `--` refuses the line.
+    /// Git moves the `HEAD` of a submodule it recurses into, so the line itself must turn recursion off.
+    /// Every refused line names `git.no-verify`, and the forced checkout without the override names `git.force`.
+    #[test]
+    fn a_hooks_path_override_passes_only_where_git_must_read_paths() {
+        let rule = |line: &str| inspect(&argv(line)).map(|denial| denial.rule.to_string());
+        for line in [
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --quiet --no-recurse-submodules main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --quiet main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --quiet main -- a.txt b.txt",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules main -- a.txt -- b.txt",
+            "-c core.hooksPath=/dev/null -c submodule.recurse=true checkout --no-recurse-submodules main -- sub",
+            "--config-env=core.hooksPath=HOOKS checkout --no-recurse-submodules main -- a.txt",
+        ] {
+            assert_eq!(rule(line), None, "should allow: git {line}");
+        }
+        for line in [
+            "-c core.hooksPath=/dev/null checkout -- a.txt",
+            "-c core.hooksPath=/dev/null checkout main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --quiet main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --quiet main -- a.txt b.txt",
+            "-c core.hooksPath=/dev/null -c submodule.recurse=true checkout -- sub",
+            "-c core.hooksPath=/dev/null checkout --recurse-submodules main -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --recurse-submodules main -- sub",
+            "-c core.hooksPath=/dev/null checkout --recurse-submodules --no-recurse-submodules main -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --recurse-sub main -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --r main -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-sub main -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --recurse main -- sub",
+            "-c core.hooksPath=/dev/null checkout --q --no-recurse-submodules main -- sub",
+            "-c core.hooksPath=/dev/null checkout --quiet=1 --no-recurse-submodules main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules=x main -- sub",
+            "-c core.hooksPath=/dev/null checkout --orphan --no-recurse-submodules --no-orphan main -- sub",
+            "-c core.hooksPath=/dev/null checkout --orp --no-recurse-submodules --no-orp main -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --recurse-submodules=true main -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --r=1 main -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --progress main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout -q --no-recurse-submodules main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules -f main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules main other -- a.txt",
+            "-c core.hooksPath=/dev/null checkout main --no-recurse-submodules other -- a.txt",
+            "-c core.hooksPath=/dev/null checkout main --no-recurse-submodules -- a.txt",
+            "-c core.hooksPath=/dev/null checkout main -- --no-recurse-submodules . -- sub",
+            "-c core.hooksPath=/dev/null checkout main -- --no-recurse-submodules",
+            "-c core.hooksPath=/dev/null checkout --end-of-options --no-recurse-submodules -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules main",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules main --",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --pathspec-from-file -- main",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules -b -- main",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules -- a.txt",
+            "--config-env=core.hooksPath=HOOKS checkout --no-recurse-submodules main",
+            "-c core.hooksPath=/dev/null switch --no-recurse-submodules main -- a.txt",
+            "-c core.hooksPath=/dev/null commit --no-recurse-submodules main -- a.txt",
+            "-c core.hooksPath=/dev/null merge --no-recurse-submodules topic -- a.txt",
+            "-c core.hooksPath=/dev/null rebase --no-recurse-submodules main -- a.txt",
+            "-c core.hooksPath=/dev/null push --no-recurse-submodules origin -- main",
+            "-c core.hooksPath=/dev/null pull --no-recurse-submodules origin -- main",
+            "-c core.hooksPath=/dev/null am --no-recurse-submodules a.patch -- b.patch",
+            "-c core.hooksPath=/dev/null cherry-pick --no-recurse-submodules topic -- a.txt",
+            "-c core.hooksPath=/dev/null revert --no-recurse-submodules topic -- a.txt",
+            "-c core.hooksPath=/dev/null applypatch --no-recurse-submodules a.patch -- b.patch",
+            "-c commit.gpgsign=false commit --no-recurse-submodules main -- a.txt",
+            "-c tag.gpgsign=false tag --no-recurse-submodules main -- a.txt",
+            "-c gpg.format=openpgp commit --no-recurse-submodules main -- a.txt",
+            "-c gpg.ssh.program= commit --no-recurse-submodules main -- a.txt",
+        ] {
+            assert_eq!(
+                rule(line).as_deref(),
+                Some("no-verify"),
+                "should refuse: git {line}"
+            );
+        }
+        assert_eq!(
+            rule("checkout --no-recurse-submodules -f main -- a.txt").as_deref(),
+            Some("force"),
+            "a path checkout that discards work keeps the force rule"
+        );
+    }
+
+    /// Git reads the word after `--shallow-file` as a file, so the word after that names the subcommand.
+    /// Without the table entry, the guard reads the first line as a `status` and admits it, and it refuses the second line either way.
+    #[test]
+    fn a_shallow_file_value_never_hides_the_subcommand() {
+        for line in [
+            "-c core.hooksPath=/dev/null --shallow-file status commit -m x",
+            "-c core.hooksPath=/dev/null --shallow-file checkout push --no-recurse-submodules origin -- main",
+        ] {
+            let rule = inspect(&argv(line)).map(|denial| denial.rule.to_string());
+            assert_eq!(
+                rule.as_deref(),
+                Some("no-verify"),
+                "should refuse: git {line}"
+            );
+        }
     }
 
     #[test]
