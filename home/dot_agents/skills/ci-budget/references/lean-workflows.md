@@ -33,6 +33,24 @@ Use the project's pinned container or documented hosted runner for each one, and
 A developer may run one of these on demand through the same entrypoint when a change needs its answer, and that run gates nothing.
 Keep CI lean by reusing exact-source evidence, never by requiring the user's hosts.
 
+## A release gate on the user's machine
+
+Only the user's explicit choice for a project moves its release gate from hosted runners to the user's machines.
+Keep the gate a command of the project that any machine with the pinned tools can repeat without private configuration.
+An unavailable machine leaves the candidate without a result, and the release waits.
+Run the whole gate on a clean checkout of the exact candidate, and record the result as a [commit status](https://docs.github.com/en/rest/commits/statuses) of that commit.
+Write `pending` at the start, and write `success` only when the checkout still equals the candidate at the end.
+The hosted release accepts the status only from the expected account.
+It compares the tree of the merge commit with the tree of the candidate, and the archive with the commit.
+Hold other merges after a passed gate, because each merge regenerates the version proposal and leaves the result without its candidate.
+
+## A published action
+
+Try a composite action on a hosted runner of every system that its guide names.
+The compiler, the search path, and the drive letters of a hosted runner differ from a development machine.
+Start the trial only when the action, its program, or its workflow changes.
+Print the complete installation log inside a group, because the runner disappears with its files.
+
 ## Schedules
 
 Add no `schedule` trigger.
