@@ -371,7 +371,7 @@ pub struct Setting<'a> {
 }
 
 /// The global Git options that consume a separate value.
-const GLOBAL_TAKES_VALUE: [&str; 8] = [
+const GLOBAL_TAKES_VALUE: [&str; 9] = [
     "-c",
     "-C",
     "--git-dir",
@@ -380,6 +380,7 @@ const GLOBAL_TAKES_VALUE: [&str; 8] = [
     "--config-env",
     "--super-prefix",
     "--attr-source",
+    "--shallow-file",
 ];
 
 const INLINE_CONFIG: &[u8] = b"-c";
@@ -1035,56 +1036,56 @@ mod proofs {
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_status_word_has_its_exact_grammar_facts() {
         bounded_word(1);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_status_word() {
         bounded_adapter(1);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_separate_inline_config_word_has_its_exact_grammar_facts() {
         bounded_word(2);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_separate_inline_config_word() {
         bounded_adapter(2);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_value_text_word_has_its_exact_grammar_facts() {
         bounded_word(3);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_value_text_word() {
         bounded_adapter(3);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_attached_inline_config_word_has_its_exact_grammar_facts() {
         bounded_word(4);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_attached_inline_config_word() {
         bounded_adapter(4);
     }
@@ -1122,98 +1123,98 @@ mod proofs {
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_environment_value_text_word_has_its_exact_grammar_facts() {
         bounded_word(7);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_environment_value_text_word() {
         bounded_adapter(7);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_directory_option_word_has_its_exact_grammar_facts() {
         bounded_word(8);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_directory_option_word() {
         bounded_adapter(8);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_directory_value_word_has_its_exact_grammar_facts() {
         bounded_word(9);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_directory_value_word() {
         bounded_adapter(9);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_terminator_word_has_its_exact_grammar_facts() {
         bounded_word(10);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_terminator_word() {
         bounded_adapter(10);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_force_option_word_has_its_exact_grammar_facts() {
         bounded_word(11);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_force_option_word() {
         bounded_adapter(11);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_force_prefix_word_has_its_exact_grammar_facts() {
         bounded_word(12);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_force_prefix_word() {
         bounded_adapter(12);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_no_verify_option_word_has_its_exact_grammar_facts() {
         bounded_word(13);
     }
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(9)]
+    #[kani::unwind(10)]
     fn the_scan_adapter_keeps_the_no_verify_option_word() {
         bounded_adapter(13);
     }
@@ -2342,6 +2343,14 @@ mod tests {
             proofs::spec_date(days);
             proofs::spec_date(days - EPOCH_SHIFT);
         }
+    }
+
+    /// Git reads the word after `--shallow-file` as a file, so the subcommand comes after it.
+    #[test]
+    fn the_shallow_file_option_takes_the_next_word() {
+        let mut scan = global_scan(&["--shallow-file", "checkout", "commit"]);
+        assert_eq!(scan.next(), None);
+        assert_eq!(scan.index(), 2);
     }
 
     #[test]

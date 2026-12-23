@@ -2328,6 +2328,18 @@ mod tests {
         );
     }
 
+    /// Git reads the word after `--shallow-file` as a file, so the word after that names the subcommand.
+    #[test]
+    fn a_shallow_file_value_never_hides_the_subcommand() {
+        for line in [
+            "-c core.hooksPath=/dev/null --shallow-file checkout commit -m x -- a.txt",
+            "-c core.hooksPath=/dev/null --shallow-file checkout push --no-recurse-submodules origin -- main",
+        ] {
+            let rule = inspect(&argv(line)).map(|denial| denial.rule.to_string());
+            assert_eq!(rule.as_deref(), Some("no-verify"), "should refuse: git {line}");
+        }
+    }
+
     #[test]
     fn the_same_overrides_are_refused_where_they_would_bite() {
         for line in [
