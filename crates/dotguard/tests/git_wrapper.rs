@@ -484,8 +484,9 @@ fn a_forced_checkout_that_only_restores_deleted_files_passes() {
     );
 }
 
-/// The Claude desktop app fills a session worktree with `checkout <commit> -- <paths>` under its own hooks path.
-/// Git fires only `post-checkout` for those paths and leaves `HEAD` in place, and a branch switch under the same setting stays refused.
+/// The Claude desktop app fills a session worktree with `checkout --no-recurse-submodules <commit> -- <paths>` under its own hooks path.
+/// Git fires only `post-checkout` for those paths and leaves `HEAD` in place while the line keeps submodule recursion off.
+/// A branch switch and a path checkout that may recurse into a submodule stay refused under the same setting.
 #[test]
 fn a_checkout_of_named_paths_passes_with_its_own_hooks_path() {
     let wrapper = Wrapper::new("path-checkout");
@@ -527,7 +528,8 @@ fn a_checkout_of_named_paths_passes_with_its_own_hooks_path() {
         }
     }
     let revision = format!("{commit}^{{commit}}");
-    let paths = ["checkout", "--quiet", revision.as_str(), "--", "kept"];
+    let off = "--no-recurse-submodules";
+    let paths = ["checkout", "--quiet", off, revision.as_str(), "--", "kept"];
     let unhooked = ["-c", "core.hooksPath=/dev/null"];
     for arguments in [paths.to_vec(), [&unhooked[..], &paths[..]].concat()] {
         std::fs::remove_file(repository.join("kept")).unwrap();
@@ -546,7 +548,9 @@ fn a_checkout_of_named_paths_passes_with_its_own_hooks_path() {
     for arguments in [
         &["checkout", "other"][..],
         &["checkout", "other", "--"][..],
-        &["checkout", "--pathspec-from-file", "--", "other"][..],
+        &["checkout", off, "--pathspec-from-file", "--", "other"][..],
+        &["checkout", "--quiet", revision.as_str(), "--", "kept"][..],
+        &["checkout", off, "--recurse-sub", "other", "--", "kept"][..],
     ] {
         let refused = wrapper.run(&[&unhooked[..], arguments].concat(), None);
         assert_eq!(last_record(&refused).rule, "git.no-verify", "{arguments:?}");
