@@ -1556,10 +1556,15 @@ fn config_override(setting: &str, sub: &str, paths: bool) -> Option<Denial> {
 
 /// Whether `args` name paths after `--`, as `checkout <commit> -- <path>...` does.
 /// Git then writes those paths or refuses the line, and never moves `HEAD`.
+/// An option before the `--` may take it as its value, so only a revision or nothing may precede it.
 fn names_paths(args: &[String]) -> bool {
-    args.iter()
-        .position(|arg| arg == "--")
-        .is_some_and(|separator| separator + 1 < args.len())
+    let Some(separator) = args.iter().position(|arg| arg == "--") else {
+        return false;
+    };
+    separator + 1 < args.len()
+        && separator
+            .checked_sub(1)
+            .is_none_or(|before| !args[before].starts_with('-'))
 }
 
 /// argv up to `--`, because everything after it forms a pathspec and a file may carry the name `--force`.
@@ -2272,6 +2277,55 @@ mod tests {
             let rule = inspect(&argv(line)).map(|denial| denial.rule.to_string());
             assert_eq!(rule, None, "should allow: git {line}");
         }
+    }
+
+    /// An option before `--` may take it as its value, which leaves the next word a branch to switch to.
+    /// The guard reads no option table here, so it also refuses a path checkout whose `--` follows a flag.
+    #[test]
+    fn a_hooks_path_override_passes_only_where_git_must_read_paths() {
+        let rule = |line: &str| inspect(&argv(line)).map(|denial| denial.rule.to_string());
+        for line in [
+            "-c core.hooksPath=/dev/null checkout -- a.txt",
+            "-c core.hooksPath=/dev/null checkout main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --quiet main -- a.txt b.txt",
+            "--config-env=core.hooksPath=HOOKS checkout main -- a.txt",
+        ] {
+            assert_eq!(rule(line), None, "should allow: git {line}");
+        }
+        for line in [
+            "-c core.hooksPath=/dev/null checkout main",
+            "-c core.hooksPath=/dev/null checkout main --",
+            "-c core.hooksPath=/dev/null checkout --",
+            "-c core.hooksPath=/dev/null checkout --pathspec-from-file -- main",
+            "-c core.hooksPath=/dev/null checkout -b -- main",
+            "-c core.hooksPath=/dev/null checkout --quiet -- a.txt",
+            "--config-env=core.hooksPath=HOOKS checkout main",
+            "-c core.hooksPath=/dev/null switch main -- a.txt",
+            "-c core.hooksPath=/dev/null commit -m x -- a.txt",
+            "-c core.hooksPath=/dev/null merge topic -- a.txt",
+            "-c core.hooksPath=/dev/null rebase main -- a.txt",
+            "-c core.hooksPath=/dev/null push origin -- main",
+            "-c core.hooksPath=/dev/null pull origin -- main",
+            "-c core.hooksPath=/dev/null am -- a.patch",
+            "-c core.hooksPath=/dev/null cherry-pick topic -- a.txt",
+            "-c core.hooksPath=/dev/null revert topic -- a.txt",
+            "-c core.hooksPath=/dev/null applypatch -- a.patch",
+            "-c commit.gpgsign=false commit -m x -- a.txt",
+            "-c tag.gpgsign=false tag v1 -- a.txt",
+            "-c gpg.format=openpgp commit -m x -- a.txt",
+            "-c gpg.ssh.program= commit -m x -- a.txt",
+        ] {
+            assert_eq!(
+                rule(line).as_deref(),
+                Some("no-verify"),
+                "should refuse: git {line}"
+            );
+        }
+        assert_eq!(
+            rule("-c core.hooksPath=/dev/null checkout --force main -- a.txt").as_deref(),
+            Some("force"),
+            "a path checkout that discards work keeps the force rule"
+        );
     }
 
     #[test]
