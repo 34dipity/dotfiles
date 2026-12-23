@@ -30,6 +30,12 @@ When the changed boundary depends on them, verify paths with spaces, native sepa
 Handle floating-point order, precision, rounding, and overflow explicitly when they influence an observable result.
 Ground tolerances in the numeric contract instead of widening them until tests pass.
 
+A path is a byte string on POSIX, and a Windows program that calls the [`-A` interfaces](https://learn.microsoft.com/en-us/windows/apps/design/globalizing/use-utf8-code-page) reads it in the active code page.
+Convert a name where it enters the program, and test each entrance with a name outside ASCII: the command line, the configuration file, version control, and a saved report.
+A Windows machine that uses UTF-8 as its code page hides the failures of the others.
+On Windows 11, run the tests with a copy of the interpreter whose manifest sets [`activeCodePage`](https://learn.microsoft.com/en-us/windows/win32/sbscs/application-manifests#activecodepage) to a locale such as `en-US` or `ja-JP`.
+Copy the directories of the interpreter instead of linking them, because a cleanup that follows a junction deletes the original installation.
+
 Prefer real readiness and visible behavior for UI and process integration tests.
 [Playwright](https://playwright.dev/docs/actionability) waits for an element to accept input instead of sleeping.
 Keep a bound ephemeral port owned while handing it to the consumer, because releasing a found free port creates a race.
@@ -37,6 +43,8 @@ Probe the condition the user needs, such as a ready endpoint, not only process e
 
 Treat resource limits, cache eviction, disk exhaustion, file-descriptor limits, and subprocess output backpressure as external failure inputs.
 Control their limits in tests and keep the primary cause.
+On a Mac with Apple silicon, a started process already reserves hundreds of GiB of address space, and `ulimit -v` refuses a smaller limit.
+Add the allowed memory to the size that `ps -o vsz=` reports for a started process of the same program.
 Decide whether a failed datagram ends one message, one connection, or the process.
 Disconnect the container from its network during an exchange, and check that only the decided part ends.
 Reconnect it, and require a surviving server to complete the next exchange.

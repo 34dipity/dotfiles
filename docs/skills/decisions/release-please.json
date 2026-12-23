@@ -1,10 +1,10 @@
 {
-  "revision": "488d2e0625dcae5abccd96f4357cb0ebdb0c5e25ca14fdba4790033227a608f6",
-  "outcome": "keep",
-  "reason": "Release-please configuration and recovery need focused guidance without duplicating release authorization and signing procedures.",
+  "revision": "3e7d9ccb58c0a58d9a0f184e876bd9b73f4467e8879a1ffe84bb951f56413c85",
+  "outcome": "implemented",
+  "reason": "Name the order in which release-please 17.12.0 reads the tags and the waiting proposals. A review of its source showed that a push during a release job can miss the new tag and propose a wrong version.",
   "evidence": [
     "home/dot_agents/skills/release-please/SKILL.md",
     "home/dot_agents/skills/release-please/references/configuration.md"
   ],
-  "revisit": null
+  "revisit": "Read `createPullRequests()` again when an update changes how release-please finds the waiting proposals."
 }

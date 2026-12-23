@@ -12,6 +12,7 @@ Inventory the artifacts, configuration, deployed resources, consumers, and insta
 One repository, directory, product name, or shared version doesn't require one publication operation.
 Code and configuration that ship in the same artifact belong to the same release unit.
 Use [independent delivery](references/independent-delivery.md) for apps, services, datasets, and infrastructure with independent releases.
+Read [publication events on GitHub Actions](references/github-actions-publication.md) before connecting a merge to a protected environment.
 Use `github-repository` for common settings, `doppler` for credential delivery, `rust-release` for crates.io, and `code-signing` for Apple or Windows distribution.
 Use `approval-boundaries` for an approval.
 Use `release-please` for its manifest configuration, version proposals, and recovery.
@@ -68,5 +69,7 @@ Reconcile provider receipts before retrying an external operation whose response
 Distinguish accepted, rejected, and unknown provider outcomes, and stop an unresolved ambiguous write before resubmitting it.
 Test bindings, denied capabilities, partial failure, retry, and immutable targets before connecting credentials.
 Validate credential transport through a dedicated read-only verification workflow that never signs, tags, publishes, or invokes the production release controller.
+Give that workflow the event class, the environment, and the depth of called workflows that the publication uses.
+Audit the whole path from the merge to the public artifact before the first release, because no rehearsal runs it.
 Audit the repository's Actions allowlist and workflow YAML, add only reviewed pinned actions, and preserve existing restrictions.
 Report verified stages accurately and honor the user's current publication boundary.

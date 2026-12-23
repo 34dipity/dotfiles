@@ -1,7 +1,7 @@
 {
-  "revision": "55fb63f0a24a0e1793d11249119eeebfa9691745f85c8520d893c487b071261b",
+  "revision": "14e487f4e7cd47ab2d46fc0fe14ff0dae36eb566d269eabcd74dbed52c47bc59",
   "outcome": "implemented",
-  "reason": "Require a place in a campaign or a recorded reason for each source file, because a campaign over one crate left 62 of 473 changes in a neighboring settings crate unnoticed.",
+  "reason": "Name conditions that hide a survivor from a measurement of changed lines. One such measurement passed, and the complete run of 13,113 mutants then found a survivor. A rewrite from `LEFT JOIN` to `CROSS JOIN` hid the scan that a removed index causes, because a joined table of the fixture had no row. Two survivors of 577 changed-line mutants came from redundant code, and a rewrite removed both.",
   "evidence": [
     "home/dot_agents/skills/mutation-testing/SKILL.md",
     "home/dot_agents/skills/mutation-testing/references/isolate-swift-package-inputs.md",

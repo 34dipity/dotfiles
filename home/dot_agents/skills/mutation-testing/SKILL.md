@@ -20,6 +20,8 @@ A timeout or CPU limit alone can't contain a mutation that changes a signal targ
 When a test simulates another platform, replace both the operating system calls and the platform selection.
 Follow `formal-assurance` for reproducible verdicts and `resource-coordination` before an expensive campaign.
 Start with a dry run or changed-contract selection when it answers the question.
+A selection of changed lines leaves out an unchanged line whose detection rests on the changed code.
+After a change to a query or an algorithm, measure its whole source file, and after a change to a shared fixture, measure the files that the fixture exercises.
 Give each source file a place in a campaign or a recorded reason for staying outside, and fail the fast gate for a file with neither.
 Read [Swift package input isolation](references/isolate-swift-package-inputs.md) when a package tool copies the checkout.
 
@@ -36,10 +38,13 @@ Don't build or test the mutated projects in the same checkout during a run, beca
 Discard a run that overlapped such a build.
 
 For a real survivor, name the invariant and add the test or stronger representation that detects the broken behavior through the supported API.
+When no input distinguishes a survivor from the original, look for redundant code first, and rewrite it so that the mutation disappears or changes the behavior.
 For independent validation conditions, test each rejection while the others hold.
 A second invalid condition can hide a weakened check.
 When every element must be valid, test a collection that mixes valid and invalid elements.
 Test every supported variant at its parsing boundary, even when tests already exercise its internal representation.
+When a test bounds the cost of a query, give its fixture at least one row in every table that the query joins.
+A join can end at an empty table before it reaches the expensive scan, and the test then accepts the slow plan.
 Use `systematic-fixes` to close the shared verification gap across related variants, never an assertion tailored to the mutant's text.
 Cover failure and cleanup behavior, not only the happy path.
 Use `formal-assurance` when a checked property can cover the critical mechanism.
