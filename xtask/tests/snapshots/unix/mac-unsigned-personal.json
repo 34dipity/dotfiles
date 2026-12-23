@@ -33,7 +33,7 @@
     {"mode":"0755","path":".agents/skills/ci-budget","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/ci-budget/SKILL.md","sha256":"ce66e8cd5792850995930d3958ac685653cc6b9df7fb328bfb7d9c137ac99682","type":"file"},
     {"mode":"0755","path":".agents/skills/ci-budget/references","sha256":null,"type":"dir"},
-    {"mode":"0644","path":".agents/skills/ci-budget/references/lean-workflows.md","sha256":"6ffbf2b3876d6c8ed82ecb6a11f8e90fa63abf46a6dae11462e6c039972b5f40","type":"file"},
+    {"mode":"0644","path":".agents/skills/ci-budget/references/lean-workflows.md","sha256":"820de7b5ab23461345a1de1e01e9f231c970c3ee2c79770994bb279dfef069ea","type":"file"},
     {"mode":"0644","path":".agents/skills/ci-budget/references/push-control.md","sha256":"5d6106b2df516b2072268213030dd66a685117f064a6b4b50b1cb02a2c2e3cc4","type":"file"},
     {"mode":"0755","path":".agents/skills/code-signing","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/code-signing/SKILL.md","sha256":"7dc7f2c64504ab36da5efdb0e32bfe7df4717dec63ef6ce124b66fbe0299438a","type":"file"},
