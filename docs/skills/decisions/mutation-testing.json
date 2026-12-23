@@ -1,7 +1,7 @@
 {
-  "revision": "14e487f4e7cd47ab2d46fc0fe14ff0dae36eb566d269eabcd74dbed52c47bc59",
+  "revision": "d7a1d26cdd4458000d24e9bc366517e958e566e41bd1cca88d9096a62fcee8de",
   "outcome": "implemented",
-  "reason": "Name conditions that hide a survivor from a measurement of changed lines. One such measurement passed, and the complete run of 13,113 mutants then found a survivor. A rewrite from `LEFT JOIN` to `CROSS JOIN` hid the scan that a removed index causes, because a joined table of the fixture had no row. Two survivors of 577 changed-line mutants came from redundant code, and a rewrite removed both.",
+  "reason": "Name how a reused report loses a detection. Two mutants of a loop had a recorded detecting test, an edit two lines above them dropped that record, and the complete run of 13,239 mutants ended with two timeouts. With the detecting test first, the run kills both.",
   "evidence": [
     "home/dot_agents/skills/mutation-testing/SKILL.md",
     "home/dot_agents/skills/mutation-testing/references/isolate-swift-package-inputs.md",

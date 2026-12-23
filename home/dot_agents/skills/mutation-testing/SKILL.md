@@ -22,6 +22,8 @@ Follow `formal-assurance` for reproducible verdicts and `resource-coordination` 
 Start with a dry run or changed-contract selection when it answers the question.
 A selection of changed lines leaves out an unchanged line whose detection rests on the changed code.
 After a change to a query or an algorithm, measure its whole source file, and after a change to a shared fixture, measure the files that the fixture exercises.
+When a run reuses the detections of an earlier report, an edit beside a mutant can drop its detection.
+List the mutants without one, and measure them before the full campaign.
 Give each source file a place in a campaign or a recorded reason for staying outside, and fail the fast gate for a file with neither.
 Read [Swift package input isolation](references/isolate-swift-package-inputs.md) when a package tool copies the checkout.
 
