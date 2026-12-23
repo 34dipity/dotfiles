@@ -13,13 +13,17 @@ fn fixture_command(program: impl AsRef<OsStr>, root: &Path) -> Command {
     fixture_git::command(program, &root.join(".fixture-gitconfig"))
 }
 
+/// Starts the hook with an empty home, so the pinned `OComment` on `PATH` checks the files instead of the copy that the machine installed.
+fn hook_process(root: &Path) -> Command {
+    let home = root.join(".fixture-home");
+    std::fs::create_dir_all(&home).unwrap();
+    let mut command = fixture_command(env!("CARGO_BIN_EXE_dotfiles"), root);
+    command.env("HOME", &home).env("USERPROFILE", &home);
+    command
+}
+
 fn hook(root: &Path, command: &str, payload: &Value) -> (bool, String) {
-    hook_command(
-        fixture_command(env!("CARGO_BIN_EXE_dotfiles"), root)
-            .arg(command)
-            .current_dir(root),
-        payload,
-    )
+    hook_command(hook_process(root).arg(command).current_dir(root), payload)
 }
 
 fn hook_command(command: &mut Command, payload: &Value) -> (bool, String) {
@@ -247,6 +251,19 @@ fn a_wrapped_comment_sentence_blocks_and_one_sentence_per_line_is_admitted() {
         &write_event(root.path(), "probe.rs"),
     );
     assert!(success && !clean.contains("block"), "{clean}");
+}
+
+#[test]
+fn a_hook_process_cannot_inherit_the_home_of_the_machine() {
+    let root = tempfile::tempdir().unwrap();
+    let process = hook_process(root.path());
+    let inside = ["HOME", "USERPROFILE"].map(|variable| {
+        process
+            .get_envs()
+            .find_map(|(name, value)| value.filter(|_| name == variable))
+            .is_some_and(|home| Path::new(home).starts_with(root.path()))
+    });
+    assert_eq!(inside, [true, true]);
 }
 
 #[test]
@@ -505,7 +522,7 @@ fn biome_uses_the_project_installation_and_configuration_directory() {
         }
         let mut directories = vec![bin.clone()];
         directories.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-        let mut child = fixture_command(env!("CARGO_BIN_EXE_dotfiles"), &root)
+        let mut child = hook_process(&root)
             .arg("lint-hook")
             .current_dir(&root)
             .env("PATH", std::env::join_paths(directories).unwrap())
@@ -625,7 +642,7 @@ impl ActionlintFixture<'_> {
         }
         let mut directories = vec![self.bin.to_path_buf()];
         directories.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-        let mut child = fixture_command(env!("CARGO_BIN_EXE_dotfiles"), self.root)
+        let mut child = hook_process(self.root)
             .arg("lint-hook")
             .current_dir(self.root)
             .env("PATH", std::env::join_paths(directories).unwrap())
