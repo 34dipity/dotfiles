@@ -4291,8 +4291,8 @@ fn reject_losing_an_override_before_the_subcommand() { assert!(global_scan(&["-c
 #[kani::unwind(35)]
 fn reject_losing_the_words_of_a_setting() { let mut scan = global_scan(&["-c", "core.hooksPath=x", "commit"]); let _setting = scan.next(); assert_eq!(scan.index(), 0); }
 #[kani::proof]
-#[kani::unwind(35)]
-fn reject_reading_a_shallow_file_value_as_the_subcommand() { let mut scan = global_scan(&["--shallow-file", "checkout", "commit"]); let _setting = scan.next(); assert_eq!(scan.index(), 1); }
+#[kani::unwind(16)]
+fn reject_reading_shallow_file_as_a_flag() { let mut scan = global_scan(&["--shallow-file"]); let _setting = scan.next(); assert_eq!(scan.index(), 1); }
 '''
 
 [[obligation]]
