@@ -313,8 +313,10 @@ const SIGNING_PROGRAM: usize = 4;
 
 /// Whether `-c key=value` would turn signing or hook enforcement off for `sub`.
 /// Read-only commands such as `rev-parse` run no hook and sign nothing, so editors may poll them with their own hooks path.
+/// `paths` says the arguments name paths after `--`.
+/// A checkout of named paths moves no ref and fires only `post-checkout`, which holds no dotguard gate, so a tool may fill a worktree with its own hooks path.
 #[must_use]
-pub fn overrides_policy(key: &[u8], value: &[u8], sub: &[u8]) -> bool {
+pub fn overrides_policy(key: &[u8], value: &[u8], sub: &[u8], paths: bool) -> bool {
     match policy(key) {
         // `-c commit.gpgsign=false` acts as `--no-gpg-sign`.
         Some(0 | 1) => {
@@ -323,6 +325,7 @@ pub fn overrides_policy(key: &[u8], value: &[u8], sub: &[u8]) -> bool {
                     .iter()
                     .any(|off| ascii_eq(off, value))
         }
+        Some(HOOKS_PATH) if paths && matches!(sub, b"checkout") => false,
         // A per-invocation hooksPath change can replace every gate in ~/.config/git/hooks.
         // A clone fires only `post-checkout`, which runs the downloaded repository's own Lefthook configuration, so a plugin installer may turn it off.
         Some(HOOKS_PATH) => matches!(
@@ -1294,15 +1297,16 @@ mod proofs {
     }
 
     /// A setting overrides the policy exactly as the table of keys and subcommands says, whatever the case of its key.
-    pub fn spec_override(key: &[u8], value: &[u8], sub: &[u8]) -> bool {
-        let offends = overrides_policy(key, value, sub);
+    /// A checkout that names paths keeps its hooks path free, and no other subcommand does.
+    pub fn spec_override(key: &[u8], value: &[u8], sub: &[u8], paths: bool) -> bool {
+        let offends = overrides_policy(key, value, sub, paths);
         let mut lower = [0; LINE];
         let length = key.len().min(LINE);
         for (slot, byte) in lower.iter_mut().zip(key) {
             *slot = byte.to_ascii_lowercase();
         }
         assert_eq!(
-            overrides_policy(lower.get(..length).unwrap_or_default(), value, sub),
+            overrides_policy(lower.get(..length).unwrap_or_default(), value, sub, paths),
             offends
         );
         if offends {
@@ -1312,7 +1316,7 @@ mod proofs {
             .iter()
             .any(|word| word.eq_ignore_ascii_case(value));
         let expected = if key.eq_ignore_ascii_case(b"core.hooksPath") {
-            RUNS_HOOKS.contains(&sub)
+            RUNS_HOOKS.contains(&sub) && !(paths && sub == b"checkout")
         } else if key.eq_ignore_ascii_case(b"commit.gpgsign")
             || key.eq_ignore_ascii_case(b"tag.gpgsign")
         {
@@ -1340,7 +1344,7 @@ mod proofs {
     ];
     pub const VALUES: [&[u8]; 6] = [b"false", b"OFF", b"", b"ssh", b"x509", b"true"];
     /// How many subcommands the override proofs range over.
-    pub const SUBCOMMAND_COUNT: u8 = 6;
+    pub const SUBCOMMAND_COUNT: u8 = 7;
     pub const SUBCOMMANDS: [&[u8]; SUBCOMMAND_COUNT as usize] = [
         b"commit",
         b"rev-parse",
@@ -1348,7 +1352,10 @@ mod proofs {
         b"tag",
         b"status",
         b"clone",
+        b"checkout",
     ];
+    /// The index of `checkout` among the subcommands the override proofs range over.
+    const CHECKOUT: u8 = 6;
 
     /// Every day maps to a valid date that maps back to it, and the next day maps to a later date.
     pub fn spec_date(days: i64) -> (i64, i64, i64) {
@@ -1787,27 +1794,31 @@ mod proofs {
         lower: &[u8],
         kind: u8,
         sub: u8,
+        paths: bool,
     ) -> bool {
         let actual_value = VALUES.get(VALUE).copied().unwrap_or_default();
         let actual_sub = SUBCOMMANDS
             .get(usize::from(sub))
             .copied()
             .unwrap_or_default();
-        let offends = overrides_policy(key, actual_value, actual_sub);
-        assert_eq!(overrides_policy(lower, actual_value, actual_sub), offends);
+        let offends = overrides_policy(key, actual_value, actual_sub, paths);
+        assert_eq!(
+            overrides_policy(lower, actual_value, actual_sub, paths),
+            offends
+        );
         if offends {
             assert!(policy_key(key));
         }
         let signs = matches!(sub, 0 | 3);
         let expected = match kind {
-            0 => matches!(sub, 0 | 2),
+            0 => matches!(sub, 0 | 2) || sub == CHECKOUT && !paths,
             1 => signs && VALUE <= 2,
             2 => signs && VALUE != 3,
             _ => signs && VALUE == 2,
         };
         assert_eq!(offends, expected);
         #[cfg(test)]
-        assert_eq!(offends, spec_override(key, actual_value, actual_sub));
+        assert_eq!(offends, spec_override(key, actual_value, actual_sub, paths));
         offends
     }
 
@@ -1823,12 +1834,14 @@ mod proofs {
         kind: u8,
     ) -> bool {
         let sub = kani::any::<u8>() % SUBCOMMAND_COUNT;
-        let offends = spec_override_case::<0>(key, lower, kind, sub)
-            | spec_override_case::<2>(key, lower, kind, sub)
-            | spec_override_case::<FIRST>(key, lower, kind, sub)
-            | spec_override_case::<SECOND>(key, lower, kind, sub);
+        let paths = kani::any::<bool>();
+        let offends = spec_override_case::<0>(key, lower, kind, sub, paths)
+            | spec_override_case::<2>(key, lower, kind, sub, paths)
+            | spec_override_case::<FIRST>(key, lower, kind, sub, paths)
+            | spec_override_case::<SECOND>(key, lower, kind, sub, paths);
         kani::cover!(offends);
         kani::cover!(!offends);
+        kani::cover!(sub == CHECKOUT && paths);
         offends
     }
 
@@ -1887,7 +1900,7 @@ mod proofs {
     fn an_unrelated_key_never_overrides() {
         let value = VALUES[usize::from(kani::any::<u8>() % 6)];
         let sub = SUBCOMMANDS[usize::from(kani::any::<u8>() % SUBCOMMAND_COUNT)];
-        assert!(!spec_override(KEYS[7], value, sub));
+        assert!(!spec_override(KEYS[7], value, sub, kani::any()));
         kani::cover!(sub == b"commit");
         kani::cover!(sub == b"rev-parse");
     }
@@ -2200,12 +2213,14 @@ mod tests {
         ];
         for (key, lower, kind) in keys {
             for sub in 0..proofs::SUBCOMMAND_COUNT {
-                proofs::spec_override_case::<0>(key, lower, kind, sub);
-                proofs::spec_override_case::<1>(key, lower, kind, sub);
-                proofs::spec_override_case::<2>(key, lower, kind, sub);
-                proofs::spec_override_case::<3>(key, lower, kind, sub);
-                proofs::spec_override_case::<4>(key, lower, kind, sub);
-                proofs::spec_override_case::<5>(key, lower, kind, sub);
+                for paths in [false, true] {
+                    proofs::spec_override_case::<0>(key, lower, kind, sub, paths);
+                    proofs::spec_override_case::<1>(key, lower, kind, sub, paths);
+                    proofs::spec_override_case::<2>(key, lower, kind, sub, paths);
+                    proofs::spec_override_case::<3>(key, lower, kind, sub, paths);
+                    proofs::spec_override_case::<4>(key, lower, kind, sub, paths);
+                    proofs::spec_override_case::<5>(key, lower, kind, sub, paths);
+                }
             }
         }
     }
@@ -2318,7 +2333,8 @@ mod tests {
         for key in proofs::KEYS {
             for value in proofs::VALUES {
                 for sub in proofs::SUBCOMMANDS {
-                    proofs::spec_override(key, value, sub);
+                    proofs::spec_override(key, value, sub, false);
+                    proofs::spec_override(key, value, sub, true);
                 }
             }
         }

@@ -925,8 +925,9 @@ fn judge(argv: &[String], repo: &dyn Repository) -> Option<Denial> {
         !crate::git_ref_rules::throwaway_admits(repo.under_temporary(globals), effective == "push")
     };
 
+    let paths = names_paths(rest);
     for (setting, range) in &settings {
-        if let Some(mut denial) = config_override(setting, sub).filter(|_| refused(sub)) {
+        if let Some(mut denial) = config_override(setting, sub, paths).filter(|_| refused(sub)) {
             denial.next = Next::Git(
                 argv.iter()
                     .enumerate()
@@ -1538,10 +1539,10 @@ fn no_gpg_sign(call: &Invocation) -> Denial {
 ///
 /// so their polling skips your hooks.
 /// `rev-parse`, `status`, `remote get-url`, and `ls-files` run no hooks, so refusing them breaks the tool for no gain.
-fn config_override(setting: &str, sub: &str) -> Option<Denial> {
+fn config_override(setting: &str, sub: &str, paths: bool) -> Option<Denial> {
     let (key, value) = setting.split_once('=')?;
-    crate::guard_rules::overrides_policy(key.as_bytes(), value.as_bytes(), sub.as_bytes()).then(
-        || {
+    crate::guard_rules::overrides_policy(key.as_bytes(), value.as_bytes(), sub.as_bytes(), paths)
+        .then(|| {
             Denial::new(
                 Rule::NoVerify,
                 format!("-c {setting}"),
@@ -1550,8 +1551,15 @@ fn config_override(setting: &str, sub: &str) -> Option<Denial> {
                 ),
                 Next::Git(Vec::new()),
             )
-        },
-    )
+        })
+}
+
+/// Whether `args` name paths after `--`, as `checkout <commit> -- <path>...` does.
+/// Git then writes those paths or refuses the line, and never moves `HEAD`.
+fn names_paths(args: &[String]) -> bool {
+    args.iter()
+        .position(|arg| arg == "--")
+        .is_some_and(|separator| separator + 1 < args.len())
 }
 
 /// argv up to `--`, because everything after it forms a pathspec and a file may carry the name `--force`.
@@ -2231,6 +2239,39 @@ mod tests {
             "should allow: git {}",
             args.join(" ")
         );
+    }
+
+    /// The Claude desktop app fills a session worktree with every hook off, the attribute files first and every other path after them, as it runs here.
+    #[test]
+    fn a_session_worktree_may_be_filled_without_hooks() {
+        for line in [
+            "-c core.hooksPath=/dev/null -c safe.directory=* -c core.fsmonitor= -c index.threads=1 \
+             -c core.unsetenvvars=PERL5LIB -c branch.autoSetupMerge=false -c gc.auto=0 \
+             -c maintenance.auto=false -c submodule.recurse=false -c merge.verifySignatures=false \
+             -c core.useReplaceRefs=false -c worktree.useRelativePaths=false \
+             -c safe.bareRepository=explicit -c core.commitGraph=false -c gc.writeCommitGraph=false \
+             -c filter.lfs.clean= -c filter.lfs.smudge= -c filter.lfs.process= \
+             -c filter.lfs.required=false -c diff.ignoreSubmodules=dirty -c diff.submodule=short \
+             -c status.submoduleSummary=false -c submodule.recurse=false -c core.splitIndex=false \
+             -c filter.lfs.clean= -c filter.lfs.smudge= -c filter.lfs.process= \
+             -c filter.lfs.required=false -c core.longpaths=true checkout --quiet \
+             --no-recurse-submodules 249498d93ccd51b1652ee7d7db3a2741f2ccffe9^{commit} -- \
+             .gitattributes .gitignore",
+            "-c core.hooksPath=/dev/null -c safe.directory=* -c core.fsmonitor= -c index.threads=1 \
+             -c core.unsetenvvars=PERL5LIB -c branch.autoSetupMerge=false -c gc.auto=0 \
+             -c maintenance.auto=false -c submodule.recurse=false -c merge.verifySignatures=false \
+             -c core.useReplaceRefs=false -c worktree.useRelativePaths=false \
+             -c safe.bareRepository=explicit -c core.commitGraph=false -c gc.writeCommitGraph=false \
+             -c filter.lfs.clean= -c filter.lfs.smudge= -c filter.lfs.process= \
+             -c filter.lfs.required=false -c diff.ignoreSubmodules=dirty -c diff.submodule=short \
+             -c status.submoduleSummary=false -c submodule.recurse=false -c core.splitIndex=false \
+             -c core.longpaths=true -c checkout.workers=16 checkout --quiet \
+             --no-recurse-submodules 249498d93ccd51b1652ee7d7db3a2741f2ccffe9^{commit} -- . \
+             :(exclude).claude",
+        ] {
+            let rule = inspect(&argv(line)).map(|denial| denial.rule.to_string());
+            assert_eq!(rule, None, "should allow: git {line}");
+        }
     }
 
     #[test]
