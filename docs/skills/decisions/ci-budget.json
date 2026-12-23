@@ -1,7 +1,7 @@
 {
-  "revision": "fecaa80a2344c8996ea252634c423fc0cc7ed4d0293d03ba125b5437bf2a3f75",
+  "revision": "7ffec38a56202ed7e18544488a575dab82630115a4a83e1d6b5c3c4c1bfe7c39",
   "outcome": "implemented",
-  "reason": "Describe a release gate on the user's machine as an explicit exception to hosted heavy checks. One hosted job of about 2 minutes replaced 12 jobs of about 20 minutes after the user chose local heavy checks for a project. A trial of a composite action on a hosted Windows runner found two defects that no local machine showed.",
+  "reason": "Name when a change needs a heavy check before its merge. A release gate of about three hours ended after 2 h 12 min on a table of exceptions that one of its checks refutes alone in 90 seconds, and the corrected candidate needed the whole gate again.",
   "evidence": [
     "docs/adr/honor-explicit-merges-during-optional-review-pauses.md",
     "home/dot_agents/skills/ci-budget/SKILL.md",
