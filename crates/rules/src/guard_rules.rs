@@ -313,7 +313,7 @@ const SIGNING_PROGRAM: usize = 4;
 
 /// Whether `-c key=value` would turn signing or hook enforcement off for `sub`.
 /// Read-only commands such as `rev-parse` run no hook and sign nothing, so editors may poll them with their own hooks path.
-/// `paths` says the arguments name paths after `--` and turn submodule recursion off.
+/// `paths` says the arguments are `[--quiet | --no-recurse-submodules]... <tree-ish> -- <path>...` and hold `--no-recurse-submodules`.
 /// Such a checkout moves no ref and fires only `post-checkout`, which holds no dotguard gate, so a tool may fill a worktree with its own hooks path.
 #[must_use]
 pub fn overrides_policy(key: &[u8], value: &[u8], sub: &[u8], paths: bool) -> bool {
@@ -1298,7 +1298,7 @@ mod proofs {
     }
 
     /// A setting overrides the policy exactly as the table of keys and subcommands says, whatever the case of its key.
-    /// A checkout that names paths keeps its hooks path free, and no other subcommand does.
+    /// A checkout with `paths` set keeps its hooks path free, and no other subcommand does.
     pub fn spec_override(key: &[u8], value: &[u8], sub: &[u8], paths: bool) -> bool {
         let offends = overrides_policy(key, value, sub, paths);
         let mut lower = [0; LINE];
