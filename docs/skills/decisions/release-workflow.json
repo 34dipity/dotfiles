@@ -1,10 +1,11 @@
 {
-  "revision": "881d28e7372b8c303b345381e6445dc9fd7b2ac131ec751de4128bb44be16bff",
-  "outcome": "keep",
-  "reason": "Keep one shared entrypoint for independent release operations, required dependency checks, version preparation, and candidate reconciliation. Platform-specific details stay in a reference, and release-please configuration remains in its dedicated skill. The guidance covers unrelated presentation changes, shared contracts, infrastructure plans, and ambiguous provider outcomes without granting publication authority.",
+  "revision": "8b001fb126d676686356b03a0ff785ba01add1d9ce3143bff2148e20864231f3",
+  "outcome": "implemented",
+  "reason": "Add a reference for a project that publishes from the merge of its version proposal. An audit of an unreleased package found two defects between the merge and the upload, although every rehearsal had passed. The environment refuses the run of a merged pull request, and the called workflow would receive no credential.",
   "evidence": [
     "home/dot_agents/skills/release-workflow/SKILL.md",
-    "home/dot_agents/skills/release-workflow/references/independent-delivery.md"
+    "home/dot_agents/skills/release-workflow/references/independent-delivery.md",
+    "home/dot_agents/skills/release-workflow/references/github-actions-publication.md"
   ],
-  "revisit": null
+  "revisit": "Check the reference of a merged pull request again when GitHub changes the branch rule of environments or the documentation of `github.ref`."
 }
