@@ -4269,7 +4269,16 @@ fn reject_admitting_a_deletion() { assert_eq!(push(b"0000", b"abcd", MISSING), P
 fn reject_admitting_an_unknown_remote() { assert_eq!(push(b"abcd", b"ef01", MISSING), Push::Advance); }
 #[kani::proof]
 #[kani::unwind(30)]
-fn reject_a_hook_path_override() { assert!(!overrides_policy(b"core.hooksPath", b"", b"commit")); }
+fn reject_a_hook_path_override() { assert!(!overrides_policy(b"core.hooksPath", b"", b"commit", false)); }
+#[kani::proof]
+#[kani::unwind(30)]
+fn reject_a_hook_path_override_on_a_commit_that_names_paths() { assert!(!overrides_policy(b"core.hooksPath", b"", b"commit", true)); }
+#[kani::proof]
+#[kani::unwind(30)]
+fn reject_a_hook_path_override_on_a_branch_checkout() { assert!(!overrides_policy(b"core.hooksPath", b"", b"checkout", false)); }
+#[kani::proof]
+#[kani::unwind(30)]
+fn reject_refusing_a_checkout_of_named_paths() { assert!(overrides_policy(b"core.hooksPath", b"", b"checkout", true)); }
 #[kani::proof]
 #[kani::unwind(90)]
 fn reject_a_mutable_image_tag() { assert!(image_is_pinned(b"renovate/renovate:1.2.3")); }
