@@ -484,11 +484,11 @@ fn a_forced_checkout_that_only_restores_deleted_files_passes() {
     );
 }
 
-/// The Claude desktop app fills a session worktree with `checkout --no-recurse-submodules <commit> -- <paths>` under its own hooks path.
+/// The Claude desktop app fills a session worktree with `checkout --quiet --no-recurse-submodules <commit> -- <paths>` under its own hooks path.
 /// Git fires only `post-checkout` for those paths and leaves `HEAD` in place while the line keeps submodule recursion off.
-/// A branch switch and a path checkout that may recurse into a submodule stay refused under the same setting.
+/// A branch switch, a line without `--no-recurse-submodules`, and a line with any other option stay refused under the same setting.
 #[test]
-fn a_checkout_of_named_paths_passes_with_its_own_hooks_path() {
+fn an_admitted_path_checkout_passes_with_its_own_hooks_path() {
     let wrapper = Wrapper::new("path-checkout");
     let repository = wrapper.scope.join("repository");
     let succeeds = |arguments: &[&str]| {
