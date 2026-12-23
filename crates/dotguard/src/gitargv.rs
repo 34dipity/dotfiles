@@ -1558,6 +1558,7 @@ fn config_override(setting: &str, sub: &str, paths: bool) -> Option<Denial> {
 /// Every word before the tree-ish is one of those two exact flags, and at least one is `--no-recurse-submodules`.
 /// The tree-ish is the one word before the first `--` and doesn't start with `-`, and at least one word follows that `--`.
 /// Git then writes those paths or refuses the line, and moves no `HEAD`.
+/// Git replaces the directory of a nested repository with a file that the tree holds at its path, and does so without the override too.
 /// The guard reads no option table for `checkout`, and another option may take a later word as its value or turn recursion back on.
 /// Git moves the `HEAD` of a submodule it recurses into, and `submodule.recurse` asks for that from any configuration scope.
 fn names_paths(args: &[String]) -> bool {
@@ -2316,6 +2317,10 @@ mod tests {
             "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --recurse-sub main -- sub",
             "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --r main -- sub",
             "-c core.hooksPath=/dev/null checkout --no-recurse-sub main -- sub",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --recurse main -- sub",
+            "-c core.hooksPath=/dev/null checkout --q --no-recurse-submodules main -- sub",
+            "-c core.hooksPath=/dev/null checkout --quiet=1 --no-recurse-submodules main -- a.txt",
+            "-c core.hooksPath=/dev/null checkout --no-recurse-submodules=x main -- sub",
             "-c core.hooksPath=/dev/null checkout --orphan --no-recurse-submodules --no-orphan main -- sub",
             "-c core.hooksPath=/dev/null checkout --orp --no-recurse-submodules --no-orp main -- sub",
             "-c core.hooksPath=/dev/null checkout --no-recurse-submodules --recurse-submodules=true main -- sub",
@@ -2365,6 +2370,7 @@ mod tests {
     }
 
     /// Git reads the word after `--shallow-file` as a file, so the word after that names the subcommand.
+    /// Without the table entry, the guard reads the first line as a `status` and admits it, and it refuses the second line either way.
     #[test]
     fn a_shallow_file_value_never_hides_the_subcommand() {
         for line in [
