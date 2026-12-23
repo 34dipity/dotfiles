@@ -34,6 +34,7 @@ A report-only tool, an ignored exit code, an optional CI job, or a resolved pros
 ## Verify rejection and maintenance
 
 Show a representative broken input before adding the gate.
+When only a large corpus can refute an entry of an exception table, let the fast gate generate an example of every construct that the table can name.
 Verify that the entry point rejects the defect with a useful diagnostic and accepts valid behavior.
 Detect the removal, narrowing, or deletion of required coverage where the project can enforce it.
 Never add tests that only match headings, tool names, generated wording, or implementation details.
