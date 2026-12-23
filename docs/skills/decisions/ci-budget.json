@@ -1,7 +1,7 @@
 {
-  "revision": "7ffec38a56202ed7e18544488a575dab82630115a4a83e1d6b5c3c4c1bfe7c39",
+  "revision": "761fdb2526a5f92a96b4a8ea337237e0d98e16093d2764f0b94e5e69ad710db4",
   "outcome": "implemented",
-  "reason": "Name when a change needs a heavy check before its merge. A release gate of about three hours ended after 2 h 12 min on a table of exceptions that one of its checks refutes alone in 90 seconds, and the corrected candidate needed the whole gate again.",
+  "reason": "Name the short check of a release gate that a change needs before its merge. A gate of about three hours ended after 2 h 12 min on a table of exceptions that one of its checks refutes alone in 90 seconds, and the corrected candidate needed the whole gate again. The condition names a sole reader and a run of minutes, so a full mutation campaign stays at the gate.",
   "evidence": [
     "docs/adr/honor-explicit-merges-during-optional-review-pauses.md",
     "home/dot_agents/skills/ci-budget/SKILL.md",

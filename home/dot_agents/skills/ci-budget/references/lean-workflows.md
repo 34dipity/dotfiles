@@ -31,7 +31,7 @@ Use the project's pinned container or documented hosted runner for each one, and
 | macOS and Windows | Every supported release target |
 
 A developer may run one of these on demand through the same entrypoint when a change needs its answer, and that run gates nothing.
-Run the affected heavy check alone before the merge when the change alters its rules or its input.
+When a change alters rules or data that only one check of the gate reads, run that check alone before the merge if it takes minutes.
 A failure late in the gate costs the whole gate again.
 Keep CI lean by reusing exact-source evidence, never by requiring the user's hosts.
 
