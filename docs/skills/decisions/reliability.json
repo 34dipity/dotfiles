@@ -1,7 +1,7 @@
 {
-  "revision": "2386204a70a5e9a9ae4a4a7980f1c7d5ead44e25a19d92009df3378523116f88",
+  "revision": "d364f78f05efd4e3897be9e6e8e6637be9c40f71fbf9ca409082685daa3c1998",
   "outcome": "implemented",
-  "reason": "Name three conditions that hid defects in a telephone server. A paused Tokio clock moved forward while a real socket waited, readiness became visible before the state it announces, and one failed datagram ended the server.",
+  "reason": "Name the code page of Windows and the address space of a Mac as hidden inputs of a test. Two of 202 test files failed with the code pages 1252 and 932 and passed with 65001. On macOS 27.3 with Apple silicon, `ulimit -v` refused a limit of 256 GiB and accepted one of 512 GiB.",
   "evidence": [
     "home/dot_agents/skills/reliability/SKILL.md",
     "home/dot_agents/skills/reliability/references/time-and-randomness.md",
