@@ -558,6 +558,62 @@ fn a_checkout_of_named_paths_passes_with_its_own_hooks_path() {
     assert_eq!(succeeds(&["symbolic-ref", "HEAD"]), head);
 }
 
+/// `submodule.recurse` in the repository configuration asks Git to move the `HEAD` of a submodule that a path checkout names.
+/// `--no-recurse-submodules` on the admitted line wins over that setting, so the checkout moves only the index entry of the superproject.
+/// The same checkout without the option moves that `HEAD`, which shows the earlier assertions can fail.
+#[test]
+fn an_admitted_path_checkout_leaves_the_head_of_a_submodule_in_place() {
+    let wrapper = Wrapper::new("path-checkout-submodule");
+    let repository = wrapper.scope.join("repository");
+    let succeeds = |arguments: &[&str]| {
+        let output = wrapper.run(arguments, None);
+        assert!(
+            output.status.success(),
+            "git {arguments:?}: {}",
+            text(&output.stderr)
+        );
+        text(&output.stdout).trim().to_owned()
+    };
+    succeeds(&["init", "-q", "sub"]);
+    let [first, second] = ["one\n", "two\n"].map(|content| {
+        std::fs::write(repository.join("sub/kept"), content).unwrap();
+        succeeds(&["-C", "sub", "add", "kept"]);
+        let tree = succeeds(&["-C", "sub", "write-tree"]);
+        succeeds(&["-C", "sub", "commit-tree", &tree, "-m", "c"])
+    });
+    succeeds(&["-C", "sub", "update-ref", "HEAD", &second]);
+    let modules = "[submodule \"sub\"]\n\tpath = sub\n\turl = ./sub\n";
+    std::fs::write(repository.join(".gitmodules"), modules).unwrap();
+    succeeds(&["config", "submodule.sub.url", "./sub"]);
+    succeeds(&["config", "submodule.recurse", "true"]);
+    let link = |commit: &str| {
+        let entry = format!("160000,{commit},sub");
+        succeeds(&["update-index", "--add", "--cacheinfo", &entry]);
+    };
+    link(&first);
+    let tree = succeeds(&["write-tree"]);
+    let commit = succeeds(&["commit-tree", &tree, "-m", "c"]);
+    let revision = format!("{commit}^{{commit}}");
+    link(&second);
+    let head = || succeeds(&["-C", "sub", "rev-parse", "HEAD"]);
+    let off = "--no-recurse-submodules";
+    let unhooked = ["-c", "core.hooksPath=/dev/null", "checkout", "--quiet"];
+    let from = [revision.as_str(), "--", "sub"];
+
+    let orphan = ["--orphan", off, "--no-orphan"];
+    let refused = wrapper.run(&[&unhooked[..], &orphan[..], &from[..]].concat(), None);
+    assert_eq!(last_record(&refused).rule, "git.no-verify");
+    assert_eq!(head(), second);
+
+    succeeds(&[&unhooked[..], &[off][..], &from[..]].concat());
+    assert_eq!(head(), second);
+    assert!(succeeds(&["ls-files", "--stage", "sub"]).contains(&first));
+
+    link(&second);
+    succeeds(&[&["checkout", "--quiet"][..], &from[..]].concat());
+    assert_eq!(head(), first);
+}
+
 /// Git reads `--rep` as `--repo` and the next word as its value, so the refusal names only the branch Git deletes.
 #[test]
 fn an_abbreviated_option_value_is_not_a_deleted_branch() {
