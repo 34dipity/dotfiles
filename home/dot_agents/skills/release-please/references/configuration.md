@@ -56,3 +56,7 @@ Check the configured package path, manifest version, bootstrap history, Conventi
 After an uncertain API result, inspect the exact PR or draft before retrying.
 Keep an existing submission or draft when its identities and hashes match.
 A changed or published target requires a new authorized release rather than replacement assets.
+
+In release-please 17.12.0, [`createPullRequests()`](https://github.com/googleapis/release-please/blob/v17.12.0/src/manifest.ts) reads the releases and tags before it looks for merged proposals that wait for their release.
+A push during a release job can miss the new tag and propose a wrong version.
+A tool that calls the library runs `buildReleases()` first, and skips the proposals while it returns a release.
