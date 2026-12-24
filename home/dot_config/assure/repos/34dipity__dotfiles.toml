@@ -1,0 +1,119 @@
+[[owner]]
+shape = "parser"
+path = "crates/platform/src/contribution.rs"
+by = "fuzz/fuzz_targets/contribution_notice.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/platform/src/upstream.rs"
+by = "fuzz/fuzz_targets/upstream.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/verification/mod.rs"
+by = "fuzz/fuzz_targets/verification_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/verification/plan.rs"
+by = "fuzz/fuzz_targets/verification_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/verification/reports.rs"
+by = "fuzz/fuzz_targets/verification_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/verification/mutation.rs"
+by = "fuzz/fuzz_targets/verification_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/verification/source.rs"
+by = "fuzz/fuzz_targets/verification_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/verification/proof.rs"
+by = "fuzz/fuzz_targets/verification_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/prose/src/house.rs"
+by = "fuzz/fuzz_targets/copyedit_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/prose/src/copyedit/style.rs"
+by = "fuzz/fuzz_targets/copyedit_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/prose/src/editorial.rs"
+by = "fuzz/fuzz_targets/copyedit_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/prose/src/copyedit/projection.rs"
+by = "fuzz/fuzz_targets/copyedit_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/prose/src/copyedit/metadata.rs"
+by = "fuzz/fuzz_targets/copyedit_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/prose/src/copyedit/nlp.rs"
+by = "fuzz/fuzz_targets/copyedit_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/prose/src/copyedit/review.rs"
+by = "fuzz/fuzz_targets/copyedit_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/prose/src/copyedit/grammar.rs"
+by = "fuzz/fuzz_targets/copyedit_input.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/assure/attributes.rs"
+by = "fuzz/fuzz_targets/generated_attributes.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/legacy.rs"
+by = "fuzz/fuzz_targets/shell_suggestions.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/claude_hook/github.rs"
+by = "fuzz/fuzz_targets/github_bodies.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/legacy/syntax.rs"
+by = "fuzz/fuzz_targets/shell_suggestions.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/answer.rs"
+by = "fuzz/fuzz_targets/answer_plan.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/answer/arguments.rs"
+by = "fuzz/fuzz_targets/answer_plan.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/answer/lexicon.rs"
+by = "fuzz/fuzz_targets/answer_plan.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotfiles/src/answer/relations.rs"
+by = "fuzz/fuzz_targets/answer_plan.rs"
