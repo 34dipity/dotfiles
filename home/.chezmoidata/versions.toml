@@ -7,7 +7,7 @@
 # A version update takes every checksum from the release's SHASUMS256.txt.
 [mise]
 # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+)$
-version = "2026.12.7"
+version = "2026.12.14"
 
 [mise.sha256]
 linux-arm64 = "c62afb6a98df20fb9c874c69df6deea0e22390a47e3f5360c1a8977741307740"

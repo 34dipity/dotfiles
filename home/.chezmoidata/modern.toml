@@ -135,7 +135,7 @@ legacy = ["colordiff"]
 preferred = "delta"
 tool = "delta"
 # renovate: datasource=github-releases depName=dandavison/delta
-version = "0.23.0"
+version = "0.25.0"
 reason = "It pages Git's diffs with syntax highlighting."
 keep = "None."
 next = "delta {args}"
@@ -155,7 +155,7 @@ legacy = ["xq", "tomlq"]
 preferred = "yq"
 tool = "yq"
 # renovate: datasource=github-releases depName=mikefarah/yq extractVersion=^v(?<version>.+)$
-version = "4.54.3"
+version = "4.55.1"
 reason = "One tool queries YAML, TOML, and XML."
 keep = "None."
 next = "yq {args}"
@@ -228,7 +228,7 @@ legacy = []
 preferred = "delta"
 tool = "delta"
 # renovate: datasource=github-releases depName=dandavison/delta
-version = "0.23.0"
+version = "0.25.0"
 reason = "It renders structural Git diffs as the pager on every host."
 keep = "Git produces its own patch bytes before the pager runs."
 next = "delta {args}"
