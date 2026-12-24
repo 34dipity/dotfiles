@@ -202,7 +202,7 @@
     {"mode":"0644","path":".agents/skills/pull-request/SKILL.md","sha256":"681a6b421ce91656a694afa0245acdc661bb1aeba713abd49e659efc400015df","type":"file"},
     {"mode":"0755","path":".agents/skills/pull-request/assets","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/pull-request/assets/coderabbit.yaml","sha256":"14df217b43fe76d099d2d7b08d790abf5effeeca8940d3e1948a1f10fcf38315","type":"file"},
-    {"mode":"0644","path":".agents/skills/pull-request/assets/workflow-policy.json","sha256":"4df8dc2c39e8b3a40ec41553dd7256576c2c1b70c5ab561285efde1b0d357f77","type":"file"},
+    {"mode":"0644","path":".agents/skills/pull-request/assets/workflow-policy.json","sha256":"cbaac86546a7b95b6146a20e7c0ef3de6a35eb68afe835be70d00120fe6b2657","type":"file"},
     {"mode":"0755","path":".agents/skills/pull-request/references","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/pull-request/references/attachments.md","sha256":"116e6aecee74240b3841b4dfada1557d60ed15d03f33ab530fee85a27cd5498c","type":"file"},
     {"mode":"0644","path":".agents/skills/pull-request/references/importance.md","sha256":"73273b6bbcc960477805493b67e2b28e7b53b1573b7a7f8cf05ac4b1d18d2860","type":"file"},
