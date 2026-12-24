@@ -35,7 +35,7 @@ pub const CORE_SOURCES: &str = "crates/rules/src";
 /// The directories whose Rust sources the gate reads for callers and unsafe sites.
 const SOURCE_ROOTS: [&str; 2] = ["crates", "xtask"];
 
-const GITHUB_REPOSITORY: &str = "P4suta/dotfiles";
+const GITHUB_REPOSITORY: &str = "34dipity/dotfiles";
 const MIN_CFG_ATTR_ARGUMENTS: usize = 2;
 
 /// The mutation configuration, whose exclusions count as exemptions.
@@ -2508,4 +2508,25 @@ pub fn check(root: &Path, closed: IssueState<'_>) -> Result<()> {
         measured.subjects, measured.proved, measured.exempt, measured.harnesses, measured.probes
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GITHUB_REPOSITORY;
+
+    #[test]
+    fn pilot_issues_belong_to_the_dotfiles_repository_of_a_personal_owner() {
+        let policy: serde_json::Value = serde_json::from_str(include_str!(
+            "../../home/dot_agents/skills/pull-request/assets/workflow-policy.json"
+        ))
+        .unwrap();
+        assert!(
+            policy["personal_owners"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|owner| owner["login"].as_str()
+                    == GITHUB_REPOSITORY.strip_suffix("/dotfiles"))
+        );
+    }
 }
