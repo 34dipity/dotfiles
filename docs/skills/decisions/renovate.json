@@ -1,8 +1,9 @@
 {
-  "revision": "819d63d845c78cc165ade982ee978bfb10b8e29ff3299474cb748521b3437505",
-  "outcome": "keep",
-  "reason": "Prose cut to the minimum without changing the skill's instructions.",
+  "revision": "5fa6da32561343db520228917d78d3be6381b34be152e49070e3b4964bdf5bc1",
+  "outcome": "implemented",
+  "reason": "Select the shared preset through the login that GitHub reports for the account, as `.github/renovate.json5` does.\nKeep the link to the preset repository and every other instruction as they stand.",
   "evidence": [
+    ".github/renovate.json5",
     "home/dot_agents/skills/renovate/SKILL.md"
   ],
   "revisit": null
