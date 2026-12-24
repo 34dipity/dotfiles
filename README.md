@@ -5,7 +5,7 @@ One chezmoi source for Mac, Linux, Windows, and WSL with Rust-driven setup.
 ## Installation
 
 ```sh
-git clone https://github.com/P4suta/dotfiles.git
+git clone https://github.com/34dipity/dotfiles.git
 cd dotfiles
 mise install
 chezmoi init --source .

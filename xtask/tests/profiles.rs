@@ -801,9 +801,12 @@ fn every_owner_source_clones_over_https_without_transport_overrides() {
     )
     .unwrap();
     for (source, expected) in [
-        (OwnerSource::Ocomment, "https://github.com/P4suta/OComment"),
-        (OwnerSource::Domyjob, "https://github.com/P4suta/domyjob"),
-        (OwnerSource::Fleet, "https://github.com/P4suta/fleet"),
+        (
+            OwnerSource::Ocomment,
+            "https://github.com/34dipity/OComment",
+        ),
+        (OwnerSource::Domyjob, "https://github.com/34dipity/domyjob"),
+        (OwnerSource::Fleet, "https://github.com/34dipity/fleet"),
     ] {
         let mut arguments = source.clone_arguments(&scope.path().join("checkout"));
         let clone = arguments

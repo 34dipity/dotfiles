@@ -10,8 +10,8 @@ const NIX: &str = "/nix/var/nix/profiles/default/bin/nix";
 
 /// Bash at its fixed system path, so a user's `PATH` can't substitute another.
 const BASH: &str = "/bin/bash";
-const OCOMMENT_PIN: &str = "cargo:https://github.com/P4suta/OComment";
-const NJUTEST_PIN: &str = "cargo:https://github.com/P4suta/njutest";
+const OCOMMENT_PIN: &str = "cargo:https://github.com/34dipity/OComment";
+const NJUTEST_PIN: &str = "cargo:https://github.com/34dipity/njutest";
 const NJUTEST_PROVISION: Provision = Provision::PinnedEnvironment {
     environment: "njutest",
     key: NJUTEST_PIN,
@@ -684,6 +684,32 @@ mod tests {
                 .command()
                 .get_envs()
                 .any(|(name, _)| name == "MISE_ENV")
+        );
+    }
+
+    #[test]
+    fn ocomment_pin_names_a_tool_key_of_the_repository_mise_configuration() {
+        let Provision::Pinned(key) = Tool::Ocomment.provision() else {
+            panic!("OComment requires its repository pin")
+        };
+        let entry = format!("\"{key}\" = ");
+        assert!(
+            include_str!("../../../mise.toml")
+                .lines()
+                .any(|line| line.starts_with(&entry))
+        );
+    }
+
+    #[test]
+    fn njutest_pin_names_a_tool_key_of_the_njutest_environment() {
+        let Provision::PinnedEnvironment { key, .. } = Tool::Njutest.provision() else {
+            panic!("assessment tool requires its optional provider")
+        };
+        let entry = format!("\"{key}\" = ");
+        assert!(
+            include_str!("../../../mise.njutest.toml")
+                .lines()
+                .any(|line| line.starts_with(&entry))
         );
     }
 }

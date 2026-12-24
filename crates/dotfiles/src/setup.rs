@@ -323,7 +323,7 @@ pub const GUARD_PROFILE: &str = "release-guard";
 const CLAUDE_INSTALLER: &str = "https://claude.ai/install.sh";
 const CLAUDE_WINDOWS_INSTALLER: &str = "https://claude.ai/install.ps1";
 const ONEPASSWORD_APP: &str = "/Applications/1Password.app";
-const OWNER_HTTPS: &str = "https://github.com/P4suta";
+const OWNER_HTTPS: &str = "https://github.com/34dipity";
 
 fn installation_stage(root: &Path) -> Result<tempfile::TempDir> {
     fs::create_dir_all(root)?;
