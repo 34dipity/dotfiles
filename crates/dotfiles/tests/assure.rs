@@ -209,7 +209,7 @@ impl Fixture {
             "remote",
             "add",
             "origin",
-            "https://github.com/P4suta/fixture.git",
+            "https://github.com/34dipity/fixture.git",
         ])?;
         Ok(fixture)
     }
@@ -255,7 +255,7 @@ impl Fixture {
             .path()
             .join("assure")
             .join("repos")
-            .join("p4suta__fixture.toml");
+            .join("34dipity__fixture.toml");
         fs::create_dir_all(path.parent().unwrap())?;
         fs::write(&path, text)?;
         Ok(path)
@@ -1076,11 +1076,15 @@ fn origin_url_forms_and_case_resolve_the_same_owner_path() -> Result<()> {
     let expected = fixture
         .scope
         .path()
-        .join("assure/repos/p4suta__fixture.toml");
+        .join("assure/repos/34dipity__fixture.toml");
+    assert_eq!(
+        assure::owner_path(&fixture.root, &catalog)?,
+        Some(expected.clone())
+    );
     for origin in [
-        "https://github.com/P4suta/Fixture.git",
-        "git@github.com:p4suta/fixture.git",
-        "ssh://git@github.com/P4SUTA/FIXTURE.git/",
+        "https://github.com/34Dipity/Fixture.git",
+        "git@github.com:34dipity/fixture.git",
+        "ssh://git@github.com/34DIPITY/FIXTURE.git/",
     ] {
         fixture.git(&["remote", "set-url", "origin", origin])?;
         assert_eq!(
@@ -1090,7 +1094,7 @@ fn origin_url_forms_and_case_resolve_the_same_owner_path() -> Result<()> {
     }
     for origin in [
         "https://github.com/../fixture",
-        "https://example.com/p4suta/fixture.git",
+        "https://example.com/34dipity/fixture.git",
     ] {
         fixture.git(&["remote", "set-url", "origin", origin])?;
         assert_eq!(assure::owner_path(&fixture.root, &catalog)?, None);
@@ -1112,7 +1116,7 @@ fn origin_url_forms_and_case_resolve_the_same_owner_path() -> Result<()> {
         "remote",
         "add",
         "origin",
-        "https://github.com/P4suta/Fixture.git",
+        "https://github.com/34Dipity/Fixture.git",
     ])?;
     assert_eq!(assure::owner_path(&fixture.root, &catalog)?, Some(expected));
     Ok(())
