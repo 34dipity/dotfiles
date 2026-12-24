@@ -5508,11 +5508,17 @@ fn stack_creation_retires_a_pending_independent_declaration() -> Result<()> {
         fixture.directory.path(),
         &["checkout", "-q", "member"],
     );
+    let reported = serde_json::json!({
+        "id":37,"full_name":"34dipity/Project","owner":{"login":"34dipity","id":42_543_015},
+        "fork":false,"default_branch":"main"
+    })
+    .to_string();
     let pulls = serde_json::json!([
-        owned_work(4, "a", "main", &parent, "34dipity/project"),
-        owned_work(5, "feature", "a", &feature, "34dipity/project")
+        owned_work(4, "a", "main", &parent, "34dipity/Project"),
+        owned_work(5, "feature", "a", &feature, "34dipity/Project")
     ]);
     let started = work_command(&fixture, &checkout, "start", &pulls)?
+        .env("GH_FIXTURE_REPOSITORY", &reported)
         .args([
             "--issue",
             "23",
@@ -5545,6 +5551,7 @@ fn stack_creation_retires_a_pending_independent_declaration() -> Result<()> {
     .env("HOME", fixture.context_home.path())
     .env("USERPROFILE", fixture.context_home.path())
     .env("GH_FIXTURE_PULLS", pulls.to_string())
+    .env("GH_FIXTURE_REPOSITORY", &reported)
     .args(["--base", "feature"])
     .output()?;
     assert!(
