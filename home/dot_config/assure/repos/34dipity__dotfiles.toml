@@ -236,3 +236,36 @@ ceiling = 0
 shape = "parser"
 path = "crates/dotguard/src/renovate/report.rs"
 by = "fuzz/fuzz_targets/renovate_report.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotguard/src/renovate/tarball.rs"
+by = "fuzz/fuzz_targets/renovate_report.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotguard/src/renovate/ci_pin.rs"
+by = "fuzz/fuzz_targets/ci_pin.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/dotguard/src/renovate/mise.rs"
+by = "fuzz/fuzz_targets/ci_pin.rs"
+
+[[owner]]
+shape = "parser"
+path = "crates/coderabbit-guard/src/receipt.rs"
+by = "fuzz/fuzz_targets/review_completion.rs"
+
+[[budget]]
+name = "mutants-timed-out"
+ceiling = 0
+
+[[budget]]
+name = "unsafe-sites"
+ceiling = 5
+
+[[owner]]
+shape = "parser"
+path = "xtask/src/proof_image_prepare.rs"
+by = "fuzz/fuzz_targets/proof_image_server.rs"
