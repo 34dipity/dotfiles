@@ -240,7 +240,7 @@ impl Fixture {
                 self.directory.path().join("gh-stack.log"),
             )
             .env_remove("DOTGUARD_STACK")
-            .env("GH_FIXTURE_USER", r#"{"login":"P4suta","id":42543015}"#)
+            .env("GH_FIXTURE_USER", r#"{"login":"34dipity","id":42543015}"#)
             .env("GH_FIXTURE_REPOSITORY", serde_json::json!({
                 "id":37,"full_name":repo,"owner":{"login":repo.split('/').next().unwrap_or_default(),"id":1},"fork":false,"default_branch":"main"
             }).to_string())
@@ -324,7 +324,7 @@ impl Fixture {
         }));
         let diff_sha256 = platform::build_inputs::hex(&Sha256::digest(&diff.stdout));
         let statement = serde_json::json!({
-            "schema":1,"signer":"P4suta","binding":{"repository":repo,"base":base,"head":head,"diff_sha256":diff_sha256},
+            "schema":1,"signer":"34dipity","binding":{"repository":repo,"base":base,"head":head,"diff_sha256":diff_sha256},
             "assessment":{"level":self.level,"model":"fixture model","rationale":"The actual committed fixture change has the selected consequence scope.","evidence":[{"path":path,"change":"The actual committed file changed at this exact head."}],"severe":severe,"finding_dispositions":[]},"history":null
         });
         let signed =
@@ -394,17 +394,17 @@ impl Fixture {
         legacy_assessment: bool,
     ) -> Result<Command> {
         let mut command = if legacy_assessment {
-            self.command_for_repo(operation, "P4suta/project")?
+            self.command_for_repo(operation, "34dipity/project")?
         } else {
-            self.command_at_repo(operation, "P4suta/project", false)?
+            self.command_at_repo(operation, "34dipity/project", false)?
         };
         command
             .env("GH_FIXTURE_REPOSITORY", serde_json::json!({
-                "id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":42_543_015},"fork":false,"default_branch":"main"
+                "id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":42_543_015},"fork":false,"default_branch":"main"
             }).to_string())
             .env("GH_FIXTURE_ISSUE", serde_json::json!({
                 "number":23,"title":"Preserve edits","body":"The original input must survive edits.",
-                "state":"open","html_url":"https://github.com/P4suta/project/issues/23"
+                "state":"open","html_url":"https://github.com/34dipity/project/issues/23"
             }).to_string());
         if operation == "start" {
             self.prepare_context_signer(&mut command)?;
@@ -435,7 +435,7 @@ impl Fixture {
                 "remote",
                 "set-url",
                 "origin",
-                "https://github.com/P4suta/project.git",
+                "https://github.com/34dipity/project.git",
             ],
         )?;
         git(
@@ -443,8 +443,8 @@ impl Fixture {
             &[
                 "config",
                 "--local",
-                "url.https://github.com/P4suta/project.git.insteadOf",
-                "https://github.com/P4suta/project.git",
+                "url.https://github.com/34dipity/project.git.insteadOf",
+                "https://github.com/34dipity/project.git",
             ],
         )?;
         assert!(
@@ -454,7 +454,7 @@ impl Fixture {
                 None
             )?
             .trim()
-                == "https://github.com/P4suta/project.git",
+                == "https://github.com/34dipity/project.git",
             "parent fixture origin must match the isolated child without ambient rewrites"
         );
         command
@@ -495,7 +495,7 @@ impl Fixture {
 }
 
 const FORK_SOURCE: &str = "contributor/project";
-const FORK_TARGET: &str = "P4suta/project";
+const FORK_TARGET: &str = "34dipity/project";
 
 struct ForkFixture {
     fixture: Fixture,
@@ -532,7 +532,7 @@ impl ForkFixture {
 
     fn repositories(source: &serde_json::Value) -> String {
         let target = serde_json::json!({
-            "id":37,"full_name":FORK_TARGET,"owner":{"login":"P4suta","id":42_543_015},
+            "id":37,"full_name":FORK_TARGET,"owner":{"login":"34dipity","id":42_543_015},
             "fork":false,"default_branch":"main"
         });
         format!("repos/{FORK_TARGET}={target}\nrepos/{FORK_SOURCE}={source}")
@@ -3331,11 +3331,11 @@ fn personal_publication_requires_a_real_open_issue_and_visible_reference() -> Re
 #[test]
 fn global_owner_identity_and_forks_preserve_upstream_rules() -> Result<()> {
     for (repository, accepted) in [
-        (serde_json::json!({"id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":42_543_015},"fork":true}).to_string(), true),
-        (serde_json::json!({"id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":1},"fork":false}).to_string(), false),
+        (serde_json::json!({"id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":42_543_015},"fork":true}).to_string(), true),
+        (serde_json::json!({"id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":1},"fork":false}).to_string(), false),
         (serde_json::json!({"id":37,"full_name":"other/project","owner":{"login":"other","id":1},"fork":false}).to_string(), false),
-        (serde_json::json!({"id":37,"full_name":"P4suta/project","owner":{"login":"other","id":42_543_015},"fork":false}).to_string(), false),
-        (serde_json::json!({"id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":42_543_015},"fork":null}).to_string(), false),
+        (serde_json::json!({"id":37,"full_name":"34dipity/project","owner":{"login":"other","id":42_543_015},"fork":false}).to_string(), false),
+        (serde_json::json!({"id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":42_543_015},"fork":null}).to_string(), false),
         ("{truncated".into(), false),
     ] {
         let fixture = Fixture::new(BODY)?;
