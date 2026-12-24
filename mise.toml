@@ -26,7 +26,7 @@ powershell = "7.7.1"
 "cargo:cargo-fuzz" = { version = "0.13.2", os = ["macos", "linux"] }
 "cargo:gungraun-runner" = { version = "0.20.1", os = ["linux"] }
 "github:github/gh-stack" = { version = "v0.3.0", bin = "gh-stack" }
-"cargo:https://github.com/P4suta/OComment" = { version = "rev:552c8d0c340d25bc0557ba8988eaa231a67408d0", crate = "ocomment", locked = true }
+"cargo:https://github.com/34dipity/OComment" = { version = "rev:552c8d0c340d25bc0557ba8988eaa231a67408d0", crate = "ocomment", locked = true }
 vale = "3.31.0"
 actionlint = "1.7.12"
 zizmor = "1.33.1"
