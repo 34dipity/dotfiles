@@ -6237,35 +6237,46 @@ fn merged_pr_checks_validate_closed_issues_without_weakening_review() -> Result<
 #[test]
 fn the_repository_owner_can_assess_a_bot_pull_request() -> Result<()> {
     let body = format!("{BODY}\nCloses #23.\n");
-    let fixture = Fixture::new(&body)?;
-    let branch = git(fixture.directory.path(), &["branch", "--show-current"])?;
-    let mut command = fixture.personal_command("edit")?;
-    let output = command
-        .args(["--title", "fix: preserve edits", "--body-file"])
-        .arg(&fixture.body)
-        .args(["--pr", "17", "--issue", "23"])
-        .env(
-            "GH_FIXTURE_VIEW",
-            serde_json::json!({
-                "title":"fix: preserve edits", "body":body,
-                "state":"OPEN", "isDraft":true,
-                "author":{"login":"app/renovate","is_bot":true},
-                "headRefName":branch, "headRepository":{"name":"project"},
-                "headRepositoryOwner":{"login":"34dipity"},
-                "isCrossRepository":false
-            })
-            .to_string(),
-        )
-        .output()?;
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let log = fixture.log()?;
-    assert!(log.contains("users/34dipity/ssh_signing_keys"));
-    assert!(!log.contains("users/app/renovate/ssh_signing_keys"));
-    assert!(log.contains("\nedit\n17\n"));
+    for reported in ["project", "Project"] {
+        let fixture = Fixture::new(&body)?;
+        let branch = git(fixture.directory.path(), &["branch", "--show-current"])?;
+        let mut command = fixture.personal_command("edit")?;
+        let output = command
+            .args(["--title", "fix: preserve edits", "--body-file"])
+            .arg(&fixture.body)
+            .args(["--pr", "17", "--issue", "23"])
+            .env(
+                "GH_FIXTURE_REPOSITORY",
+                serde_json::json!({
+                    "id":37,"full_name":format!("34dipity/{reported}"),
+                    "owner":{"login":"34dipity","id":42_543_015},
+                    "fork":false,"default_branch":"main"
+                })
+                .to_string(),
+            )
+            .env(
+                "GH_FIXTURE_VIEW",
+                serde_json::json!({
+                    "title":"fix: preserve edits", "body":body,
+                    "state":"OPEN", "isDraft":true,
+                    "author":{"login":"app/renovate","is_bot":true},
+                    "headRefName":branch, "headRepository":{"name":reported},
+                    "headRepositoryOwner":{"login":"34dipity"},
+                    "isCrossRepository":false
+                })
+                .to_string(),
+            )
+            .output()?;
+        assert!(
+            output.status.success(),
+            "{reported}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let log = fixture.log()?;
+        assert!(log.contains("users/34dipity/ssh_signing_keys"));
+        assert!(!log.contains("users/app/renovate/ssh_signing_keys"));
+        assert!(log.contains("\nedit\n17\n"));
+    }
     Ok(())
 }
 
