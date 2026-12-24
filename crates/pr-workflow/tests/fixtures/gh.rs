@@ -555,7 +555,7 @@ fn view_fields(mut view: String) -> Result<String, Box<dyn std::error::Error>> {
         ("headRefOid", format!("\"{head}\"")),
         ("baseRefOid", format!("\"{base}\"")),
         ("baseRefName", "\"main\"".into()),
-        ("author", "{\"login\":\"P4suta\"}".into()),
+        ("author", "{\"login\":\"34dipity\"}".into()),
         ("labels", "[]".into()),
     ] {
         if !view.contains(&format!("\"{name}\":")) {

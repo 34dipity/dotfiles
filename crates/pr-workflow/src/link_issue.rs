@@ -280,3 +280,48 @@ pub(super) fn run(repo: &str, pr: NonZeroU64, issue: NonZeroU64) -> Result<()> {
     println!("Linked issue #{issue} to PR #{pr} in {repo}");
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn a_pr_base_matches_its_destination_in_the_letter_case_github_reports() -> Result<()> {
+        let github = Github {
+            policy: crate::workflow_policy()?,
+            login: "contributor".into(),
+            user_id: 20,
+            repositories: RefCell::new(BTreeMap::from([
+                (
+                    "upstream/project".to_owned(),
+                    serde_json::from_value(serde_json::json!({
+                        "id":1,"full_name":"Upstream/Project","owner":{"login":"Upstream","id":10},
+                        "fork":false
+                    }))?,
+                ),
+                (
+                    "contributor/project".to_owned(),
+                    serde_json::from_value(serde_json::json!({
+                        "id":2,"full_name":"contributor/project",
+                        "owner":{"login":"contributor","id":20},
+                        "fork":true,"source":{"id":1,"full_name":"Upstream/Project"}
+                    }))?,
+                ),
+            ])),
+        };
+        let pull: Pull = serde_json::from_value(serde_json::json!({
+            "number":17,"html_url":"https://github.com/Upstream/Project/pull/17",
+            "title":"fix: preserve edits","body":null,"state":"open","draft":true,
+            "user":{"id":20,"login":"contributor"},
+            "head":{"ref":"feature","sha":"a".repeat(40),"repo":{"id":2,"full_name":"contributor/project"}},
+            "base":{"ref":"main","sha":"b".repeat(40),"repo":{"id":1,"full_name":"Upstream/Project"}},
+            "labels":[],"requested_reviewers":[],"requested_teams":[]
+        }))?;
+        let binding = source(&github, "upstream/project", &pull)?;
+        assert_eq!(binding.target(), "upstream/project");
+        assert_eq!(binding.source(), "contributor/project");
+        Ok(())
+    }
+}

@@ -1,7 +1,7 @@
 {
-  "revision": "e46d9cc2e2e61436c8afb4d491b3d1f39c2ab6e7ae74ffe4595019b37fd05d40",
+  "revision": "f7add7271cfe7f62afdbd05046f2aa8562753f8708456743720d8c61cc6055b6",
   "outcome": "implemented",
-  "reason": "Let a requested change in a personal non-fork repository authorize its ready transition and merge unless the user holds a step.\nKeep the user's separate request for every step in other repositories.\nPreserve the issue prerequisite, required checks, review findings, and the draft start.",
+  "reason": "Name the personal owner by the login that GitHub reports for the account, with the same numeric id.\nKeep every other rule of the workflow policy as it stands.",
   "evidence": [
     "docs/adr/merge-after-coderabbit-review-limits.md",
     "docs/adr/scope-contribution-exceptions-to-upstream-sources.md",
@@ -92,7 +92,7 @@
   "revisit": null,
   "size": {
     "outcome": "keep",
-    "reason": "Keep destination, authorization, issue, and integration rules together because every PR operation depends on them.\nConditional workflow examples and attachment procedures already live in references.",
+    "reason": "The change touches the policy asset alone, so the entrypoint keeps its scope.\nKeep destination, authorization, issue, and integration rules together because every PR operation depends on them.",
     "revisit": null
   }
 }

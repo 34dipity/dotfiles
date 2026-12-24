@@ -2984,6 +2984,28 @@ fn require_checkout_origin(target: &Target, url: &str) -> Result<()> {
     )
 }
 
+#[cfg(test)]
+mod checkout_origin {
+    use super::*;
+
+    #[test]
+    fn an_origin_names_the_target_in_any_letter_case() {
+        let target = Target {
+            repo: "upstream/project".into(),
+            title_policy: None,
+            issue: None,
+            cli_receipt: None,
+            prior_cli_receipt: None,
+        };
+        assert!(
+            require_checkout_origin(&target, "https://github.com/Upstream/Project.git\n").is_ok()
+        );
+        assert!(
+            require_checkout_origin(&target, "https://github.com/upstream/other.git\n").is_err()
+        );
+    }
+}
+
 /// Runs the pinned gh-stack on the target repository and takes the lease when it rewrites or pushes branches.
 fn gh_stack(target: &Target, lease: Option<&Lease>, args: &[&str]) -> Result<()> {
     let mut process = tool::owner_gh_stack()?;

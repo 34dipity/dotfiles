@@ -240,7 +240,7 @@ impl Fixture {
                 self.directory.path().join("gh-stack.log"),
             )
             .env_remove("DOTGUARD_STACK")
-            .env("GH_FIXTURE_USER", r#"{"login":"P4suta","id":42543015}"#)
+            .env("GH_FIXTURE_USER", r#"{"login":"34dipity","id":42543015}"#)
             .env("GH_FIXTURE_REPOSITORY", serde_json::json!({
                 "id":37,"full_name":repo,"owner":{"login":repo.split('/').next().unwrap_or_default(),"id":1},"fork":false,"default_branch":"main"
             }).to_string())
@@ -324,7 +324,7 @@ impl Fixture {
         }));
         let diff_sha256 = platform::build_inputs::hex(&Sha256::digest(&diff.stdout));
         let statement = serde_json::json!({
-            "schema":1,"signer":"P4suta","binding":{"repository":repo,"base":base,"head":head,"diff_sha256":diff_sha256},
+            "schema":1,"signer":"34dipity","binding":{"repository":repo,"base":base,"head":head,"diff_sha256":diff_sha256},
             "assessment":{"level":self.level,"model":"fixture model","rationale":"The actual committed fixture change has the selected consequence scope.","evidence":[{"path":path,"change":"The actual committed file changed at this exact head."}],"severe":severe,"finding_dispositions":[]},"history":null
         });
         let signed =
@@ -394,17 +394,17 @@ impl Fixture {
         legacy_assessment: bool,
     ) -> Result<Command> {
         let mut command = if legacy_assessment {
-            self.command_for_repo(operation, "P4suta/project")?
+            self.command_for_repo(operation, "34dipity/project")?
         } else {
-            self.command_at_repo(operation, "P4suta/project", false)?
+            self.command_at_repo(operation, "34dipity/project", false)?
         };
         command
             .env("GH_FIXTURE_REPOSITORY", serde_json::json!({
-                "id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":42_543_015},"fork":false,"default_branch":"main"
+                "id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":42_543_015},"fork":false,"default_branch":"main"
             }).to_string())
             .env("GH_FIXTURE_ISSUE", serde_json::json!({
                 "number":23,"title":"Preserve edits","body":"The original input must survive edits.",
-                "state":"open","html_url":"https://github.com/P4suta/project/issues/23"
+                "state":"open","html_url":"https://github.com/34dipity/project/issues/23"
             }).to_string());
         if operation == "start" {
             self.prepare_context_signer(&mut command)?;
@@ -435,7 +435,7 @@ impl Fixture {
                 "remote",
                 "set-url",
                 "origin",
-                "https://github.com/P4suta/project.git",
+                "https://github.com/34dipity/project.git",
             ],
         )?;
         git(
@@ -443,8 +443,8 @@ impl Fixture {
             &[
                 "config",
                 "--local",
-                "url.https://github.com/P4suta/project.git.insteadOf",
-                "https://github.com/P4suta/project.git",
+                "url.https://github.com/34dipity/project.git.insteadOf",
+                "https://github.com/34dipity/project.git",
             ],
         )?;
         assert!(
@@ -454,7 +454,7 @@ impl Fixture {
                 None
             )?
             .trim()
-                == "https://github.com/P4suta/project.git",
+                == "https://github.com/34dipity/project.git",
             "parent fixture origin must match the isolated child without ambient rewrites"
         );
         command
@@ -495,7 +495,7 @@ impl Fixture {
 }
 
 const FORK_SOURCE: &str = "contributor/project";
-const FORK_TARGET: &str = "P4suta/project";
+const FORK_TARGET: &str = "34dipity/project";
 
 struct ForkFixture {
     fixture: Fixture,
@@ -532,7 +532,7 @@ impl ForkFixture {
 
     fn repositories(source: &serde_json::Value) -> String {
         let target = serde_json::json!({
-            "id":37,"full_name":FORK_TARGET,"owner":{"login":"P4suta","id":42_543_015},
+            "id":37,"full_name":FORK_TARGET,"owner":{"login":"34dipity","id":42_543_015},
             "fork":false,"default_branch":"main"
         });
         format!("repos/{FORK_TARGET}={target}\nrepos/{FORK_SOURCE}={source}")
@@ -1044,7 +1044,7 @@ fn issue_contexts_stay_in_owner_local_state_and_never_reach_a_clone() -> Result<
             fresh.to_str().context("fresh clone path")?,
         ],
     )?;
-    let origin = "https://github.com/P4suta/project.git";
+    let origin = "https://github.com/34dipity/project.git";
     git(&fresh, &["remote", "set-url", "origin", origin])?;
     git(
         &fresh,
@@ -3040,7 +3040,7 @@ fn remote_promotion_requires_checked_start_and_preserves_actual_local_history() 
             "remote",
             "add",
             "origin",
-            "https://github.com/P4suta/project.git",
+            "https://github.com/34dipity/project.git",
         ],
     )?;
     let mut start = fixture.personal_command("start")?;
@@ -3135,7 +3135,7 @@ fn an_unusable_repository_policy_or_identity_is_refused_by_its_rule() -> Result<
     assert_eq!(rule(&output), "pr.title-policy");
     let output = fixture
         .command("start")?
-        .env("GH_FIXTURE_USER", r#"{"login":"P4suta","id":0}"#)
+        .env("GH_FIXTURE_USER", r#"{"login":"34dipity","id":0}"#)
         .output()?;
     assert_eq!(rule(&output), "pr.auth");
     let output = fixture
@@ -3143,7 +3143,7 @@ fn an_unusable_repository_policy_or_identity_is_refused_by_its_rule() -> Result<
         .env(
             "GH_FIXTURE_REPOSITORY",
             serde_json::json!({
-                "full_name":"P4suta/project","owner":{"login":"P4suta","id":1},"fork":false
+                "full_name":"34dipity/project","owner":{"login":"34dipity","id":1},"fork":false
             })
             .to_string(),
         )
@@ -3179,8 +3179,8 @@ fn creation_refuses_an_invalid_branch_and_reports_a_failed_request() -> Result<(
 const LEGACY_TRANSPORT: &str = ".pr-workflow/contexts.json";
 
 /// A described diagram that the personal fixture repository stores, which a personal body shows.
-const DIAGRAM: &str = "![Flow of the preserved edits](https://github.com/P4suta/project/blob/diagrams/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.svg?raw=true)";
-const BODY: &str = "## Why\nAvoid losing edits.\n\n![Flow of the preserved edits](https://github.com/P4suta/project/blob/diagrams/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.svg?raw=true)\n\n## Changes\nPreserve the original input.\n\n## Validation\nThe targeted regression test passed.\n";
+const DIAGRAM: &str = "![Flow of the preserved edits](https://github.com/34dipity/project/blob/diagrams/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.svg?raw=true)";
+const BODY: &str = "## Why\nAvoid losing edits.\n\n![Flow of the preserved edits](https://github.com/34dipity/project/blob/diagrams/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.svg?raw=true)\n\n## Changes\nPreserve the original input.\n\n## Validation\nThe targeted regression test passed.\n";
 
 /// Whether the command names `--issue 23`, the issue GitHub returns, what follows [`BODY`] in the document, and whether publication proceeds.
 type Publication = (bool, Option<&'static str>, &'static str, bool);
@@ -3213,7 +3213,7 @@ const PUBLICATIONS: &[Publication] = &[
     (
         true,
         Some(
-            r#"{"number":23,"title":"Preserve edits","body":"Input must survive.","state":"closed","html_url":"https://github.com/P4suta/project/issues/23"}"#,
+            r#"{"number":23,"title":"Preserve edits","body":"Input must survive.","state":"closed","html_url":"https://github.com/34dipity/project/issues/23"}"#,
         ),
         "\nCloses #23.\n",
         false,
@@ -3221,7 +3221,7 @@ const PUBLICATIONS: &[Publication] = &[
     (
         true,
         Some(
-            r#"{"number":24,"title":"Preserve edits","body":"Input must survive.","state":"open","html_url":"https://github.com/P4suta/project/issues/24"}"#,
+            r#"{"number":24,"title":"Preserve edits","body":"Input must survive.","state":"open","html_url":"https://github.com/34dipity/project/issues/24"}"#,
         ),
         "\nCloses #23.\n",
         false,
@@ -3229,7 +3229,7 @@ const PUBLICATIONS: &[Publication] = &[
     (
         true,
         Some(
-            r#"{"number":23,"title":"Preserve edits","body":null,"state":"open","html_url":"https://github.com/P4suta/project/issues/23"}"#,
+            r#"{"number":23,"title":"Preserve edits","body":null,"state":"open","html_url":"https://github.com/34dipity/project/issues/23"}"#,
         ),
         "\nCloses #23.\n",
         false,
@@ -3237,7 +3237,7 @@ const PUBLICATIONS: &[Publication] = &[
     (
         true,
         Some(
-            r#"{"number":23,"title":"Preserve edits","body":"<!-- instructions -->","state":"open","html_url":"https://github.com/P4suta/project/issues/23"}"#,
+            r#"{"number":23,"title":"Preserve edits","body":"<!-- instructions -->","state":"open","html_url":"https://github.com/34dipity/project/issues/23"}"#,
         ),
         "\nCloses #23.\n",
         false,
@@ -3245,7 +3245,7 @@ const PUBLICATIONS: &[Publication] = &[
     (
         true,
         Some(
-            r#"{"number":23,"title":"Preserve edits","body":"TODO: describe intent","state":"open","html_url":"https://github.com/P4suta/project/issues/23"}"#,
+            r#"{"number":23,"title":"Preserve edits","body":"TODO: describe intent","state":"open","html_url":"https://github.com/34dipity/project/issues/23"}"#,
         ),
         "\nCloses #23.\n",
         false,
@@ -3261,7 +3261,7 @@ const PUBLICATIONS: &[Publication] = &[
     (
         true,
         Some(
-            r#"{"number":23,"title":"Preserve edits","body":"Input must survive.","state":"open","html_url":"https://github.com/P4suta/project/issues/23","pull_request":{}}"#,
+            r#"{"number":23,"title":"Preserve edits","body":"Input must survive.","state":"open","html_url":"https://github.com/34dipity/project/issues/23","pull_request":{}}"#,
         ),
         "\nCloses #23.\n",
         false,
@@ -3271,7 +3271,7 @@ const PUBLICATIONS: &[Publication] = &[
     (
         true,
         None,
-        "\nFixes [the issue](https://github.com/P4suta/project/issues/23).\n",
+        "\nFixes [the issue](https://github.com/34dipity/project/issues/23).\n",
         true,
     ),
 ];
@@ -3331,11 +3331,11 @@ fn personal_publication_requires_a_real_open_issue_and_visible_reference() -> Re
 #[test]
 fn global_owner_identity_and_forks_preserve_upstream_rules() -> Result<()> {
     for (repository, accepted) in [
-        (serde_json::json!({"id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":42_543_015},"fork":true}).to_string(), true),
-        (serde_json::json!({"id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":1},"fork":false}).to_string(), false),
+        (serde_json::json!({"id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":42_543_015},"fork":true}).to_string(), true),
+        (serde_json::json!({"id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":1},"fork":false}).to_string(), false),
         (serde_json::json!({"id":37,"full_name":"other/project","owner":{"login":"other","id":1},"fork":false}).to_string(), false),
-        (serde_json::json!({"id":37,"full_name":"P4suta/project","owner":{"login":"other","id":42_543_015},"fork":false}).to_string(), false),
-        (serde_json::json!({"id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":42_543_015},"fork":null}).to_string(), false),
+        (serde_json::json!({"id":37,"full_name":"34dipity/project","owner":{"login":"other","id":42_543_015},"fork":false}).to_string(), false),
+        (serde_json::json!({"id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":42_543_015},"fork":null}).to_string(), false),
         ("{truncated".into(), false),
     ] {
         let fixture = Fixture::new(BODY)?;
@@ -3415,7 +3415,7 @@ fn assert_context_replay_is_refused(
             "remote",
             "set-url",
             "origin",
-            "https://github.com/P4suta/other.git",
+            "https://github.com/34dipity/other.git",
         ],
     )?;
     assert!(platform::issue_context::guard_for(root, paths, home).is_err());
@@ -3443,7 +3443,7 @@ fn checked_issue_context_guards_scoped_edits_and_rejects_repo_hints_and_replay()
     let snapshot = platform::issue_context::snapshot(
         &root,
         platform::issue_context::Destination {
-            repository: "P4suta/project".into(),
+            repository: "34dipity/project".into(),
             repository_id: 37,
             owner_id: 42_543_015,
             required: true,
@@ -3534,7 +3534,7 @@ fn integration_checks_authenticate_contexts_and_keep_multiple_issue_scopes() -> 
     );
     let mut second = fixture.personal_command("start")?;
     second.args(["--issue", "24", "--path", "other.rs"]);
-    second.env("GH_FIXTURE_ISSUE", serde_json::json!({"number":24,"title":"Keep the second input","body":"Preserve the second path.","state":"open","html_url":"https://github.com/P4suta/project/issues/24"}).to_string());
+    second.env("GH_FIXTURE_ISSUE", serde_json::json!({"number":24,"title":"Keep the second input","body":"Preserve the second path.","state":"open","html_url":"https://github.com/34dipity/project/issues/24"}).to_string());
     let second = second.output()?;
     assert!(
         second.status.success(),
@@ -3558,9 +3558,9 @@ fn native_fixture_checks_ignore_the_parent_github_event() -> Result<()> {
     fs::write(
         &event,
         serde_json::to_vec(&serde_json::json!({
-            "repository":{"full_name":"P4suta/project"},
+            "repository":{"full_name":"34dipity/project"},
             "pull_request":{
-                "base":{"repo":{"full_name":"P4suta/project"}},
+                "base":{"repo":{"full_name":"34dipity/project"}},
                 "head":{"ref":"feature","sha":outer.head}
             }
         }))?,
@@ -3568,7 +3568,7 @@ fn native_fixture_checks_ignore_the_parent_github_event() -> Result<()> {
     let output = fixture_process::command(std::env::current_exe()?, outer.directory.path())
         .env("GITHUB_ACTIONS", "true")
         .env("GITHUB_EVENT_PATH", &event)
-        .env("GITHUB_REPOSITORY", "P4suta/project")
+        .env("GITHUB_REPOSITORY", "34dipity/project")
         .args([
             "--exact",
             "a_new_local_project_prepares_unborn_scoped_work_without_github",
@@ -3817,15 +3817,15 @@ fn an_origin_change_during_signing_cannot_rebind_the_checked_destination() -> Re
     let config = root.join(".git/config");
     let original = fs::read_to_string(&config)?;
     let changed = original.replace(
-        "url = https://github.com/P4suta/project.git",
-        "url = https://github.com/P4suta/other.git",
+        "url = https://github.com/34dipity/project.git",
+        "url = https://github.com/34dipity/other.git",
     );
     assert_ne!(original, changed);
     start
         .env("GH_FIXTURE_REWRITE_FILE", &config)
         .env(
             "GH_FIXTURE_REWRITE_ENDPOINT",
-            "users/P4suta/ssh_signing_keys?per_page=100",
+            "users/34dipity/ssh_signing_keys?per_page=100",
         )
         .env("GH_FIXTURE_REWRITE_CONTENT", changed);
     let refused = start.output()?;
@@ -3877,7 +3877,7 @@ fn change_gate_refuses_missing_forged_closed_and_unscoped_contexts() -> Result<(
         String::from_utf8_lossy(&accepted.stderr)
     );
     let mut closed = check()?;
-    closed.env("GH_FIXTURE_ISSUE", serde_json::json!({"number":23,"title":"Preserve edits","body":"Preserve the input.","state":"closed","html_url":"https://github.com/P4suta/project/issues/23"}).to_string());
+    closed.env("GH_FIXTURE_ISSUE", serde_json::json!({"number":23,"title":"Preserve edits","body":"Preserve the input.","state":"closed","html_url":"https://github.com/34dipity/project/issues/23"}).to_string());
     assert!(!closed.output()?.status.success());
     fs::write(root.join("unregistered.rs"), "fn unregistered() {}\n")?;
     git(&root, &["add", "unregistered.rs"])?;
@@ -3917,7 +3917,7 @@ fn a_new_personal_start_does_not_reuse_an_old_fork_permission() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
     let root = platform::issue_context::checkout(fixture.directory.path())?;
     let mut fork = fixture.personal_command("start")?;
-    fork.args(["--issue", "23"]).env("GH_FIXTURE_REPOSITORY", serde_json::json!({"id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":42_543_015},"fork":true}).to_string());
+    fork.args(["--issue", "23"]).env("GH_FIXTURE_REPOSITORY", serde_json::json!({"id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":42_543_015},"fork":true}).to_string());
     let output = fork.output()?;
     assert!(
         output.status.success(),
@@ -4032,10 +4032,10 @@ fn authentication_quota_and_api_failures_stop_without_retry_or_publication() -> 
         for (variable, value) in [
             ("GH_FIXTURE_USER", "{truncated"),
             ("GH_FIXTURE_USER", r#"{"login":"","id":42543015}"#),
-            ("GH_FIXTURE_USER", r#"{"login":"P4suta","id":0}"#),
+            ("GH_FIXTURE_USER", r#"{"login":"34dipity","id":0}"#),
             ("GH_FIXTURE_FAILURE", "user"),
-            ("GH_FIXTURE_FAILURE", "repos/P4suta/project"),
-            ("GH_FIXTURE_FAILURE", "repos/P4suta/project/issues/23"),
+            ("GH_FIXTURE_FAILURE", "repos/34dipity/project"),
+            ("GH_FIXTURE_FAILURE", "repos/34dipity/project/issues/23"),
             (
                 "GH_FIXTURE_HEADERS",
                 "HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 9\nX-Ratelimit-Reset: 1800000000\nX-Ratelimit-Resource: core",
@@ -4116,12 +4116,12 @@ fn assert_bounded_authentication_reads(log: &str) {
     const REPOSITORY_READ_LIMIT: usize = 2;
     let calls: Vec<_> = log.split("invocation\n").skip(1).collect();
     let count = |prefix: &str| calls.iter().filter(|call| call.starts_with(prefix)).count();
-    let signers = count("api\nusers/P4suta/ssh_signing_keys?per_page=100\n");
-    let branch = count("api\nrepos/P4suta/project/branches/main\n");
+    let signers = count("api\nusers/34dipity/ssh_signing_keys?per_page=100\n");
+    let branch = count("api\nrepos/34dipity/project/branches/main\n");
     let threads = count("api\ngraphql\n--hostname\ngithub.com\n--include\n");
     // Each view reads the check suites of its head once.
     let suites = count("api\ngraphql\n--hostname\ngithub.com\n--input\n");
-    let repository = count("api\nrepos/P4suta/project\n");
+    let repository = count("api\nrepos/34dipity/project\n");
     let views = count("pr\nview\n");
     assert!(
         signers <= SIGNER_READ_LIMIT && branch <= 1 && threads <= 1,
@@ -4275,7 +4275,7 @@ fn external_destinations_and_forks_keep_their_own_writing_rules() -> Result<()> 
         );
     }
     let fork = serde_json::json!({
-        "id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":42_543_015},"fork":true
+        "id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":42_543_015},"fork":true
     });
     let output = fixture
         .personal_command("create")?
@@ -4413,11 +4413,11 @@ fn issue_bodies_pass_the_checker_before_gh_publishes_them() -> Result<()> {
     }
     let log = accepted.log()?;
     assert!(
-        log.contains("issue\ncreate\n--repo\nP4suta/project"),
+        log.contains("issue\ncreate\n--repo\n34dipity/project"),
         "{log}"
     );
     assert!(
-        log.contains("issue\nedit\n23\n--repo\nP4suta/project"),
+        log.contains("issue\nedit\n23\n--repo\n34dipity/project"),
         "{log}"
     );
     assert!(log.contains("body:\nThe parser keeps every edit."), "{log}");
@@ -4485,7 +4485,7 @@ fn a_partial_attachment_failure_preserves_the_created_identity_without_retry() -
         fixture.body.with_file_name("after.png"),
         b"\x89PNG\r\n\x1a\nfixture",
     )?;
-    let url = "https://github.com/P4suta/project/issues/24";
+    let url = "https://github.com/34dipity/project/issues/24";
     let output = fixture
         .personal_command("issue create")?
         .env("GH_FIXTURE_FAILURE", "create")
@@ -4766,7 +4766,7 @@ fn repository_pr_policy_merges_only_with_current_review_and_never_inserts_suppre
         for reviewed in [false, true] {
             let mut fixture = Fixture::new(BODY)?;
             fixture.reviewed = reviewed;
-            fixture.require_pr_review("P4suta/project")?;
+            fixture.require_pr_review("34dipity/project")?;
             if let Some(marker) = marker {
                 fixture.pause(marker)?;
             }
@@ -4954,15 +4954,15 @@ fn local_create_is_draft_and_passes_the_checked_body_by_file() -> Result<()> {
 
 fn issue_link_fixture(fixture: &Fixture, original: &str) -> Result<Command> {
     let target = serde_json::json!({
-        "id":37,"full_name":"P4suta/project","owner":{"login":"P4suta","id":42_543_015},
+        "id":37,"full_name":"34dipity/project","owner":{"login":"34dipity","id":42_543_015},
         "fork":false,"default_branch":"main"
     });
     let source = serde_json::json!({
         "id":73,"full_name":"contributor/project","owner":{"login":"contributor","id":1000},
-        "fork":true,"source":{"id":37,"full_name":"P4suta/project"},"default_branch":"main"
+        "fork":true,"source":{"id":37,"full_name":"34dipity/project"},"default_branch":"main"
     });
     let pull = serde_json::json!({
-        "number":17,"html_url":"https://github.com/P4suta/project/pull/17",
+        "number":17,"html_url":"https://github.com/34dipity/project/pull/17",
         "title":"Contributor proposal","body":original,"state":"open","draft":true,
         "user":{"login":"contributor","id":1000},
         "head":{"ref":"feature","sha":fixture.head,"repo":source},
@@ -4973,19 +4973,20 @@ fn issue_link_fixture(fixture: &Fixture, original: &str) -> Result<Command> {
     });
     let mut after = pull.clone();
     after["body"] = serde_json::json!(format!("{original}\nCloses #23.\n"));
-    let repositories = format!("repos/P4suta/project={target}\nrepos/contributor/project={source}");
+    let repositories =
+        format!("repos/34dipity/project={target}\nrepos/contributor/project={source}");
     let branches = format!(
-        "repos/p4suta/project/branches/main={}\nrepos/contributor/project/branches/feature={}",
+        "repos/34dipity/project/branches/main={}\nrepos/contributor/project/branches/feature={}",
         serde_json::json!({"name":"main","commit":{"sha":fixture.base}}),
         serde_json::json!({"name":"feature","commit":{"sha":fixture.head}})
     );
-    let mut command = fixture.command_at_repo("link-issue", "P4suta/project", false)?;
+    let mut command = fixture.command_at_repo("link-issue", "34dipity/project", false)?;
     command.args(["--pr", "17", "--issue", "23"])
         .env("GH_FIXTURE_REPOSITORIES", repositories)
         .env("GH_FIXTURE_BRANCHES", branches)
         .env("GH_FIXTURE_LINK_PULLS", format!("17={pull}\n17={pull}\n17={after}\n17={after}"))
         .env("GH_FIXTURE_ISSUE", serde_json::json!({
-            "number":23,"html_url":"https://github.com/P4suta/project/issues/23","state":"open",
+            "number":23,"html_url":"https://github.com/34dipity/project/issues/23","state":"open",
             "title":"Keep issue references","body":"Keep the selected issue linked to the proposal."
         }).to_string());
     Ok(command)
@@ -5052,7 +5053,7 @@ fn issue_link_accepts_a_stable_base_tip_beyond_the_pr_snapshot() -> Result<()> {
             &mut command,
             "GH_FIXTURE_BRANCHES",
             |_, endpoint, branch| {
-                if endpoint == "repos/p4suta/project/branches/main" {
+                if endpoint == "repos/34dipity/project/branches/main" {
                     branch["commit"]["sha"] = serde_json::json!("d".repeat(40));
                 }
             },
@@ -5083,7 +5084,11 @@ fn issue_link_refuses_a_live_source_or_base_change_before_writing() -> Result<()
                 fixture.head.clone(),
             )
         } else {
-            ("repos/p4suta/project/branches/main", "main", "d".repeat(40))
+            (
+                "repos/34dipity/project/branches/main",
+                "main",
+                "d".repeat(40),
+            )
         };
         let before = serde_json::json!({"name":name,"commit":{"sha":initial}});
         let after = serde_json::json!({"name":name,"commit":{"sha":"e".repeat(40)}});
@@ -5141,7 +5146,7 @@ fn issue_link_refuses_malformed_live_branch_identities() -> Result<()> {
 fn issue_link_refuses_a_different_numeric_owner_with_the_same_login() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
     let output = issue_link_fixture(&fixture, BODY)?
-        .env("GH_FIXTURE_USER", r#"{"login":"P4suta","id":7}"#)
+        .env("GH_FIXTURE_USER", r#"{"login":"34dipity","id":7}"#)
         .output()?;
     assert_eq!(refusal(&output)["rule"], "pr.owner");
     assert!(!fixture.log()?.contains("\nPATCH\n"));
@@ -5176,7 +5181,7 @@ fn issue_link_refuses_closed_or_misidentified_resources_before_writing() -> Resu
     for (state, url, expected) in [
         (
             "closed",
-            "https://github.com/P4suta/project/issues/23",
+            "https://github.com/34dipity/project/issues/23",
             "pr.issue-link",
         ),
         (
@@ -5292,7 +5297,7 @@ fn issue_link_rejects_zero_numbers_before_any_github_request() -> Result<()> {
     for (pr, issue) in [("0", "23"), ("17", "0")] {
         let fixture = Fixture::new(BODY)?;
         let output = fixture
-            .command_at_repo("link-issue", "P4suta/project", false)?
+            .command_at_repo("link-issue", "34dipity/project", false)?
             .args(["--pr", pr, "--issue", issue])
             .output()?;
         assert_eq!(output.status.code(), Some(2));
@@ -5382,7 +5387,7 @@ fn owned_work(
     serde_json::json!({
         "number": number,
         "html_url": format!("https://github.com/{repository}/pull/{number}"),
-        "user": {"login": "P4suta"},
+        "user": {"login": "34dipity"},
         "head": {"ref": head, "sha": sha, "repo": {"id": 37, "full_name": repository}},
         "base": {"ref": base}
     })
@@ -5497,17 +5502,23 @@ fn stack_creation_retires_a_pending_independent_declaration() -> Result<()> {
     let (fixture, checkout) = work_unit_fixture()?;
     let parent = git(&checkout, &["rev-parse", "a"])?;
     let feature = git(&checkout, &["rev-parse", "feature"])?;
-    fixture.assessment(&checkout, "P4suta/project", "feature", "member")?;
+    fixture.assessment(&checkout, "34dipity/project", "feature", "member")?;
     scoped_git(
         &checkout,
         fixture.directory.path(),
         &["checkout", "-q", "member"],
     );
+    let reported = serde_json::json!({
+        "id":37,"full_name":"34dipity/Project","owner":{"login":"34dipity","id":42_543_015},
+        "fork":false,"default_branch":"main"
+    })
+    .to_string();
     let pulls = serde_json::json!([
-        owned_work(4, "a", "main", &parent, "P4suta/project"),
-        owned_work(5, "feature", "a", &feature, "P4suta/project")
+        owned_work(4, "a", "main", &parent, "34dipity/Project"),
+        owned_work(5, "feature", "a", &feature, "34dipity/Project")
     ]);
     let started = work_command(&fixture, &checkout, "start", &pulls)?
+        .env("GH_FIXTURE_REPOSITORY", &reported)
         .args([
             "--issue",
             "23",
@@ -5523,11 +5534,11 @@ fn stack_creation_retires_a_pending_independent_declaration() -> Result<()> {
     let directory = fixture
         .context_home
         .path()
-        .join(".local/state/pr-workflow/independent/p4suta__project");
+        .join(".local/state/pr-workflow/independent/34dipity__project");
     assert_eq!(fs::read_dir(&directory)?.count(), 1);
     let open = serde_json::json!([
-        {"number":4,"headRefName":"a","baseRefName":"main","author":{"login":"P4suta"},"mergeable":"MERGEABLE"},
-        {"number":5,"headRefName":"feature","baseRefName":"a","author":{"login":"P4suta"},"mergeable":"MERGEABLE"}
+        {"number":4,"headRefName":"a","baseRefName":"main","author":{"login":"34dipity"},"mergeable":"MERGEABLE"},
+        {"number":5,"headRefName":"feature","baseRefName":"a","author":{"login":"34dipity"},"mergeable":"MERGEABLE"}
     ]);
     let output = creation_among_open_prs_command(
         &fixture,
@@ -5540,6 +5551,7 @@ fn stack_creation_retires_a_pending_independent_declaration() -> Result<()> {
     .env("HOME", fixture.context_home.path())
     .env("USERPROFILE", fixture.context_home.path())
     .env("GH_FIXTURE_PULLS", pulls.to_string())
+    .env("GH_FIXTURE_REPOSITORY", &reported)
     .args(["--base", "feature"])
     .output()?;
     assert!(
@@ -5564,12 +5576,12 @@ fn stack_link_retires_independent_records_only_after_exact_readback() -> Result<
         let child = git(&checkout, &["rev-parse", "feature"])?;
         let assessments = fixture.assessment_records(
             &checkout,
-            "P4suta/project",
+            "34dipity/project",
             &[("a", "main"), ("feature", "a")],
         )?;
         let pulls = serde_json::json!([
-            owned_work(4, "a", "main", &parent, "P4suta/project"),
-            owned_work(5, "feature", "main", &child, "P4suta/project")
+            owned_work(4, "a", "main", &parent, "34dipity/project"),
+            owned_work(5, "feature", "main", &child, "34dipity/project")
         ]);
         for (branch, head) in [("a", &parent), ("feature", &child)] {
             scoped_git(
@@ -5595,7 +5607,7 @@ fn stack_link_retires_independent_records_only_after_exact_readback() -> Result<
         let directory = fixture
             .context_home
             .path()
-            .join(".local/state/pr-workflow/independent/p4suta__project");
+            .join(".local/state/pr-workflow/independent/34dipity__project");
         assert_eq!(fs::read_dir(&directory)?.count(), 2);
         let body = Fixture::normalized_body(&fs::read_to_string(&fixture.body)?);
         let view = |head: &str, base: &str, draft: bool| {
@@ -5617,7 +5629,7 @@ fn stack_link_retires_independent_records_only_after_exact_readback() -> Result<
             after
         );
         let branches = format!(
-            "repos/P4suta/project/branches/main={}\nrepos/P4suta/project/branches/a={}",
+            "repos/34dipity/project/branches/main={}\nrepos/34dipity/project/branches/a={}",
             serde_json::json!({"name":"main","commit":{"sha":git(&checkout, &["rev-parse", "main"])?}}),
             serde_json::json!({"name":"a","commit":{"sha":parent}})
         );
@@ -5661,12 +5673,12 @@ fn already_linked_subsets_retire_only_after_exact_readback_without_provider_upda
         let descendant = git(&checkout, &["rev-parse", "member"])?;
         let assessments = fixture.assessment_records(
             &checkout,
-            "P4suta/project",
+            "34dipity/project",
             &[("feature", "a"), ("member", "feature")],
         )?;
         let separate = serde_json::json!([
-            owned_work(4, "a", "main", &parent, "P4suta/project"),
-            owned_work(5, "feature", "main", &child, "P4suta/project")
+            owned_work(4, "a", "main", &parent, "34dipity/project"),
+            owned_work(5, "feature", "main", &child, "34dipity/project")
         ]);
         scoped_git(
             &checkout,
@@ -5690,12 +5702,12 @@ fn already_linked_subsets_retire_only_after_exact_readback_without_provider_upda
         let directory = fixture
             .context_home
             .path()
-            .join(".local/state/pr-workflow/independent/p4suta__project");
+            .join(".local/state/pr-workflow/independent/34dipity__project");
         assert_eq!(fs::read_dir(&directory)?.count(), 1);
         let pulls = serde_json::json!([
-            owned_work(4, "a", "main", &parent, "P4suta/project"),
-            owned_work(5, "feature", "a", &child, "P4suta/project"),
-            owned_work(6, "member", "feature", &descendant, "P4suta/project")
+            owned_work(4, "a", "main", &parent, "34dipity/project"),
+            owned_work(5, "feature", "a", &child, "34dipity/project"),
+            owned_work(6, "member", "feature", &descendant, "34dipity/project")
         ]);
         let body = Fixture::normalized_body(&fs::read_to_string(&fixture.body)?);
         let view = |head: &str, base: &str| {
@@ -5721,7 +5733,7 @@ fn already_linked_subsets_retire_only_after_exact_readback_without_provider_upda
             after
         );
         let branches = format!(
-            "repos/P4suta/project/branches/a={}\nrepos/P4suta/project/branches/feature={}",
+            "repos/34dipity/project/branches/a={}\nrepos/34dipity/project/branches/feature={}",
             serde_json::json!({"name":"a","commit":{"sha":parent}}),
             serde_json::json!({"name":"feature","commit":{"sha":child}})
         );
@@ -5765,7 +5777,7 @@ fn a_stack_counts_once_and_independent_units_obey_the_limit() -> Result<()> {
             .map(|pull| {
                 serde_json::json!({
                     "number":pull["number"], "headRefName":pull["head"]["ref"],
-                    "baseRefName":pull["base"]["ref"], "author":{"login":"P4suta"},
+                    "baseRefName":pull["base"]["ref"], "author":{"login":"34dipity"},
                     "mergeable":"MERGEABLE"
                 })
             })
@@ -5779,7 +5791,7 @@ fn a_stack_counts_once_and_independent_units_obey_the_limit() -> Result<()> {
         )?;
         command.env("GH_FIXTURE_PULLS", pulls.to_string()).env(
             "GH_FIXTURE_CREATED",
-            format!("https://github.com/P4suta/project/pull/{number}"),
+            format!("https://github.com/34dipity/project/pull/{number}"),
         );
         if independent {
             command.args(["--independent", "Unrelated urgent correction"]);
@@ -5798,7 +5810,7 @@ fn a_stack_counts_once_and_independent_units_obey_the_limit() -> Result<()> {
             head,
             base,
             &git(&checkout, &["rev-parse", head])?,
-            "P4suta/project",
+            "34dipity/project",
         ))
     };
     let mut pulls = serde_json::json!([
@@ -6004,7 +6016,7 @@ fn ready_drops_a_check_run_that_a_newer_run_of_the_same_check_replaced() -> Resu
         {"databaseId":2,"app":{"databaseId":15368},"workflowRun":{"databaseId":101,"event":"pull_request","workflow":{"databaseId":7}},"checkRuns":{"pageInfo":{"hasNextPage":false},"nodes":[{"databaseId":20,"name":"Checks"}]}}]}}}}}"#;
     let rollup = |older: &str, newer: &str| {
         format!(
-            r#"[{{"status":"COMPLETED","conclusion":"{older}","name":"Checks","detailsUrl":"https://github.com/P4suta/project/actions/runs/100/job/10"}},{{"status":"COMPLETED","conclusion":"{newer}","name":"Checks","detailsUrl":"https://github.com/P4suta/project/actions/runs/101/job/20?pr=17"}}]"#
+            r#"[{{"status":"COMPLETED","conclusion":"{older}","name":"Checks","detailsUrl":"https://github.com/34dipity/project/actions/runs/100/job/10"}},{{"status":"COMPLETED","conclusion":"{newer}","name":"Checks","detailsUrl":"https://github.com/34dipity/project/actions/runs/101/job/20?pr=17"}}]"#
         )
     };
     for (checks, suites, accepted) in [
@@ -6130,7 +6142,7 @@ fn a_merged_pr_document_takes_corrections_against_the_issue_it_closed() -> Resul
                 "GH_FIXTURE_ISSUE",
                 serde_json::json!({
                     "number":23,"title":"Preserve edits","body":"The original input must survive edits.",
-                    "state":"closed","html_url":"https://github.com/P4suta/project/issues/23"
+                    "state":"closed","html_url":"https://github.com/34dipity/project/issues/23"
                 })
                 .to_string(),
             )
@@ -6139,9 +6151,9 @@ fn a_merged_pr_document_takes_corrections_against_the_issue_it_closed() -> Resul
                 serde_json::json!({
                     "title":"fix: preserve edits", "body":body,
                     "state":state, "isDraft":false,
-                    "author":{"login":"P4suta","is_bot":false},
+                    "author":{"login":"34dipity","is_bot":false},
                     "headRefName":branch, "headRepository":{"name":"project"},
-                    "headRepositoryOwner":{"login":"P4suta"},
+                    "headRepositoryOwner":{"login":"34dipity"},
                     "isCrossRepository":false
                 })
                 .to_string(),
@@ -6190,7 +6202,7 @@ fn merged_pr_checks_validate_closed_issues_without_weakening_review() -> Result<
                     "GH_FIXTURE_ISSUE",
                     serde_json::json!({
                         "number":23,"title":"Preserve edits","body":"The original input must survive edits.",
-                        "state":"closed","html_url":"https://github.com/P4suta/project/issues/23"
+                        "state":"closed","html_url":"https://github.com/34dipity/project/issues/23"
                     })
                     .to_string(),
                 )
@@ -6199,9 +6211,9 @@ fn merged_pr_checks_validate_closed_issues_without_weakening_review() -> Result<
                     serde_json::json!({
                         "title":"fix: preserve edits", "body":body,
                         "state":state, "isDraft":false,
-                        "author":{"login":"P4suta","is_bot":false},
+                        "author":{"login":"34dipity","is_bot":false},
                         "headRefName":branch, "headRepository":{"name":"project"},
-                        "headRepositoryOwner":{"login":"P4suta"},
+                        "headRepositoryOwner":{"login":"34dipity"},
                         "isCrossRepository":false
                     })
                     .to_string(),
@@ -6225,35 +6237,46 @@ fn merged_pr_checks_validate_closed_issues_without_weakening_review() -> Result<
 #[test]
 fn the_repository_owner_can_assess_a_bot_pull_request() -> Result<()> {
     let body = format!("{BODY}\nCloses #23.\n");
-    let fixture = Fixture::new(&body)?;
-    let branch = git(fixture.directory.path(), &["branch", "--show-current"])?;
-    let mut command = fixture.personal_command("edit")?;
-    let output = command
-        .args(["--title", "fix: preserve edits", "--body-file"])
-        .arg(&fixture.body)
-        .args(["--pr", "17", "--issue", "23"])
-        .env(
-            "GH_FIXTURE_VIEW",
-            serde_json::json!({
-                "title":"fix: preserve edits", "body":body,
-                "state":"OPEN", "isDraft":true,
-                "author":{"login":"app/renovate","is_bot":true},
-                "headRefName":branch, "headRepository":{"name":"project"},
-                "headRepositoryOwner":{"login":"P4suta"},
-                "isCrossRepository":false
-            })
-            .to_string(),
-        )
-        .output()?;
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let log = fixture.log()?;
-    assert!(log.contains("users/P4suta/ssh_signing_keys"));
-    assert!(!log.contains("users/app/renovate/ssh_signing_keys"));
-    assert!(log.contains("\nedit\n17\n"));
+    for reported in ["project", "Project"] {
+        let fixture = Fixture::new(&body)?;
+        let branch = git(fixture.directory.path(), &["branch", "--show-current"])?;
+        let mut command = fixture.personal_command("edit")?;
+        let output = command
+            .args(["--title", "fix: preserve edits", "--body-file"])
+            .arg(&fixture.body)
+            .args(["--pr", "17", "--issue", "23"])
+            .env(
+                "GH_FIXTURE_REPOSITORY",
+                serde_json::json!({
+                    "id":37,"full_name":format!("34dipity/{reported}"),
+                    "owner":{"login":"34dipity","id":42_543_015},
+                    "fork":false,"default_branch":"main"
+                })
+                .to_string(),
+            )
+            .env(
+                "GH_FIXTURE_VIEW",
+                serde_json::json!({
+                    "title":"fix: preserve edits", "body":body,
+                    "state":"OPEN", "isDraft":true,
+                    "author":{"login":"app/renovate","is_bot":true},
+                    "headRefName":branch, "headRepository":{"name":reported},
+                    "headRepositoryOwner":{"login":"34dipity"},
+                    "isCrossRepository":false
+                })
+                .to_string(),
+            )
+            .output()?;
+        assert!(
+            output.status.success(),
+            "{reported}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let log = fixture.log()?;
+        assert!(log.contains("users/34dipity/ssh_signing_keys"));
+        assert!(!log.contains("users/app/renovate/ssh_signing_keys"));
+        assert!(log.contains("\nedit\n17\n"));
+    }
     Ok(())
 }
 
@@ -6261,8 +6284,8 @@ fn the_repository_owner_can_assess_a_bot_pull_request() -> Result<()> {
 fn bot_assessments_refuse_other_accounts_and_cross_repository_sources() -> Result<()> {
     for (repo, source) in [
         ("owner/project", Some(false)),
-        ("P4suta/project", Some(true)),
-        ("P4suta/project", None),
+        ("34dipity/project", Some(true)),
+        ("34dipity/project", None),
     ] {
         let fixture = Fixture::new(BODY)?;
         let mut command = fixture.command_for_repo("edit", repo)?;
@@ -6295,7 +6318,7 @@ fn bot_assessments_refuse_other_accounts_and_cross_repository_sources() -> Resul
 #[test]
 fn a_human_pull_request_keeps_the_original_signer() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
-    let mut command = fixture.command_for_repo("edit", "P4suta/project")?;
+    let mut command = fixture.command_for_repo("edit", "34dipity/project")?;
     let output = command
         .args(["--title", "fix: preserve edits", "--body-file"])
         .arg(&fixture.body)
@@ -7342,7 +7365,7 @@ fn a_body_without_the_closing_reference_names_the_edit_that_adds_it() -> Result<
     assert_eq!(
         next,
         format!(
-            "printf '\\n\\nCloses #23\\n' >> {quoted} && pr-workflow create --repo P4suta/project --issue 23 --title 'fix: preserve edits' --body-file {quoted} --head feature"
+            "printf '\\n\\nCloses #23\\n' >> {quoted} && pr-workflow create --repo 34dipity/project --issue 23 --title 'fix: preserve edits' --body-file {quoted} --head feature"
         )
     );
     let mut appended = fs::read_to_string(&fixture.body)?;
@@ -7366,7 +7389,7 @@ fn a_body_without_the_closing_reference_names_the_edit_that_adds_it() -> Result<
     assert_eq!(record["rule"], "pr.body");
     assert_eq!(
         record["next"],
-        "gh pr edit 17 --repo P4suta/project --body-file <body-file>"
+        "gh pr edit 17 --repo 34dipity/project --body-file <body-file>"
     );
     Ok(())
 }
@@ -7554,7 +7577,7 @@ fn the_owner_can_ready_and_merge_a_bot_pull_request() -> Result<()> {
             serde_json::json!({
                 "author":{"login":"app/renovate","is_bot":true},
                 "headRefName":"feature","headRepository":{"name":"project"},
-                "headRepositoryOwner":{"login":"P4suta"},"isCrossRepository":false
+                "headRepositoryOwner":{"login":"34dipity"},"isCrossRepository":false
             })
             .as_object()
             .context("bot fixture")?
@@ -7627,7 +7650,7 @@ fn independent_prs_merge_in_order_through_update_checks_ready_and_the_verified_h
     let other = fixture.sibling_head("second fixture PR head")?;
     let records = fixture.assessment_records(
         fixture.directory.path(),
-        "P4suta/project",
+        "34dipity/project",
         &[
             (new, "origin/main"),
             (&old, "origin/main"),
@@ -7664,12 +7687,12 @@ fn independent_prs_merge_in_order_through_update_checks_ready_and_the_verified_h
         mutations(&log),
         ["update-branch", "ready", "merge", "merge"]
     );
-    assert!(log.contains("\nupdate-branch\n--repo\nP4suta/project\n17\n"));
+    assert!(log.contains("\nupdate-branch\n--repo\n34dipity/project\n17\n"));
     assert!(log.contains(&format!(
-        "\nmerge\n--repo\nP4suta/project\n17\n--squash\n--match-head-commit\n{new}\n"
+        "\nmerge\n--repo\n34dipity/project\n17\n--squash\n--match-head-commit\n{new}\n"
     )));
     assert!(log.contains(&format!(
-        "\nmerge\n--repo\nP4suta/project\n18\n--squash\n--match-head-commit\n{other}\n"
+        "\nmerge\n--repo\n34dipity/project\n18\n--squash\n--match-head-commit\n{other}\n"
     )));
     Ok(())
 }
@@ -7683,7 +7706,7 @@ fn merge_sends_a_stack_member_to_stack_merge_before_any_github_mutation() -> Res
         let head = fixture.head.as_str();
         let records = fixture.assessment_records(
             fixture.directory.path(),
-            "P4suta/project",
+            "34dipity/project",
             &[(head, "origin/main")],
         )?;
         // GitHub refuses the synchronous merge of a stack member, as the injected failure stands for.
@@ -7702,7 +7725,7 @@ fn merge_sends_a_stack_member_to_stack_merge_before_any_github_mutation() -> Res
         assert_eq!(refused["rule"], "pr.stack", "#{pr}: {refused}");
         assert_eq!(
             refused["next"],
-            format!("pr-workflow stack merge --repo P4suta/project --pr {pr}")
+            format!("pr-workflow stack merge --repo 34dipity/project --pr {pr}")
         );
         assert!(
             refused["evidence"].to_string().contains(relation),
@@ -7758,7 +7781,7 @@ fn merge_carries_the_signed_assessment_after_an_update_only_when_the_diff_matche
             let directory = fixture
                 .directory
                 .path()
-                .join(".local/state/pr-workflow/assessments/p4suta__project");
+                .join(".local/state/pr-workflow/assessments/34dipity__project");
             assert!(
                 !fs::read_dir(directory)?
                     .filter_map(Result::ok)
@@ -7773,7 +7796,7 @@ fn merge_carries_the_signed_assessment_after_an_update_only_when_the_diff_matche
             let directory = fixture
                 .directory
                 .path()
-                .join(".local/state/pr-workflow/assessments/p4suta__project");
+                .join(".local/state/pr-workflow/assessments/34dipity__project");
             let carried = fs::read_dir(directory)?
                 .filter_map(Result::ok)
                 .find(|entry| {
@@ -7789,7 +7812,7 @@ fn merge_carries_the_signed_assessment_after_an_update_only_when_the_diff_matche
             let statement: serde_json::Value =
                 serde_json::from_str(raw.split_once("\n\n").context("signed payload")?.1)?;
             assert_eq!(statement["binding"]["head"], new);
-            assert_eq!(statement["signer"], "P4suta");
+            assert_eq!(statement["signer"], "34dipity");
         }
     }
     Ok(())
@@ -7820,7 +7843,7 @@ fn sourced_read(head: &str, body: &str, merge: &str) -> String {
             "statusCheckRollup":serde_json::from_str::<serde_json::Value>(PASSING).unwrap(),
             "closingIssuesReferences":[{"number":23}],
             "headRefName":"feature","headRepository":{"name":"project"},
-            "headRepositoryOwner":{"login":"P4suta"},"isCrossRepository":false
+            "headRepositoryOwner":{"login":"34dipity"},"isCrossRepository":false
         })
     )
 }
@@ -7934,7 +7957,7 @@ fn merge_carries_the_assessment_through_an_update_merge_that_keeps_the_hunks() -
             head,
         } = UpdatedHistory::new(&fixture, update)?;
         let mut command = fixture.personal_command("merge")?;
-        fixture.assessment(root, "P4suta/project", &base, &local)?;
+        fixture.assessment(root, "34dipity/project", &base, &local)?;
         let body = Fixture::normalized_body(&format!("{BODY}\nCloses #23.\n"));
         let output = command
             .args(["--pr", "17", "--interval", "0"])
@@ -7962,7 +7985,7 @@ fn merge_carries_the_assessment_through_an_update_merge_that_keeps_the_hunks() -
                 assert!(output.status.success(), "{update:?}: {stderr}");
                 assert_eq!(mutations(&log), ["update-branch", "merge"], "{update:?}");
                 assert!(log.contains(&format!("--match-head-commit\n{head}\n")));
-                let directory = root.join(".local/state/pr-workflow/assessments/p4suta__project");
+                let directory = root.join(".local/state/pr-workflow/assessments/34dipity__project");
                 let carried = fs::read_dir(directory)?
                     .filter_map(Result::ok)
                     .find(|entry| entry.file_name().to_string_lossy().starts_with(&head))
@@ -7978,7 +8001,7 @@ fn merge_carries_the_assessment_through_an_update_merge_that_keeps_the_hunks() -
                 assert!(output.status.success(), "{update:?}: {stderr}");
                 assert_eq!(mutations(&log), ["update-branch", "merge"], "{update:?}");
                 assert!(log.contains(&format!("--match-head-commit\n{head}\n")));
-                let directory = root.join(".local/state/pr-workflow/assessments/p4suta__project");
+                let directory = root.join(".local/state/pr-workflow/assessments/34dipity__project");
                 assert!(
                     !fs::read_dir(directory)?
                         .filter_map(Result::ok)
@@ -8025,7 +8048,7 @@ fn merge_refuses_before_the_update_merge_in_a_checkout_without_the_pr_branch() -
             head,
         } = UpdatedHistory::new(&fixture, HeadUpdate::OtherFile)?;
         let mut command = fixture.personal_command("merge")?;
-        fixture.assessment(root, "P4suta/project", &base, &local)?;
+        fixture.assessment(root, "34dipity/project", &base, &local)?;
         git(root, &["checkout", "--quiet", "trunk"])?;
         if !holds {
             // The guarded Git refuses branch deletion, so a rename stands in for a clone that never had the branch.
@@ -8438,7 +8461,7 @@ fn creation_among_open_prs_command(
     let mut command = fixture.personal_command(operation)?;
     let (packet, _) = fixture.assessment(
         checkout,
-        "P4suta/project",
+        "34dipity/project",
         &format!("origin/{assessment_base}"),
         head,
     )?;
@@ -8494,7 +8517,7 @@ fn dependency_fixture() -> Result<(Fixture, PathBuf)> {
             "remote",
             "set-url",
             "origin",
-            "https://github.com/P4suta/project.git",
+            "https://github.com/34dipity/project.git",
         ],
     )?;
     Ok((fixture, checkout))
@@ -8714,14 +8737,14 @@ fn a_stack_member_keeps_dependency_checks_for_prs_outside_its_parent_chain() -> 
     scoped_git(&checkout, scope, &["checkout", "-q", "feature"]);
     let parent = git(&checkout, &["rev-parse", "a"])?;
     let other = git(&checkout, &["rev-parse", "external"])?;
-    let mut foreign = owned_work(5, "external", "main", &other, "P4suta/project");
+    let mut foreign = owned_work(5, "external", "main", &other, "34dipity/project");
     foreign["user"]["login"] = serde_json::json!("contributor");
     let pulls = serde_json::json!([
-        owned_work(4, "a", "main", &parent, "P4suta/project"),
+        owned_work(4, "a", "main", &parent, "34dipity/project"),
         foreign
     ]);
     let open = serde_json::json!([
-        {"number":4,"headRefName":"a","baseRefName":"main","author":{"login":"P4suta"},"mergeable":"MERGEABLE"},
+        {"number":4,"headRefName":"a","baseRefName":"main","author":{"login":"34dipity"},"mergeable":"MERGEABLE"},
         {"number":5,"headRefName":"external","baseRefName":"main","author":{"login":"contributor"},"mergeable":"MERGEABLE"}
     ]);
     let output =
@@ -8744,7 +8767,7 @@ fn overlapping_prs_require_a_clean_merge_without_changing_the_checkout() -> Resu
             "remote",
             "set-url",
             "origin",
-            "https://github.com/P4suta/project.git",
+            "https://github.com/34dipity/project.git",
         ],
     )?;
     let create = |head: &str, open: &str| create_among_open_prs(&fixture, &checkout, head, open);
@@ -8755,7 +8778,7 @@ fn overlapping_prs_require_a_clean_merge_without_changing_the_checkout() -> Resu
     assert_eq!(
         record["next"],
         format!(
-            "pr-workflow stack create --repo P4suta/project --issue 23 --title 'fix: preserve edits' --body-file {quoted} --head feature --base a"
+            "pr-workflow stack create --repo 34dipity/project --issue 23 --title 'fix: preserve edits' --body-file {quoted} --head feature --base a"
         )
     );
     let record = refusal(&create("solo", open)?);
@@ -8853,7 +8876,7 @@ fn an_independent_creation_keeps_its_reason_in_owner_local_state() -> Result<()>
 
 #[test]
 fn existing_pr_start_preserves_unrelated_work_units() -> Result<()> {
-    for login in ["P4suta", "renovate[bot]"] {
+    for login in ["34dipity", "renovate[bot]"] {
         let fixture = Fixture::new(BODY)?;
         let mut pulls: Vec<_> = (1..=4)
             .map(|number| {
@@ -9376,7 +9399,7 @@ impl Fixture {
         fs::read_to_string(self.directory.path().join("gh-stack.log")).unwrap_or_default()
     }
 
-    /// A checkout of `P4suta/project` on `topic`, whose lease file the gh-stack fixture compares with the token it receives.
+    /// A checkout of `34dipity/project` on `topic`, whose lease file the gh-stack fixture compares with the token it receives.
     fn stack_checkout(&self, origin: &str) -> Result<(PathBuf, PathBuf)> {
         let scope = self.directory.path();
         fs::write(scope.join("gitconfig"), "")?;
@@ -9446,7 +9469,7 @@ impl Fixture {
             .env("GH_STACK_FIXTURE_LEASE", lease)
             .args(&arguments[1..]);
         if arguments[0] == "create" || arguments[0] == "merge" {
-            self.assessment(checkout, "P4suta/project", "origin/parent", "HEAD")?;
+            self.assessment(checkout, "34dipity/project", "origin/parent", "HEAD")?;
             fs::write(
                 &self.body,
                 Fixture::normalized_body(&fs::read_to_string(&self.body)?),
@@ -9461,7 +9484,7 @@ impl Fixture {
                 "GH_FIXTURE_ASSESSMENTS",
                 self.assessment_records(
                     checkout,
-                    "P4suta/project",
+                    "34dipity/project",
                     &[
                         ("parent", "origin/main"),
                         ("prior-topic", "origin/parent"),
@@ -9490,7 +9513,7 @@ impl Fixture {
 fn a_stacked_pr_is_created_on_its_parent_and_linked_down_to_the_trunk() -> Result<()> {
     let closed = format!("{BODY}\nCloses #23.\n");
     let fixture = Fixture::new(&closed)?;
-    let (checkout, lease) = fixture.stack_checkout("https://github.com/P4suta/project.git")?;
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
     let list = r#"[{"number":4,"headRefName":"bottom","baseRefName":"main"},{"number":5,"headRefName":"parent","baseRefName":"bottom"}]"#;
     let mut pulls = serde_json::json!([
         owned_work(
@@ -9498,14 +9521,14 @@ fn a_stacked_pr_is_created_on_its_parent_and_linked_down_to_the_trunk() -> Resul
             "bottom",
             "main",
             &git(&checkout, &["rev-parse", "origin/main"])?,
-            "P4suta/project"
+            "34dipity/project"
         ),
         owned_work(
             5,
             "parent",
             "bottom",
             &git(&checkout, &["rev-parse", "parent"])?,
-            "P4suta/project"
+            "34dipity/project"
         )
     ]);
     for pull in pulls.as_array_mut().unwrap() {
@@ -9534,13 +9557,13 @@ fn a_stacked_pr_is_created_on_its_parent_and_linked_down_to_the_trunk() -> Resul
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(
-        fixture
-            .log()?
-            .contains("\ncreate\n--repo\nP4suta/project\n--head\ntopic\n--base\nparent\n--draft\n")
+        fixture.log()?.contains(
+            "\ncreate\n--repo\n34dipity/project\n--head\ntopic\n--base\nparent\n--draft\n"
+        )
     );
     assert_eq!(
         fixture.stack_log(),
-        "gh-stack link --base main 4 5 17 repo=P4suta/project leased=false notifier=1\n"
+        "gh-stack link --base main 4 5 17 repo=34dipity/project leased=false notifier=1\n"
     );
     let record = refusal(&create("orphan")?);
     assert_eq!(record["rule"], "pr.stack");
@@ -9552,7 +9575,7 @@ fn a_stacked_pr_is_created_on_its_parent_and_linked_down_to_the_trunk() -> Resul
 #[test]
 fn prune_merged_deletes_only_branches_that_merged() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
-    let (checkout, lease) = fixture.stack_checkout("git@github.com:P4suta/project.git")?;
+    let (checkout, lease) = fixture.stack_checkout("git@github.com:34dipity/project.git")?;
     let scope = fixture.directory.path();
     let base = git(&checkout, &["rev-parse", "origin/main"])?;
     scoped_git(
@@ -9644,8 +9667,8 @@ fn start_in_stack(
             key.to_str().context("fixture signing key path")?,
         ),
         (
-            "url.https://github.com/P4suta/project.git.insteadOf",
-            "https://github.com/P4suta/project.git",
+            "url.https://github.com/34dipity/project.git.insteadOf",
+            "https://github.com/34dipity/project.git",
         ),
     ] {
         scoped_git(
@@ -9686,7 +9709,8 @@ fn a_leased_restack_carries_the_issue_context_of_an_unchanged_branch() -> Result
     for (action, keeps_change) in [("sync", true), ("rebase", true), ("sync", false)] {
         let fixture = Fixture::new(BODY)?;
         let scope = fixture.directory.path();
-        let (checkout, lease) = fixture.stack_checkout("https://github.com/P4suta/project.git")?;
+        let (checkout, lease) =
+            fixture.stack_checkout("https://github.com/34dipity/project.git")?;
         let variables = start_in_stack(&fixture, &checkout)?;
         let topic = git(&checkout, &["rev-parse", "topic"])?;
         let prior = git(&checkout, &["rev-parse", "prior-topic"])?;
@@ -9772,7 +9796,7 @@ fn a_leased_restack_carries_the_issue_context_of_an_unchanged_branch() -> Result
 #[test]
 fn stack_sync_and_rebase_run_gh_stack_under_the_lease_and_release_it() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
-    let (checkout, lease) = fixture.stack_checkout("git@github.com:P4suta/project.git")?;
+    let (checkout, lease) = fixture.stack_checkout("git@github.com:34dipity/project.git")?;
     let output = fixture
         .stack_command(&checkout, &lease, &["sync"])?
         .output()?;
@@ -9783,8 +9807,8 @@ fn stack_sync_and_rebase_run_gh_stack_under_the_lease_and_release_it() -> Result
     );
     assert_eq!(
         fixture.stack_log(),
-        "gh-stack checkout topic repo=P4suta/project leased=true notifier=1\n\
-         gh-stack sync repo=P4suta/project leased=true notifier=1\n"
+        "gh-stack checkout topic repo=34dipity/project leased=true notifier=1\n\
+         gh-stack sync repo=34dipity/project leased=true notifier=1\n"
     );
     assert!(!lease.exists());
 
@@ -9796,12 +9820,12 @@ fn stack_sync_and_rebase_run_gh_stack_under_the_lease_and_release_it() -> Result
     assert_eq!(record["rule"], "pr.conflict");
     assert_eq!(
         record["next"],
-        "pr-workflow stack rebase --repo P4suta/project --continue"
+        "pr-workflow stack rebase --repo 34dipity/project --continue"
     );
     assert!(
         fixture
             .stack_log()
-            .ends_with("gh-stack rebase repo=P4suta/project leased=true notifier=1\n")
+            .ends_with("gh-stack rebase repo=34dipity/project leased=true notifier=1\n")
     );
     assert!(!lease.exists());
 
@@ -9829,7 +9853,7 @@ fn stack_sync_and_rebase_run_gh_stack_under_the_lease_and_release_it() -> Result
 #[test]
 fn stack_resolves_the_owner_installation_and_refuses_an_unexpected_version() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
-    let (checkout, lease) = fixture.stack_checkout("https://github.com/P4suta/project.git")?;
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
     fs::write(
         checkout.join("mise.toml"),
         "[tools]\n\"github:github/gh-stack\" = \"v0.0.1\"\n",
@@ -9859,7 +9883,8 @@ fn stack_resolves_the_owner_installation_and_refuses_an_unexpected_version() -> 
 fn stack_merge_refuses_a_ready_member_without_its_own_open_issue_before_merging() -> Result<()> {
     for (issue, reported) in [(None, false), (Some(24), true), (Some(24), false)] {
         let fixture = Fixture::new(BODY)?;
-        let (checkout, lease) = fixture.stack_checkout("https://github.com/P4suta/project.git")?;
+        let (checkout, lease) =
+            fixture.stack_checkout("https://github.com/34dipity/project.git")?;
         let parent = git(&checkout, &["rev-parse", "parent"])?;
         let top = git(&checkout, &["rev-parse", "HEAD"])?;
         let closed = format!("{BODY}\nCloses #23.\n");
@@ -9892,7 +9917,7 @@ fn stack_merge_refuses_a_ready_member_without_its_own_open_issue_before_merging(
         let issues = [
             (23, "open"),
             (24, "closed"),
-        ].map(|(number, state)| format!("repos/P4suta/project/issues/{number}={}", serde_json::json!({"number":number,"title":"Preserve edits","body":"Keep the input.","state":state,"html_url":format!("https://github.com/P4suta/project/issues/{number}")}))).join("\n");
+        ].map(|(number, state)| format!("repos/34dipity/project/issues/{number}={}", serde_json::json!({"number":number,"title":"Preserve edits","body":"Keep the input.","state":state,"html_url":format!("https://github.com/34dipity/project/issues/{number}")}))).join("\n");
         let output = fixture.stack_command(&checkout, &lease, &["merge", "--pr", "17", "--interval", "0"])?
             .env("GH_FIXTURE_LIST", r#"[{"number":5,"headRefName":"parent","baseRefName":"main"},{"number":17,"headRefName":"topic","baseRefName":"parent"}]"#)
             .env("GH_FIXTURE_VIEWS", views)
@@ -9922,7 +9947,8 @@ fn stack_merge_checks_three_members_own_issues_or_the_explicit_common_issue() ->
     // GitHub reports no closing reference for a PR whose base isn't the default branch, so upper members rely on their bodies.
     for (common, reported) in [(false, true), (true, true), (false, false), (true, false)] {
         let fixture = Fixture::new(BODY)?;
-        let (checkout, lease) = fixture.stack_checkout("https://github.com/P4suta/project.git")?;
+        let (checkout, lease) =
+            fixture.stack_checkout("https://github.com/34dipity/project.git")?;
         let trunk = git(&checkout, &["rev-parse", "origin/main"])?;
         let parent = git(&checkout, &["rev-parse", "parent"])?;
         let middle = git(&checkout, &["rev-parse", "prior-topic"])?;
@@ -9950,7 +9976,7 @@ fn stack_merge_checks_three_members_own_issues_or_the_explicit_common_issue() ->
                 views.push(format!("{pr}={document}"));
             }
         }
-        let issues = [23, 24, 25].map(|number| format!("repos/P4suta/project/issues/{number}={}", serde_json::json!({"number":number,"title":"Preserve edits","body":"Keep the input.","state":"open","html_url":format!("https://github.com/P4suta/project/issues/{number}")}))).join("\n");
+        let issues = [23, 24, 25].map(|number| format!("repos/34dipity/project/issues/{number}={}", serde_json::json!({"number":number,"title":"Preserve edits","body":"Keep the input.","state":"open","html_url":format!("https://github.com/34dipity/project/issues/{number}")}))).join("\n");
         let mut command = fixture.stack_command(
             &checkout,
             &lease,
@@ -9961,7 +9987,7 @@ fn stack_merge_checks_three_members_own_issues_or_the_explicit_common_issue() ->
             .env("GH_FIXTURE_ISSUES", issues)
             .env("GH_FIXTURE_ASYNC", r#"{"status":"merged","details":{"message":"merged"}}"#)
             .env("GH_FIXTURE_BASES", format!("{parent}={trunk}\n{middle}={parent}\n{top}={middle}"))
-            .env("GH_FIXTURE_ASSESSMENTS", fixture.assessment_records(&checkout, "P4suta/project", &[("parent", "origin/main"), ("prior-topic", "origin/parent"), ("HEAD", "prior-topic")])?);
+            .env("GH_FIXTURE_ASSESSMENTS", fixture.assessment_records(&checkout, "34dipity/project", &[("parent", "origin/main"), ("prior-topic", "origin/parent"), ("HEAD", "prior-topic")])?);
         if common {
             command.args(["--issue", "23"]);
         }
@@ -9974,7 +10000,7 @@ fn stack_merge_checks_three_members_own_issues_or_the_explicit_common_issue() ->
         let log = fixture.log()?;
         for number in [23, 24, 25] {
             assert_eq!(
-                log.contains(&format!("\nrepos/P4suta/project/issues/{number}\n")),
+                log.contains(&format!("\nrepos/34dipity/project/issues/{number}\n")),
                 !common || number == 23,
                 "common {common}, reported {reported}, issue {number}"
             );
@@ -9990,7 +10016,7 @@ fn stack_merge_checks_three_members_own_issues_or_the_explicit_common_issue() ->
 #[test]
 fn a_common_issue_that_a_member_does_not_close_points_to_the_per_member_form() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
-    let (checkout, lease) = fixture.stack_checkout("https://github.com/P4suta/project.git")?;
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
     let parent = git(&checkout, &["rev-parse", "parent"])?;
     let middle = git(&checkout, &["rev-parse", "prior-topic"])?;
     let top = git(&checkout, &["rev-parse", "HEAD"])?;
@@ -10008,7 +10034,7 @@ fn a_common_issue_that_a_member_does_not_close_points_to_the_per_member_form() -
         document["closingIssuesReferences"] = serde_json::json!([{"number":issue}]);
         views.push(format!("{pr}={document}"));
     }
-    let issues = [23, 24, 25].map(|number| format!("repos/P4suta/project/issues/{number}={}", serde_json::json!({"number":number,"title":"Preserve edits","body":"Keep the input.","state":"open","html_url":format!("https://github.com/P4suta/project/issues/{number}")}))).join("\n");
+    let issues = [23, 24, 25].map(|number| format!("repos/34dipity/project/issues/{number}={}", serde_json::json!({"number":number,"title":"Preserve edits","body":"Keep the input.","state":"open","html_url":format!("https://github.com/34dipity/project/issues/{number}")}))).join("\n");
     let output = fixture
         .stack_command(
             &checkout,
@@ -10032,7 +10058,7 @@ fn a_common_issue_that_a_member_does_not_close_points_to_the_per_member_form() -
 fn a_stack_merges_together_after_restacking_and_verifies_each_head() -> Result<()> {
     let closed = format!("{BODY}\nCloses #23.\n");
     let fixture = Fixture::new(BODY)?;
-    let (checkout, lease) = fixture.stack_checkout("https://github.com/P4suta/project.git")?;
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
     let parent = git(&checkout, &["rev-parse", "parent"])?;
     let top = git(&checkout, &["rev-parse", "HEAD"])?;
     let stale = git(&checkout, &["rev-parse", "prior-topic"])?;
@@ -10066,8 +10092,8 @@ fn a_stack_merges_together_after_restacking_and_verifies_each_head() -> Result<(
     // The address of the top pull request names one stack even on a trunk that more than one local stack shares.
     assert_eq!(
         fixture.stack_log(),
-        "gh-stack checkout https://github.com/P4suta/project/pull/17 repo=P4suta/project leased=true notifier=1\n\
-         gh-stack sync repo=P4suta/project leased=true notifier=1\n"
+        "gh-stack checkout https://github.com/34dipity/project/pull/17 repo=34dipity/project leased=true notifier=1\n\
+         gh-stack sync repo=34dipity/project leased=true notifier=1\n"
     );
     assert_eq!(mutations(&fixture.log()?), Vec::<String>::new());
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -10083,7 +10109,8 @@ fn a_stack_merges_together_after_restacking_and_verifies_each_head() -> Result<(
 fn stack_merge_queue_tracks_every_member_until_the_whole_stack_finishes() -> Result<()> {
     for result in ["merged", "ejected", "head_changed", "timed_out"] {
         let fixture = Fixture::new(BODY)?;
-        let (checkout, lease) = fixture.stack_checkout("https://github.com/P4suta/project.git")?;
+        let (checkout, lease) =
+            fixture.stack_checkout("https://github.com/34dipity/project.git")?;
         let parent = git(&checkout, &["rev-parse", "parent"])?;
         let top = git(&checkout, &["rev-parse", "HEAD"])?;
         let body = Fixture::normalized_body(&format!("{BODY}\nCloses #23.\n"));
@@ -10120,7 +10147,7 @@ fn stack_merge_queue_tracks_every_member_until_the_whole_stack_finishes() -> Res
 #[test]
 fn stack_restack_carries_an_unchanged_diff_and_waits_for_the_updated_checks() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
-    let (checkout, lease) = fixture.stack_checkout("https://github.com/P4suta/project.git")?;
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
     let mut command = fixture.stack_command(
         &checkout,
         &lease,
