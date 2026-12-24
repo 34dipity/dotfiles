@@ -140,7 +140,7 @@ fn an_unresolved_destination_passes_and_names_the_setting_that_decides_it() -> R
         stderr.contains(HUB) && stderr.contains("git config prose.standard true"),
         "an unresolved destination is reported with the setting that decides it: {stderr}"
     );
-    let personal_remote = ("github", "git@github.com:P4suta/project.git");
+    let personal_remote = ("github", "git@github.com:34dipity/project.git");
     let (accepted, stderr) = hook.commit(&[personal_remote], None, &attributed())?;
     assert!(
         !accepted && stderr.contains("Dotfiles.Attribution"),
@@ -185,7 +185,7 @@ fn the_global_commit_msg_hook_checks_personal_repositories() -> Result<()> {
     let commit =
         |origin: &str, upstream: Option<&str>, text: &str| hook.origin(origin, upstream, text);
     let attributed = attributed();
-    let (accepted, stderr) = commit("git@github.com:P4suta/project.git", None, &attributed)?;
+    let (accepted, stderr) = commit("git@github.com:34dipity/project.git", None, &attributed)?;
     assert!(!accepted);
     assert!(
         stderr.contains("Dotfiles.Attribution")
@@ -194,14 +194,14 @@ fn the_global_commit_msg_hook_checks_personal_repositories() -> Result<()> {
         "{stderr}"
     );
     let compliant = format!("fix(parser): keep edits\n\n{COMPLIANT}\n");
-    let (accepted, stderr) = commit("git@github.com:P4suta/project.git", None, &compliant)?;
+    let (accepted, stderr) = commit("git@github.com:34dipity/project.git", None, &compliant)?;
     assert!(accepted, "{stderr}");
     for generated in [
         "Revert \"feat(prose): enforce one writing standard\"\n\nThis reverts commit 39f8a76.\n",
         "fixup! feat(prose): enforce one writing standard\n",
         "squash! feat(prose): enforce one writing standard\n",
     ] {
-        let (accepted, stderr) = commit("git@github.com:P4suta/project.git", None, generated)?;
+        let (accepted, stderr) = commit("git@github.com:34dipity/project.git", None, generated)?;
         assert!(accepted, "Git generated {generated:?}: {stderr}");
     }
     let (accepted, stderr) = commit("https://github.com/other/project.git", None, &attributed)?;
@@ -210,7 +210,7 @@ fn the_global_commit_msg_hook_checks_personal_repositories() -> Result<()> {
         "an external destination keeps its own rules: {stderr}"
     );
     let (accepted, stderr) = commit(
-        "git@github.com:P4suta/project.git",
+        "git@github.com:34dipity/project.git",
         Some("https://github.com/other/project.git"),
         &attributed,
     )?;
