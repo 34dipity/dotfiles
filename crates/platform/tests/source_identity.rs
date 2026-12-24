@@ -55,6 +55,25 @@ fn remote_identity_binding_requires_no_contributor_checkout() -> Result<()> {
     let same = source_identity::bind(UPSTREAM, UPSTREAM, |repository| metadata(repository, None))?;
     assert!(same.same_repository());
     assert_eq!(same.source_id(), same.target_id());
+    let reported = |repository: &str| {
+        let mut metadata = metadata(repository, (repository != UPSTREAM).then_some(1))?;
+        if repository == UPSTREAM {
+            metadata.full_name = "Upstream/Project".into();
+            metadata.owner.login = "Upstream".into();
+        }
+        if let Some(network) = &mut metadata.source {
+            network.full_name = "Upstream/Project".into();
+        }
+        Ok(metadata)
+    };
+    assert_eq!(
+        source_identity::bind(UPSTREAM, UPSTREAM, reported)?.source(),
+        UPSTREAM
+    );
+    assert_eq!(
+        source_identity::bind(FORK, UPSTREAM, reported)?.target(),
+        UPSTREAM
+    );
     for network in [None, Some(0), Some(2), Some(3)] {
         assert!(
             source_identity::bind(FORK, UPSTREAM, |repository| {
@@ -145,6 +164,17 @@ fn verify_source(root: &Path) -> Result<()> {
         ],
     )?;
     assert!(checked.require_current().is_err());
+    git(
+        root,
+        &global,
+        &[
+            "remote",
+            "set-url",
+            "origin",
+            "https://github.com/Contributor/Project.git",
+        ],
+    )?;
+    checked.require_current()?;
     git(
         root,
         &global,
