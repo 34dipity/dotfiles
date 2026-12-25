@@ -129,6 +129,22 @@ impl Host {
         self.hook(&["pre-commit"])
     }
 
+    /// Installs the stand-in for mise, which records its calls and prints a prepared trust report.
+    fn stand_in_mise(&self) -> Result<()> {
+        let status = platform::process::command("rustc")
+            .args(["--edition", "2024"])
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mise.rs"))
+            .arg("-o")
+            .arg(
+                self.home()
+                    .join(".local/bin")
+                    .join(format!("mise{}", std::env::consts::EXE_SUFFIX)),
+            )
+            .status()?;
+        ensure!(status.success(), "fixture mise compilation failed");
+        Ok(())
+    }
+
     fn empty_commit(&self) -> Result<()> {
         let tree = String::from_utf8(self.run("git", &["write-tree"])?.stdout)?;
         let base = String::from_utf8(
@@ -561,17 +577,7 @@ fn post_commit_refreshes_changed_tools_once_and_keeps_failed_installations_stale
 fn a_repository_with_its_own_lefthook_configuration_has_its_mise_configuration_trusted_first()
 -> Result<()> {
     let host = Host::new()?;
-    let status = platform::process::command("rustc")
-        .args(["--edition", "2024"])
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mise.rs"))
-        .arg("-o")
-        .arg(
-            host.home()
-                .join(".local/bin")
-                .join(format!("mise{}", std::env::consts::EXE_SUFFIX)),
-        )
-        .status()?;
-    ensure!(status.success(), "fixture mise compilation failed");
+    host.stand_in_mise()?;
     let log = host.scope.path().join("mise.log");
     let configuration = host.repository().join("mise.toml");
     fs::write(&configuration, "[tools]\n")?;
@@ -639,6 +645,48 @@ fn a_repository_with_its_own_lefthook_configuration_has_its_mise_configuration_t
             ("show", root),
         ],
         "the hook asks again after each trust, trusts the idiomatic version file the trusted mise.toml reveals, and trusts nothing in a parent: {recorded}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_commit_passes_when_the_trust_of_mise_precedes_the_global_lefthook_gate() -> Result<()> {
+    let host = Host::new()?;
+    host.stand_in_mise()?;
+    let log = host.scope.path().join("mise.log");
+    let configuration = host.repository().join("mise.toml");
+    fs::write(&configuration, "[tools]\n")?;
+    let report = host.scope.path().join("trust-report.txt");
+    let line = configuration.display();
+    fs::write(
+        &report,
+        format!("{line}: untrusted\n---\n{line}: trusted\n"),
+    )?;
+    fs::create_dir_all(host.home().join(".config/lefthook"))?;
+    fs::write(
+        host.home().join(".config/lefthook/global.yml"),
+        "pre-commit: {}\n",
+    )?;
+    let hook = || {
+        host.command(env!("CARGO_BIN_EXE_dotfiles"))
+            .env("MISE_FIXTURE_LOG", &log)
+            .env("MISE_FIXTURE_TRUST_REPORT", &report)
+            .env("FIXTURE_LEFTHOOK_NEEDS_TRUST", &log)
+            .args(["hook", "pre-commit"])
+            .output()
+    };
+    assert_eq!(refusal(&hook()?).rule, "hook.lefthook");
+    assert!(
+        !log.exists(),
+        "a repository without its own hooks keeps its trust, so Lefthook can't start there"
+    );
+    fs::write(host.repository().join("lefthook.yml"), "pre-commit: {}\n")?;
+    let committed = hook()?;
+    assert_eq!(
+        committed.status.code(),
+        Some(0),
+        "both Lefthook configurations load after the trust, and the stand-in for dotguard staged its file in the refused run: {}",
+        String::from_utf8_lossy(&committed.stderr)
     );
     Ok(())
 }

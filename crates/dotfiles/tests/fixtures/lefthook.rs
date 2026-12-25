@@ -1,8 +1,23 @@
 //! A stand-in for lefthook that fails to load its configuration.
 //! With `FIXTURE_LEFTHOOK_JOB` it loads the configuration and fails that job, as Lefthook prints a failure on standard output.
 //! With `FIXTURE_LEFTHOOK_REFUSAL` set as well, the job prints a refusal record of its own.
+//! With `FIXTURE_LEFTHOOK_NEEDS_TRUST` it starts as a mise shim does in paranoid mode.
+//! It fails until the log that the variable names holds a `trust --quiet` call of the stand-in for mise.
+//! After that call, `dump` prints a configuration without the running hook.
 
 fn main() {
+    if let Some(log) = std::env::var_os("FIXTURE_LEFTHOOK_NEEDS_TRUST") {
+        let trusted = std::fs::read_to_string(log)
+            .is_ok_and(|calls| calls.lines().any(|call| call.starts_with("trust --quiet ")));
+        if !trusted {
+            eprintln!("fixture: the mise configuration is not trusted");
+            std::process::exit(1);
+        }
+        if std::env::args().nth(1).as_deref() == Some("dump") {
+            println!("pre-push: {{}}");
+        }
+        return;
+    }
     let job = std::env::var("FIXTURE_LEFTHOOK_JOB").ok();
     match (std::env::args().nth(1).as_deref(), job) {
         (Some("dump"), None) => {
