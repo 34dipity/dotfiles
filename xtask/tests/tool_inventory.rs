@@ -189,6 +189,18 @@ mod inventory {
         );
     }
 
+    #[test]
+    fn only_the_mac_profile_installs_rex_alongside_ghostty() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let policy = xtask::inventory::policy(&root).unwrap();
+        let tools = xtask::inventory::inventory(&root, &policy).unwrap();
+        assert_eq!(
+            tools.get("rex-app").map(|tool| &tool.profiles),
+            Some(&BTreeSet::from(["mac"]))
+        );
+        assert!(tools["ghostty"].profiles.contains("mac"));
+    }
+
     /// The Mac profile installs `OrbStack`, so its skill exists, binds the tool, and installs only there.
     #[test]
     fn orbstack_has_a_mac_only_skill() {

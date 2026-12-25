@@ -158,6 +158,7 @@ tools = [
   "presenterm",
   "rainfrog",
   "raycast",
+  "rex-app",
   "serie",
   "starship",
   "tailspin",
