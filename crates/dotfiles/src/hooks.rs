@@ -465,7 +465,7 @@ pub fn run(hook: Hook, arguments: &[OsString]) -> Result<()> {
 struct Run<'a> {
     hook: Hook,
     arguments: &'a [OsString],
-    /// The repository whose own Lefthook configuration runs.
+    /// The repository whose own Lefthook configuration runs, until the first Lefthook gate trusts its mise configuration.
     repository: Option<PathBuf>,
     /// The checkout of this repository a commit or merge ran in.
     working_copy: Option<PathBuf>,
@@ -503,6 +503,15 @@ impl Run<'_> {
                 && home.join(Self::STORAGE_POLICY).is_file(),
             working_copy: self.working_copy.is_some(),
         })
+    }
+
+    /// Trusts the mise configuration of the repository once, before the first Lefthook gate of the hook.
+    /// The global Lefthook configuration runs in that repository too, and a mise shim starts no Lefthook there before the trust.
+    fn trust(&mut self) -> Result<()> {
+        if let Some(root) = self.repository.take() {
+            trust_repository(&mut self.native, &root)?;
+        }
+        Ok(())
     }
 
     /// The input a gate receives: the hook's input when it takes one, and nothing otherwise.
@@ -558,13 +567,12 @@ impl Run<'_> {
                 )?;
             }
             Gate::GlobalLefthook => {
+                self.trust()?;
                 let global = self.native.home.join(Self::GLOBAL_LEFTHOOK);
                 delegate(&mut self.native, hook, arguments, &input, Some(&global))?;
             }
             Gate::RepositoryLefthook => {
-                if let Some(root) = &self.repository {
-                    trust_repository(&mut self.native, root)?;
-                }
+                self.trust()?;
                 delegate(&mut self.native, hook, arguments, &input, None)?;
             }
             Gate::StagedTreeCheck => {
