@@ -766,12 +766,8 @@ fn install_pr_workflow(root: &Path) -> Result<()> {
     let user_directory = user_directory()?;
     install_attachment_cli(root, &user_directory)?;
     pr_workflow::deploy_workflow(root, &binary, &user_directory, |paths| {
-        let instructions = [
-            "home/dot_codex/AGENTS.md.tmpl",
-            "home/dot_claude/CLAUDE.md.tmpl",
-            "home/dot_config/opencode/AGENTS.md.tmpl",
-        ]
-        .map(|path| root.join(path));
+        let instructions =
+            xtask::instruction_audit::PROFILE_FILES.map(|file| root.join("home").join(file));
         apply_sources(
             root,
             "dirs,files,symlinks",
