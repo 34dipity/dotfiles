@@ -10,6 +10,7 @@ mod link_issue;
 mod local;
 mod merge;
 mod merge_tree;
+mod publication;
 mod review_policy;
 mod screenshot;
 mod work;
@@ -307,6 +308,11 @@ pub enum StackAction {
     },
     /// Restack the checked-out stack on its updated parents, push it with explicit leases, and sync its PRs.
     Sync {
+        #[command(flatten)]
+        target: Target,
+    },
+    /// Publish a finished restack whose push failed, with explicit leases on the same heads.
+    Push {
         #[command(flatten)]
         target: Target,
     },
@@ -3625,6 +3631,10 @@ fn stack(action: StackAction, rerun: &str) -> Result<()> {
         StackAction::Sync { target } => {
             target.conventional_required()?;
             restack(&target, || sync_stack(&target))?;
+        }
+        StackAction::Push { target } => {
+            target.conventional_required()?;
+            publication::push(&target)?;
         }
         StackAction::Rebase {
             target,

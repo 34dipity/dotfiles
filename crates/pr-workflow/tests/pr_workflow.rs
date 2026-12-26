@@ -9940,8 +9940,18 @@ fn refuse_pushes(checkout: &std::path::Path) -> Result<PathBuf> {
 struct Unpublished {
     fixture: Fixture,
     checkout: PathBuf,
+    lease: PathBuf,
     heads: Vec<(&'static str, String)>,
     output: Output,
+}
+
+impl Unpublished {
+    fn push(&self) -> Result<Output> {
+        Ok(self
+            .fixture
+            .stack_command(&self.checkout, &self.lease, &["push"])?
+            .output()?)
+    }
 }
 
 fn unpublished_restack() -> Result<Unpublished> {
@@ -9961,9 +9971,34 @@ fn unpublished_restack() -> Result<Unpublished> {
     Ok(Unpublished {
         fixture,
         checkout,
+        lease,
         heads,
         output,
     })
+}
+
+/// A second `stack sync` finds nothing to rebase, so its push carries no lease and the remote rejects it.
+#[test]
+fn stack_push_publishes_a_finished_restack_under_the_lease() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let output = stack.push()?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    for (branch, head) in &stack.heads {
+        assert_eq!(
+            remote_head(stack.fixture.directory.path(), branch),
+            *head,
+            "{branch}"
+        );
+    }
+    let log = stack.fixture.stack_log();
+    assert!(
+        log.contains("gh-stack push repo=34dipity/project leased=true notifier=1\n"),
+        "{log}"
+    );
+    assert_eq!(log.matches("gh-stack sync ").count(), 1, "{log}");
+    assert!(!stack.lease.exists());
+    Ok(())
 }
 
 #[test]

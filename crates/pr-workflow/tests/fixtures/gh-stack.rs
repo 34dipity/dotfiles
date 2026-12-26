@@ -35,6 +35,7 @@ fn main() -> Result<(), Failure> {
     match args.first().map(String::as_str) {
         Some("rebase") => restack().map(drop),
         Some("sync") => sync(),
+        Some("push") => push(),
         Some("view") => view(),
         _ => Ok(()),
     }
@@ -97,6 +98,16 @@ fn sync() -> Result<(), Failure> {
         eprintln!("Push failed: {error}");
     }
     eprintln!("Stack synced");
+    Ok(())
+}
+
+/// Leases every push, and fails with gh-stack's silent error after a refused one.
+fn push() -> Result<(), Failure> {
+    fetch()?;
+    if let Err(error) = publish(true) {
+        eprintln!("failed to push: {error}");
+        std::process::exit(1);
+    }
     Ok(())
 }
 
