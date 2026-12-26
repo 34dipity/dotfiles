@@ -27,6 +27,8 @@ struct Stack {
 #[serde(rename_all = "camelCase")]
 struct Member {
     name: String,
+    #[serde(skip)]
+    head: String,
     is_merged: bool,
     is_queued: bool,
     /// The branch below holds commits that this one lacks.
@@ -45,7 +47,18 @@ fn unmerged_members(target: &Target) -> Result<Vec<Member>> {
         serde_json::from_slice(&output.stdout).context("read the stack that gh-stack prints")?;
     let mut members = stack.branches;
     members.retain(|member| !member.is_merged);
+    for member in &mut members {
+        member.head = commit_of(&format!("refs/heads/{}", member.name))?;
+    }
     Ok(members)
+}
+
+fn expected_heads(members: &[Member]) -> Vec<String> {
+    members
+        .iter()
+        .filter(|member| !member.is_queued)
+        .map(|member| format!("{}:{}", member.name, member.head))
+        .collect()
 }
 
 /// A branch that gh-stack pushes, compared with the head that the remote reports now.
@@ -126,13 +139,12 @@ fn pushed_branches(members: &[Member], url: &str) -> Result<Vec<Branch>> {
         .map(|member| format!("refs/heads/{}", member.name))
         .collect();
     let remote_heads = listed_heads(url, &references)?;
-    let compare = |(Member { name, .. }, reference): (&Member, &String)| {
-        let local = commit_of(reference)?;
+    let compare = |(Member { name, head, .. }, reference): (&Member, &String)| {
         let remote = remote_heads.get(reference).map(String::as_str);
         let shown = remote.unwrap_or("no commit");
         Ok(Branch {
             advertised: remote.map(str::to_owned),
-            heads: format!("{name}: {local} here, {shown} on the remote"),
+            heads: format!("{name}: {head} here, {shown} on the remote"),
             remote: remote
                 .map(|remote| shared(&root, reference, remote))
                 .transpose()?,
@@ -188,7 +200,11 @@ fn refuse(
         let switch = command(&["git", "switch", "--no-guess", "--", &branch.name]);
         (FOREIGN, format!("{switch} && git merge --no-edit {head}"))
     } else {
-        let push = ["pr-workflow", "stack", "push", "--repo", &target.repo];
+        let mut push = vec!["pr-workflow", "stack", "push", "--repo", &target.repo];
+        let expected = expected_heads(&members);
+        for head in &expected {
+            push.extend(["--expect-head", head]);
+        }
         (UNPUBLISHED, command(&push))
     };
     let mut seen = BTreeSet::new();
@@ -267,10 +283,14 @@ fn push_one(target: &Target, lease: &Lease, url: &str) -> Result<()> {
 /// gh-stack's `sync` leases its push only in the run that rebased, so running it again can't publish the rewritten heads.
 /// The bottom branch may lack later trunk commits, because a moving trunk leaves the finished restack valid.
 /// A lagging member comes after foreign commits, because the sync that restacks it would push over them.
-pub(super) fn push(target: &Target) -> Result<()> {
+pub(super) fn push(target: &Target, expected: &[String]) -> Result<()> {
     require_checkout(target)?;
     let lease = Lease::acquire()?;
     let members = unmerged_members(target)?;
+    ensure!(
+        expected.is_empty() || expected == expected_heads(&members),
+        "the stack heads changed since the refused push; inspect the current stack before publishing it"
+    );
     let mut transaction = super::Tool::Git
         .command()
         .args(["update-ref", "--stdin", "--no-deref", "-z"])
@@ -298,8 +318,7 @@ fn push_locked(
     input.write_all(b"start\0")?;
     for member in &members {
         let reference = format!("refs/heads/{}", member.name);
-        let head = commit_of(&reference)?;
-        write!(input, "verify {reference}\0{head}\0")?;
+        write!(input, "verify {reference}\0{}\0", member.head)?;
     }
     input.write_all(b"prepare\0")?;
     let output = transaction

@@ -315,6 +315,9 @@ pub enum StackAction {
     Push {
         #[command(flatten)]
         target: Target,
+        /// Require the ordered branch names and commits from the refused push.
+        #[arg(long = "expect-head", value_name = "BRANCH:COMMIT")]
+        expected: Vec<String>,
     },
     /// Rebase the stack in the current checkout to resolve a conflict and publish it, or continue or stop that rebase.
     Rebase {
@@ -3674,9 +3677,9 @@ fn stack(action: StackAction, rerun: &str) -> Result<()> {
             restack(&target, || sync_stack(&target))?;
             publication::require_published(&target)?;
         }
-        StackAction::Push { target } => {
+        StackAction::Push { target, expected } => {
             target.conventional_required()?;
-            publication::push(&target)?;
+            publication::push(&target, &expected)?;
         }
         StackAction::Rebase {
             target,
@@ -3700,7 +3703,7 @@ fn stack(action: StackAction, rerun: &str) -> Result<()> {
                 rebase()?;
             } else {
                 restack(&target, rebase)?;
-                publication::push(&target)?;
+                publication::push(&target, &[])?;
                 restack(&target, || sync_stack(&target))?;
                 publication::require_published(&target)?;
             }

@@ -10138,10 +10138,11 @@ fn a_refused_push_fails_the_sync_and_names_each_unpublished_branch() -> Result<(
     assert!(!stack.output.status.success());
     let record = refusal(&stack.output);
     assert_eq!(record["rule"], "pr.stack-publication");
-    assert_eq!(
-        record["next"],
-        "pr-workflow stack push --repo 34dipity/project"
-    );
+    let mut expected = "pr-workflow stack push --repo 34dipity/project".to_owned();
+    for (branch, head) in &stack.heads {
+        write!(expected, " --expect-head {branch}:{head}")?;
+    }
+    assert_eq!(record["next"], expected);
     let unpublished = stack.heads.iter().map(|(branch, head)| {
         let remote = remote_head(scope, branch);
         format!("{branch}: {head} here, {remote} on the remote")
@@ -10155,6 +10156,17 @@ fn a_refused_push_fails_the_sync_and_names_each_unpublished_branch() -> Result<(
         assert_eq!(local, *head);
         assert_ne!(remote_head(scope, branch), *head);
     }
+    let topic = remote_head(scope, "topic");
+    commit_on(&stack, "topic");
+    let retry = stack
+        .fixture
+        .stack_command(&stack.checkout, &stack.lease, &["push"])?
+        .args(expected.split_whitespace().skip(5))
+        .output()?;
+    assert!(!retry.status.success());
+    assert!(String::from_utf8_lossy(&retry.stderr).contains("stack heads changed"));
+    assert_eq!(remote_head(scope, "topic"), topic);
+    assert!(!stack.fixture.stack_log().contains("gh-stack push "));
     Ok(())
 }
 
