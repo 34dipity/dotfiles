@@ -1,7 +1,7 @@
 {
-  "revision": "d7a1d26cdd4458000d24e9bc366517e958e566e41bd1cca88d9096a62fcee8de",
+  "revision": "d110b572c3651110cb79a3d0df51e5bb2104dc7f9878cd4d87fc0b2c7cd821a1",
   "outcome": "implemented",
-  "reason": "Name how a reused report loses a detection. Two mutants of a loop had a recorded detecting test, an edit two lines above them dropped that record, and the complete run of 13,239 mutants ended with two timeouts. With the detecting test first, the run kills both.",
+  "reason": "Name what a passing campaign leaves open. In a Rust project, 203 of 373 mutants failed to compile, 21 functions had no other mutant, and defects planted by hand passed every Rust test in three of those functions. The skill now keeps a mutant that fails to compile inconclusive, asks for a planted defect in such a function, and names the type name by which cargo-mutants recognized a result in that campaign. A checker that tests share now needs a defective subject, because a checker that accepts everything passes every test of a correct one.",
   "evidence": [
     "home/dot_agents/skills/mutation-testing/SKILL.md",
     "home/dot_agents/skills/mutation-testing/references/isolate-swift-package-inputs.md",
