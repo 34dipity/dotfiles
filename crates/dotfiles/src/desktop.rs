@@ -6,13 +6,11 @@ use anyhow::{Context, Result, ensure};
 use std::fs;
 use std::path::Path;
 
-/// The binaries inside the Mac app bundles, which the bundles keep off `PATH`.
-pub const GHOSTTY_BUNDLE_BINARY: &str = "/Applications/Ghostty.app/Contents/MacOS/ghostty";
+/// Tailscale keeps its binary inside the Mac app bundle.
 const TAILSCALE_BUNDLE_BINARY: &str = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
 
 /// The vendors' installers and release downloads.
 const KITTY_INSTALLER: &str = "https://sw.kovidgoyal.net/kitty/installer.sh";
-const ZED_INSTALLER: &str = "https://zed.dev/install.sh";
 const NERD_FONTS_RELEASES: &str = "https://github.com/ryanoasis/nerd-fonts/releases/download";
 
 fn text(data: &serde_json::Value, pointer: &str) -> Result<String> {
@@ -103,23 +101,15 @@ fn mac(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
             ],
         )?;
     }
-    for (tool, binary) in [
-        (Tool::Ghostty, GHOSTTY_BUNDLE_BINARY),
-        (Tool::Tailscale, TAILSCALE_BUNDLE_BINARY),
-    ] {
-        if Path::new(binary).is_file() {
-            let target = context.home.join(".local/bin").join(tool.program());
-            if !runner.available(tool) || target.exists() || fs::symlink_metadata(&target).is_ok() {
-                bundle_shim(&target, Path::new(binary))?;
-            }
+    let binary = Path::new(TAILSCALE_BUNDLE_BINARY);
+    if binary.is_file() {
+        let target = context
+            .home
+            .join(".local/bin")
+            .join(Tool::Tailscale.program());
+        if !runner.available(Tool::Tailscale) || fs::symlink_metadata(&target).is_ok() {
+            bundle_shim(&target, binary)?;
         }
-    }
-    if runner.available(Tool::Ghostty) {
-        checked(
-            runner,
-            Tool::Ghostty,
-            &args(&["+show-config", "--default=false"]),
-        )?;
     }
     Ok(())
 }
@@ -146,14 +136,6 @@ fn linux(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
         matches!(kitty_channel.as_str(), "stable" | "nightly"),
         "unknown Kitty channel"
     );
-    let zed_channel = text(&context.data, &context.platform("/desktop/zed_channel"))?;
-    let (suffix, app_id) = match zed_channel.as_str() {
-        "stable" => ("", "dev.zed.Zed"),
-        "preview" => ("-preview", "dev.zed.Zed-Preview"),
-        "nightly" => ("-nightly", "dev.zed.Zed-Nightly"),
-        "dev" => ("-dev", "dev.zed.Zed-Dev"),
-        _ => anyhow::bail!("unknown Zed channel"),
-    };
     let font_version = text(
         &context.data,
         &context.platform("/desktop/nerd_fonts_version"),
@@ -166,7 +148,6 @@ fn linux(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
         "invalid Nerd Font version"
     );
     kitty(context, runner, &kitty_channel)?;
-    zed(context, runner, &zed_channel, suffix, app_id)?;
     nerd_font(context, runner, &font_version)?;
     if runner.available(Tool::Gsettings) {
         gnome(context, runner)?;
@@ -180,15 +161,6 @@ fn linux(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
             .to_str()
             .context("invalid applications path")?],
     );
-    if runner.available(Tool::XdgMime) {
-        for mime in ["text/plain", "text/markdown"] {
-            checked(
-                runner,
-                Tool::XdgMime,
-                &args(&["default", &format!("{app_id}.desktop"), mime]),
-            )?;
-        }
-    }
     Ok(())
 }
 
@@ -204,93 +176,6 @@ fn kitty(context: &TemplateData, runner: &mut impl Runner, kitty_channel: &str) 
         link(
             &context.home.join(".local/kitty.app/bin").join(name),
             &context.home.join(".local/bin").join(name),
-        )?;
-    }
-    Ok(())
-}
-
-fn zed(
-    context: &TemplateData,
-    runner: &mut impl Runner,
-    zed_channel: &str,
-    suffix: &str,
-    app_id: &str,
-) -> Result<()> {
-    let bundle = context.home.join(format!(".local/zed{suffix}.app"));
-    let binary = bundle.join("bin/zed");
-    if !binary.is_file()
-        || !runner
-            .run_installed(&binary, &args(&["--version"]))?
-            .success
-    {
-        let scope = tempfile::tempdir()?;
-        let script = scope.path().join("zed-installer.sh");
-        checked(
-            runner,
-            Tool::Curl,
-            &[
-                "--proto".into(),
-                "=https".into(),
-                "--tlsv1.2".into(),
-                "-fsSL".into(),
-                "--max-time".into(),
-                "300".into(),
-                ZED_INSTALLER.into(),
-                "-o".into(),
-                script.clone().into(),
-            ],
-        )?;
-        checked(
-            runner,
-            Tool::Env,
-            &[
-                format!("ZED_CHANNEL={zed_channel}").into(),
-                "sh".into(),
-                script.into(),
-            ],
-        )?;
-        ensure!(
-            binary.is_file()
-                && runner
-                    .run_installed(&binary, &args(&["--version"]))?
-                    .success,
-            "Zed installation is incomplete or unusable"
-        );
-    }
-    let mut desktop_source = bundle.join(format!("share/applications/{app_id}.desktop"));
-    if !desktop_source.is_file() {
-        desktop_source = bundle.join(format!("share/applications/zed{suffix}.desktop"));
-    }
-    let entry = fs::read_to_string(desktop_source)?;
-    let quoted_binary = format!(
-        "\"{}\"",
-        binary
-            .to_str()
-            .context("invalid desktop executable path")?
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"")
-    );
-    let desktop = entry
-        .replace(
-            "Icon=zed",
-            &format!(
-                "Icon={}",
-                bundle
-                    .join("share/icons/hicolor/512x512/apps/zed.png")
-                    .display()
-            ),
-        )
-        .replace("Exec=zed", &format!("Exec={quoted_binary}"));
-    let desktop_target = context
-        .home
-        .join(format!(".local/share/applications/{app_id}.desktop"));
-    replace(&desktop_target, desktop.as_bytes(), false)?;
-    link(&binary, &context.home.join(".local/bin/zed"))?;
-    if runner.available(Tool::DesktopFileValidate) {
-        checked(
-            runner,
-            Tool::DesktopFileValidate,
-            &[desktop_target.clone().into()],
         )?;
     }
     Ok(())
@@ -437,7 +322,7 @@ fn gnome(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
         runner,
         "org.cinnamon.desktop.default-applications.terminal",
         "exec",
-        "kitty-herdr",
+        "kitty-nu",
     )?;
     Ok(())
 }

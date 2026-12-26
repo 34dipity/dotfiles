@@ -1,8 +1,6 @@
 //! The shell integrations each tool generates and the agent integrations a host installs.
 
-use crate::runtime::{
-    Runner, args, checked, initialization, initialization_for, optional, replace,
-};
+use crate::runtime::{Runner, args, checked, initialization, initialization_for, replace};
 use crate::tool::Tool;
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
@@ -318,19 +316,8 @@ fn kept_lines(initialization: &str, keep: fn(&[u8]) -> bool) -> String {
         })
 }
 
-/// Installs the herdr integration of each available agent and sets up Context7 for Codex, printing each failure as a warning.
+/// Set up Context7 for Codex and warn if the setup fails.
 pub(crate) fn agent_integrations(runner: &mut impl Runner, local_gui: bool) {
-    if runner.available(Tool::Herdr) {
-        for agent in [Tool::Claude, Tool::Codex] {
-            if runner.available(agent) {
-                optional(
-                    runner,
-                    Tool::Herdr,
-                    &["integration", "install", agent.program()],
-                );
-            }
-        }
-    }
     if let Err(error) = context7(runner, local_gui) {
         eprintln!("Warning: Context7 setup failed: {error:#}");
     }

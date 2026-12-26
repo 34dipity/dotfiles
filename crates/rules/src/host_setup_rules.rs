@@ -1,4 +1,4 @@
-//! The pure decisions of the Windows host setup: the `sshd_config` edit, the authorized key merge, the herdr release retention, the filter keys reset, the Store Python stub test, and PowerShell quoting.
+//! The pure decisions of the Windows host setup: the `sshd_config` edit, the authorized key merge, the filter keys reset, the Store Python stub test, and PowerShell quoting.
 //! Each runs in the Linux proof container, although only Windows runs the setup.
 
 extern crate alloc;
@@ -210,37 +210,6 @@ pub fn authorized_keys(existing: &str, key: &str) -> AuthorizedKeys {
     AuthorizedKeys(text)
 }
 
-/// The herdr releases beyond the newest `retain` by installation time, never `current` nor a staging or backup directory.
-/// Each release carries its name and installation time, because version names sort as text and put `0.10` before `0.9`.
-#[must_use]
-pub fn stale_releases<'a>(
-    releases: &[(&'a str, i128)],
-    retain: usize,
-    current: &str,
-) -> Vec<&'a str> {
-    releases
-        .iter()
-        .filter(|release| stale(releases, release, retain, current))
-        .map(|(name, _)| *name)
-        .collect()
-}
-
-fn eligible(name: &str) -> bool {
-    !name.starts_with(".staging.") && !name.starts_with(".backup.")
-}
-
-/// Selects eligible releases other than `current` after `retain` newer releases, with names breaking time ties.
-fn stale(releases: &[(&str, i128)], release: &(&str, i128), retain: usize, current: &str) -> bool {
-    let (name, time) = *release;
-    eligible(name)
-        && name != current
-        && releases
-            .iter()
-            .filter(|(other, at)| eligible(other) && (*at, *other) > (time, name))
-            .count()
-            >= retain
-}
-
 /// `FKF_FILTERKEYSON`, which turns the filter keys on.
 pub const FILTER_KEYS_ON: u32 = 0x0000_0001;
 
@@ -443,68 +412,6 @@ mod proofs {
         String::from(merged.as_str())
     }
 
-    /// Retention keeps the newest `retain`, `current`, and every staging or backup directory, and removes the rest.
-    pub fn spec_stale(releases: &[(&str, i128)], retain: usize, current: &str) -> usize {
-        let stale = stale_releases(releases, retain, current);
-        for name in &stale {
-            assert_ne!(*name, current);
-            assert!(!name.starts_with(".staging.") && !name.starts_with(".backup."));
-            let time = releases
-                .iter()
-                .find(|(other, _)| other == name)
-                .map(|(_, time)| *time);
-            let newer = releases
-                .iter()
-                .filter(|(other, at)| {
-                    !other.starts_with(".staging.")
-                        && !other.starts_with(".backup.")
-                        && (Some(*at), *other) > (time, *name)
-                })
-                .count();
-            assert!(newer >= retain);
-        }
-        let eligible = |name: &str| !name.starts_with(".staging.") && !name.starts_with(".backup.");
-        for (name, time) in releases {
-            let newer = releases
-                .iter()
-                .filter(|(other, at)| eligible(other) && (*at, *other) > (*time, *name))
-                .count();
-            if eligible(name) && name != &current && newer >= retain {
-                assert!(stale.contains(name));
-            }
-        }
-        let eligible = releases
-            .iter()
-            .filter(|(name, _)| !name.starts_with(".staging.") && !name.starts_with(".backup."))
-            .count();
-        assert!(stale.len() + retain.min(eligible) <= eligible);
-        stale.len()
-    }
-
-    /// Retention never removes `current`, staging, or backups, and requires `retain` newer eligible releases.
-    /// Keeping more never removes more.
-    pub fn spec_stale_release(
-        releases: &[(&str, i128)],
-        release: &(&str, i128),
-        retain: usize,
-        current: &str,
-    ) -> bool {
-        let decided = stale(releases, release, retain, current);
-        let (name, time) = *release;
-        let newer = releases
-            .iter()
-            .filter(|(other, at)| eligible(other) && (*at, *other) > (time, name))
-            .count();
-        assert_eq!(
-            decided,
-            eligible(name) && name != current && newer >= retain
-        );
-        if decided && retain > 0 {
-            assert!(stale(releases, release, retain - 1, current));
-        }
-        decided
-    }
-
     /// Only the exact settings of the old setup lose their switch, and nothing else changes.
     pub fn spec_filter_keys(keys: FilterKeys) -> bool {
         let reset = disable_managed_filter_keys(keys);
@@ -705,28 +612,6 @@ mod proofs {
 
     #[cfg(kani)]
     #[kani::proof]
-    #[kani::unwind(12)]
-    fn retention_never_removes_the_current_or_a_newer_release() {
-        const NAMES: [&str; 3] = ["a", ".backup.b", "c"];
-        let releases = [
-            (NAMES[0], i128::from(kani::any::<u64>() % 3)),
-            (NAMES[1], i128::from(kani::any::<u64>() % 3)),
-            (NAMES[2], i128::from(kani::any::<u64>() % 3)),
-        ];
-        let release = releases[usize::from(kani::any::<u8>() % 3)];
-        let current = NAMES[usize::from(kani::any::<u8>() % 3)];
-        let removed = spec_stale_release(
-            &releases,
-            &release,
-            usize::from(kani::any::<u8>() % 3),
-            current,
-        );
-        kani::cover!(removed);
-        kani::cover!(!removed && release.0 == "a");
-    }
-
-    #[cfg(kani)]
-    #[kani::proof]
     fn only_the_old_setups_filter_keys_lose_their_switch() {
         let keys = FilterKeys {
             flags: kani::any(),
@@ -799,7 +684,7 @@ mod tests {
         assert_eq!(merged.as_str(), "t a new\r\n");
     }
 
-    /// Every file of up to four bounded lines, every key file, every retention, and every literal over a quote and a letter.
+    /// Every file of up to four bounded lines, every key file, and every literal over a quote and a letter.
     #[test]
     #[cfg_attr(miri, ignore = "Miri takes minutes over every bounded file")]
     fn every_bounded_input_meets_the_specifications() {
@@ -822,27 +707,6 @@ mod tests {
             "t a\nt a y\n",
         ] {
             proofs::spec_keys(existing, "t a new");
-        }
-        let names = ["a", "b", ".staging.c", ".backup.d"];
-        for retain in 0..4 {
-            for times in 0..4u64.pow(4) {
-                let releases: Vec<(&str, i128)> = names
-                    .iter()
-                    .enumerate()
-                    .map(|(index, name)| {
-                        (
-                            *name,
-                            i128::from(times / 4u64.pow(u32::try_from(index).unwrap_or(0)) % 4),
-                        )
-                    })
-                    .collect();
-                for current in names {
-                    proofs::spec_stale(&releases, retain, current);
-                    for release in &releases {
-                        proofs::spec_stale_release(&releases, release, retain, current);
-                    }
-                }
-            }
         }
         for word in crate::domain::words(b"'a", proofs::TEXT) {
             for other in crate::domain::words(b"'a", proofs::TEXT) {
@@ -895,15 +759,6 @@ mod tests {
             "t b\r\nt a new\r\n"
         );
         assert_ne!(authorized_keys("t a old\n", "t a new"), "t a old\r\n");
-        assert_eq!(
-            stale_releases(
-                &[("0.9.9", 1), ("0.10.0", 2), (".staging.x", 3)],
-                1,
-                "0.10.0"
-            ),
-            ["0.9.9"]
-        );
-        assert_eq!(stale_releases(&[("b", 1), ("a", 1)], 1, "x"), ["a"]);
         let managed = FilterKeys {
             flags: LEGACY_FLAGS,
             wait_ms: 0,

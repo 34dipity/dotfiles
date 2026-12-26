@@ -6,12 +6,6 @@ use sha2::{Digest, Sha256};
 
 use crate::windows::{env, proc};
 
-pub fn fetch(url: &str) -> Result<String> {
-    let mut cmd = env::command("curl.exe");
-    cmd.args(["--fail", "--silent", "--show-error", "--location", url]);
-    proc::capture_ok(&mut cmd).with_context(|| format!("fetching {url}"))
-}
-
 pub fn download(url: &str, to: &Path) -> Result<()> {
     let mut cmd = env::command("curl.exe");
     cmd.args([

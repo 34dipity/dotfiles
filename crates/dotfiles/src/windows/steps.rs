@@ -97,17 +97,6 @@ pub(crate) fn run(context: &TemplateData, step: Step) -> Result<()> {
             setup::python_stub::run();
             Ok(())
         }
-        Step::Herdr => {
-            if flag(context, "/herdr/enabled")? {
-                setup::herdr::run(&setup::herdr::Options {
-                    manifest_url: text(context, "/herdr/manifest_url")?,
-                    channel: text(context, "/herdr/channel")?,
-                    expected_build_id: text(context, "/herdr/expected_build_id")?,
-                    retain: usize::try_from(number(context, "/herdr/retain")?)?,
-                });
-            }
-            Ok(())
-        }
         Step::Sshd => {
             if !flag(context, "/sshd/enabled")? {
                 return Ok(());

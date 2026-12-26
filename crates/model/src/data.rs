@@ -13,7 +13,6 @@ use std::path::Path;
 #[serde(deny_unknown_fields)]
 pub struct Data {
     pub coderabbit: Option<Coderabbit>,
-    pub herdr_agent: Option<HerdrAgent>,
     /// The mise release that every host installs before any other step.
     pub mise: Option<MiseRelease>,
     pub ocaml: Option<Ocaml>,
@@ -315,12 +314,6 @@ pub struct Artifact {
 
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct HerdrAgent {
-    pub public_keys: Option<Vec<String>>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
 pub struct Ocaml {
     pub compiler: Option<String>,
     pub platform_tools: Option<Vec<String>>,
@@ -379,7 +372,6 @@ pub struct LinuxDesktop {
     pub kitty_channel: Option<String>,
     pub nerd_fonts_version: Option<String>,
     pub opacity: Option<String>,
-    pub zed_channel: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
@@ -400,7 +392,6 @@ pub struct Nix {
 #[serde(deny_unknown_fields)]
 pub struct Mac {
     pub brew: Option<Brew>,
-    pub desktop: Option<MacDesktop>,
     pub macos: Option<Macos>,
     pub mise: Option<Mise>,
     pub racket: Option<Racket>,
@@ -413,16 +404,6 @@ pub struct Mac {
 pub struct Brew {
     pub casks: Option<Vec<String>>,
     pub formulae: Option<Vec<String>>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct MacDesktop {
-    pub blur: Option<String>,
-    pub font_family: Option<String>,
-    pub font_size: Option<String>,
-    pub opacity: Option<String>,
-    pub zed_channel: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
@@ -448,7 +429,6 @@ pub struct Racket {
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Windows {
-    pub herdr: Option<Herdr>,
     pub keyboard: Option<WindowsKeyboard>,
     pub ocomment: Option<Ocomment>,
     pub scoop: Option<Scoop>,
@@ -456,17 +436,6 @@ pub struct Windows {
     pub terminal: Option<Terminal>,
     pub tools: Option<Tools>,
     pub winget: Option<Winget>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct Herdr {
-    pub channel: Option<String>,
-    pub enabled: Option<bool>,
-    pub expected_build_id: Option<String>,
-    pub manifest_url: Option<String>,
-    pub retain: Option<u32>,
-    pub revision: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
@@ -510,7 +479,6 @@ pub struct Sshd {
 pub struct Terminal {
     pub font_family: Option<String>,
     pub font_size: Option<u32>,
-    pub multiplexer: Option<String>,
     pub opacity: Option<f64>,
 }
 
@@ -625,6 +593,24 @@ mod tests {
             "[palette]\nbackground = \"#1a1b26\"\n",
         ] {
             assert!(parse("shared.toml", refused).is_err(), "{refused}");
+        }
+    }
+
+    #[test]
+    fn the_linux_desktop_has_no_editor_installation_channel() {
+        let text = "[platforms.linux.desktop]\nzed_channel = 'stable'\n";
+        assert!(parse("desktop.toml", text).is_err());
+    }
+
+    #[test]
+    fn desktop_profiles_reject_the_retired_terminal_settings() {
+        for retired in [
+            "[platforms.mac.desktop]\nblur = 'regular'",
+            "[platforms.windows.terminal]\nmultiplexer = 'herdr'",
+            "[platforms.windows.herdr]\nenabled = true",
+            "[herdr_agent]\npublic_keys = []",
+        ] {
+            assert!(parse("desktop.toml", retired).is_err());
         }
     }
 

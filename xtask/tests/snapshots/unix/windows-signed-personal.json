@@ -164,7 +164,7 @@
     {"mode":"0755","path":".agents/skills/monochrome-design","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/monochrome-design/SKILL.md","sha256":"669185d67eeaa5b73369a045f58593ae47200a816ef995ad1f796af5eb3c9b4d","type":"file"},
     {"mode":"0755","path":".agents/skills/multi-machine","sha256":null,"type":"dir"},
-    {"mode":"0644","path":".agents/skills/multi-machine/SKILL.md","sha256":"a124d3f59db0c1c81d63a9f94dcbd9d543e223b074b03c896dd1c491931265d7","type":"file"},
+    {"mode":"0644","path":".agents/skills/multi-machine/SKILL.md","sha256":"6d16972604d308fcd09ead9b3e8a3e740bcecf893ef484819f513d55600d4da2","type":"file"},
     {"mode":"0755","path":".agents/skills/multi-machine/references","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/multi-machine/references/credential-context.md","sha256":"ea645ad8401cc82d744452909f1546602c40710fb0f8f4699ee11fcc13239479","type":"file"},
     {"mode":"0755","path":".agents/skills/mutation-testing","sha256":null,"type":"dir"},
@@ -409,7 +409,7 @@
     {"mode":"0644","path":".config/assure/utils/size-position.yml","sha256":"f41d31d468f81597052cf407bae0827d6d5132d1c4a271cd6f2d7d82aab5b402","type":"file"},
     {"mode":"0644","path":".config/assure/utils/verification-only.yml","sha256":"4ab90686559a88e512449ac5936f678d7986db37a84534c0ce201c3e628040a5","type":"file"},
     {"mode":"0755","path":".config/bat","sha256":null,"type":"dir"},
-    {"mode":"0644","path":".config/bat/config","sha256":"56ff5f193fb4119ea2a748368bd7c704868d5cf726efbd2cd17fbb4abdb0f3e8","type":"file"},
+    {"mode":"0644","path":".config/bat/config","sha256":"93c841310c9b291b22664ac5a0d15a76c19583552c878c8637e430755ec180ff","type":"file"},
     {"mode":"0755","path":".config/coderabbit-guard","sha256":null,"type":"dir"},
     {"mode":"0644","path":".config/coderabbit-guard/policy.json","sha256":"cedc29c85ec527e882d4980ea31f86f5d8d35ff865b7574bb336058daea640ec","type":"file"},
     {"mode":"0755","path":".config/dotfiles","sha256":null,"type":"dir"},
@@ -622,12 +622,10 @@
     {"mode":"0644","path":"AppData/Local/lazygit/config.yml","sha256":"46cc7bd2d4a088d78977074d9dac9b646e7f071a4d305efaaac0209db7a7d5f2","type":"file"},
     {"mode":"0755","path":"AppData/Roaming","sha256":null,"type":"dir"},
     {"mode":"0755","path":"AppData/Roaming/alacritty","sha256":null,"type":"dir"},
-    {"mode":"0644","path":"AppData/Roaming/alacritty/alacritty.toml","sha256":"820670d0b62026a726248e8749054451e7bbe7a05c89683e6a5e8ce9055fcfca","type":"file"},
-    {"mode":"0755","path":"AppData/Roaming/herdr","sha256":null,"type":"dir"},
-    {"mode":"0644","path":"AppData/Roaming/herdr/config.toml","sha256":"199592df825b9a7ea6de9ea9ab94eb45e583ac0a9ff7a3b7d0e0fedec797830e","type":"file"},
+    {"mode":"0644","path":"AppData/Roaming/alacritty/alacritty.toml","sha256":"524d1d76601a28062634a0349a34d82b22ae60b3e15218d25ba1c656d83dcfdf","type":"file"},
     {"mode":"0700","path":"Documents","sha256":null,"type":"dir"},
     {"mode":"0755","path":"Documents/PowerShell","sha256":null,"type":"dir"},
-    {"mode":"0644","path":"Documents/PowerShell/Microsoft.PowerShell_profile.ps1","sha256":"9d00714270b46bd7d45ebd927cfc95d74f1b69b367027b6a0d5694f0259ac825","type":"file"}
+    {"mode":"0644","path":"Documents/PowerShell/Microsoft.PowerShell_profile.ps1","sha256":"1bfb18d01371a236dd690de2b1a633fcbeb17134b345f21e9bc071971b0b05b8","type":"file"}
   ],
   "scripts": [
     {"condition":"always","phase":"before","position":0,"sha256":"2b1b793e5f650c14c0f9889043d202c9b0c1061876d557f94e90ef3ae1280f3c","target":".chezmoiscripts/windows/00-mise.ps1"},
@@ -636,15 +634,14 @@
     {"condition":"onchange","phase":"after","position":3,"sha256":"9b7f20455ffa28eb39912cd08bc98ce4ac2f560f66e6556f31d90fb85c927fb4","target":".chezmoiscripts/windows/03-scoop.ps1"},
     {"condition":"always","phase":"after","position":4,"sha256":"73fc99662509aa7cfed0e0d3691faf5bd5c764017fb769ea0d5176063cf62024","target":".chezmoiscripts/windows/04-winget.ps1"},
     {"condition":"onchange","phase":"after","position":5,"sha256":"1d4096d1a5346bb7b32550995c71143967f2f420d0e6b3d8d0e3ba9c467da10c","target":".chezmoiscripts/windows/05-tools.ps1"},
-    {"condition":"onchange","phase":"after","position":6,"sha256":"b9dc7a6dd17ededb8e47d001e55df1bacc50b35e74901547975e2a280daa3565","target":".chezmoiscripts/windows/06-herdr.ps1"},
-    {"condition":"always","phase":"after","position":7,"sha256":"73f6aae07e75a700dd1a5435a98e946b11adf49858bab539a6fef58e5b93907c","target":".chezmoiscripts/windows/07-integrations.ps1"},
-    {"condition":"onchange","phase":"after","position":8,"sha256":"0a23adbbb2ce40a5354303834e47aafa46df58b94048de0406999e6261e468ac","target":".chezmoiscripts/windows/08-python-stub.ps1"},
-    {"condition":"onchange","phase":"after","position":9,"sha256":"2f8f249680f0a508860f33664e3155f733454a106cec7a8ff30f7a2531f3c24c","target":".chezmoiscripts/windows/09-keyboard.ps1"},
-    {"condition":"onchange","phase":"after","position":10,"sha256":"c33b3672b1e171932ec14500e55d9c81fdd04ec2863dcc9f109d805b35cdd0c9","target":".chezmoiscripts/windows/10-sshd.ps1"},
-    {"condition":"onchange","phase":"after","position":11,"sha256":"f644066522fbf02dd3a4e01892f9af250692f94374eb07d1dc1c9158c1f38fac","target":".chezmoiscripts/windows/11-storage-scout.ps1"},
-    {"condition":"onchange","phase":"after","position":12,"sha256":"55495a5bfefd38ebe49356fa31abe5e1cafbf3e551b9e27149f2dfc89a2211d2","target":".chezmoiscripts/windows/12-claude.ps1"},
-    {"condition":"always","phase":"after","position":13,"sha256":"27c1da3a68645060761bce3c839a2755c179d483f61b1470fd1e45003c985e2f","target":".chezmoiscripts/windows/13-ocomment.ps1"},
-    {"condition":"onchange","phase":"after","position":14,"sha256":"e0e37d7638c5bb26ba553270b3f8b3e567ec8499d0d4db31fc4f97390f6e6549","target":".chezmoiscripts/windows/14-domyjob.ps1"},
-    {"condition":"always","phase":"after","position":15,"sha256":"becb53823fd3d8f99cbdd18dbc40b8ea5897c58b1900053dbf623c70bcb33c1b","target":".chezmoiscripts/windows/15-adapters.ps1"}
+    {"condition":"always","phase":"after","position":6,"sha256":"73f6aae07e75a700dd1a5435a98e946b11adf49858bab539a6fef58e5b93907c","target":".chezmoiscripts/windows/06-integrations.ps1"},
+    {"condition":"onchange","phase":"after","position":7,"sha256":"0a23adbbb2ce40a5354303834e47aafa46df58b94048de0406999e6261e468ac","target":".chezmoiscripts/windows/07-python-stub.ps1"},
+    {"condition":"onchange","phase":"after","position":8,"sha256":"2f8f249680f0a508860f33664e3155f733454a106cec7a8ff30f7a2531f3c24c","target":".chezmoiscripts/windows/08-keyboard.ps1"},
+    {"condition":"onchange","phase":"after","position":9,"sha256":"c33b3672b1e171932ec14500e55d9c81fdd04ec2863dcc9f109d805b35cdd0c9","target":".chezmoiscripts/windows/09-sshd.ps1"},
+    {"condition":"onchange","phase":"after","position":10,"sha256":"f644066522fbf02dd3a4e01892f9af250692f94374eb07d1dc1c9158c1f38fac","target":".chezmoiscripts/windows/10-storage-scout.ps1"},
+    {"condition":"onchange","phase":"after","position":11,"sha256":"55495a5bfefd38ebe49356fa31abe5e1cafbf3e551b9e27149f2dfc89a2211d2","target":".chezmoiscripts/windows/11-claude.ps1"},
+    {"condition":"always","phase":"after","position":12,"sha256":"27c1da3a68645060761bce3c839a2755c179d483f61b1470fd1e45003c985e2f","target":".chezmoiscripts/windows/12-ocomment.ps1"},
+    {"condition":"onchange","phase":"after","position":13,"sha256":"e0e37d7638c5bb26ba553270b3f8b3e567ec8499d0d4db31fc4f97390f6e6549","target":".chezmoiscripts/windows/13-domyjob.ps1"},
+    {"condition":"always","phase":"after","position":14,"sha256":"becb53823fd3d8f99cbdd18dbc40b8ea5897c58b1900053dbf623c70bcb33c1b","target":".chezmoiscripts/windows/14-adapters.ps1"}
   ]
 }

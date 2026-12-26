@@ -79,7 +79,6 @@ fn fallback_directories(home: &Path) -> Vec<PathBuf> {
     if cfg!(windows) {
         directories.extend([
             home.join("scoop/shims"),
-            home.join("AppData/Local/Programs/Herdr/bin"),
             home.join("AppData/Local/Microsoft/WinGet/Links"),
         ]);
     }

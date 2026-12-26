@@ -52,7 +52,7 @@ fn canonical(directory: &Path, working: &Path) -> io::Result<PathBuf> {
     }
 }
 
-/// The error Windows returns when it won't let this process follow a junction that an installer created, such as the Herdr and Codex `bin` links on `PATH`.
+/// The error Windows returns when it won't let this process follow a junction that an installer created, such as the Codex `bin` link on `PATH`.
 /// Win32 names it `ERROR_UNTRUSTED_MOUNT_POINT`.
 const UNTRUSTED_MOUNT_POINT: i32 = 448;
 

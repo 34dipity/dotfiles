@@ -213,7 +213,7 @@ fn a_noninteractive_mac_login_finds_managed_codex_tools() -> anyhow::Result<()> 
 }
 
 #[test]
-fn herdr_ssh_include_preserves_host_configuration_and_is_idempotent() {
+fn ssh_include_preserves_host_configuration_and_is_idempotent() {
     let host = "# OrbStack must stay first.\nInclude ~/.orbstack/ssh/config\n\nHost fixture\n  HostName fixture.invalid\nHost *\n  IdentityAgent /old/agent.sock\n";
     let hosts = "Include ~/.local/state/hosts/ssh_config";
     let include = "Include ~/.config/dotfiles/ssh-agent.conf";
@@ -231,7 +231,7 @@ fn herdr_ssh_include_preserves_host_configuration_and_is_idempotent() {
 }
 
 #[test]
-fn herdr_ssh_routing_precedes_global_agent_settings_and_other_includes() {
+fn ssh_routing_precedes_global_agent_settings_and_other_includes() {
     for host in [
         "IdentityAgent /dead/agent.sock\nHost fixture\n",
         "Include ~/.ssh/other.conf\nHost fixture\n",
@@ -247,7 +247,7 @@ fn herdr_ssh_routing_precedes_global_agent_settings_and_other_includes() {
 }
 
 #[test]
-fn herdr_codex_configuration_keeps_host_state_and_replaces_stale_command_overrides() {
+fn codex_configuration_keeps_host_state_and_replaces_stale_command_overrides() {
     let host = "model = \"owner-model\"\n[projects.\"private-project\"]\ntrust_level = \"trusted\"\n[shell_environment_policy.set]\nGIT_SSH_COMMAND = \"ssh -o IdentityAgent=/dead/agent.sock\"\nSSH_AUTH_SOCK = \"/dead/agent.sock\"\nOWNER_SETTING = \"preserved\"\n";
     for profile in ["mac", "linux", "windows", "wsl"] {
         let rendered = render_merged(

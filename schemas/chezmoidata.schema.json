@@ -24,16 +24,6 @@
         "$ref": "#/$defs/ContrastPair"
       }
     },
-    "herdr_agent": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/HerdrAgent"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
     "mise": {
       "description": "The mise release that every host installs before any other step.",
       "anyOf": [
@@ -294,65 +284,6 @@
         "windows"
       ]
     },
-    "Herdr": {
-      "type": "object",
-      "properties": {
-        "channel": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "enabled": {
-          "type": [
-            "boolean",
-            "null"
-          ]
-        },
-        "expected_build_id": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "manifest_url": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "retain": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
-        },
-        "revision": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "HerdrAgent": {
-      "type": "object",
-      "properties": {
-        "public_keys": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "additionalProperties": false
-    },
     "Hex": {
       "type": "string",
       "pattern": "^#[0-9a-f]{6}$"
@@ -455,12 +386,6 @@
             "string",
             "null"
           ]
-        },
-        "zed_channel": {
-          "type": [
-            "string",
-            "null"
-          ]
         }
       },
       "additionalProperties": false
@@ -494,16 +419,6 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Brew"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "desktop": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/MacDesktop"
             },
             {
               "type": "null"
@@ -557,42 +472,6 @@
             {
               "type": "null"
             }
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "MacDesktop": {
-      "type": "object",
-      "properties": {
-        "blur": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "font_family": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "font_size": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "opacity": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "zed_channel": {
-          "type": [
-            "string",
-            "null"
           ]
         }
       },
@@ -1468,12 +1347,6 @@
           "format": "uint32",
           "minimum": 0
         },
-        "multiplexer": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "opacity": {
           "type": [
             "number",
@@ -1521,16 +1394,6 @@
     "Windows": {
       "type": "object",
       "properties": {
-        "herdr": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Herdr"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "keyboard": {
           "anyOf": [
             {

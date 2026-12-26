@@ -1,6 +1,6 @@
 [Unit]
 Description=Refresh user-scoped desktop tools and defaults
-Documentation=https://sw.kovidgoyal.net/kitty/binary/ https://zed.dev/docs/linux
+Documentation=https://sw.kovidgoyal.net/kitty/binary/
 After=network-online.target
 Wants=network-online.target
 

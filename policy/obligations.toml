@@ -240,8 +240,26 @@ fn reject_an_unclosed_proposal_block() {
 
 [[obligation]]
 verifier = "kani"
-source = "crates/rules/src/herdr_rules.rs"
+source = "crates/rules/src/ssh_rules.rs"
 probes = '''
+#[kani::proof]
+#[kani::unwind(64)]
+fn reject_inspecting_other_commands() {
+    assert!(production::app_server("12 other app-server").is_some());
+}
+#[kani::proof]
+#[kani::unwind(32)]
+fn reject_warning_about_an_explicitly_disabled_socket() {
+    assert!(production::socket_target(Some("/stale"), Some("none")).is_some());
+}
+#[kani::proof]
+fn reject_reporting_an_expired_probe() {
+    assert!(production::agent_check(Some(true), false) == production::AgentCheck::Report);
+}
+#[kani::proof]
+fn reject_treating_an_empty_agent_as_unreachable() {
+    assert!(production::agent_unreachable(Some(1)));
+}
 #[kani::proof]
 #[kani::unwind(128)]
 fn reject_dropping_an_ssh_host_directive() {
@@ -254,34 +272,6 @@ fn reject_host_logins_after_the_agent_include() {
         "Host local",
         "Include ~/.config/dotfiles/ssh-agent.conf\nInclude ~/.local/state/hosts/ssh_config\nHost local"
     ));
-}
-#[kani::proof]
-fn reject_routing_to_an_empty_agent() {
-    assert!(production::route(production::Context::Local, production::Agent::Empty) == production::Route::Herdr);
-}
-#[kani::proof]
-fn reject_starting_beside_a_frozen_server() {
-    assert!(production::launch(production::Instances { servers: 1, abandoned: 0, responding: false }) == production::Launch::Start);
-}
-#[kani::proof]
-fn reject_hiding_a_dead_daemon_socket() {
-    assert!(!production::health(production::Health { agent: production::Agent::Loaded, instances: production::Launch::Attach, dead_daemon_socket: true }).dead_daemon_socket);
-}
-#[kani::proof]
-fn reject_reporting_the_herdr_agent_outside_herdr() {
-    assert!(production::session(production::Place::Outside, production::Health { agent: production::Agent::Missing, instances: production::Launch::RefuseStale, dead_daemon_socket: false }).agent.is_some());
-}
-#[kani::proof]
-fn reject_hiding_a_dead_daemon_socket_outside_herdr() {
-    assert!(!production::session(production::Place::Outside, production::Health { agent: production::Agent::Loaded, instances: production::Launch::Attach, dead_daemon_socket: true }).dead_daemon_socket);
-}
-#[kani::proof]
-fn reject_terminating_without_confirmation() {
-    assert!(production::cleanup(false, true, true) == production::Cleanup::Terminate);
-}
-#[kani::proof]
-fn reject_reusing_a_missing_agent() {
-    assert!(production::ensure(production::Agent::Missing) == production::Ensure::Ready);
 }
 '''
 
@@ -3205,6 +3195,34 @@ fn reject_refusing_a_fast_start_for_past_events() {
 
 [[obligation]]
 verifier = "kani"
+source = "crates/rules/src/terminal_rules.rs"
+probes = '''
+extern crate alloc;
+use production::{Shell, Window, child_arguments, shell, window};
+#[kani::proof]
+#[kani::unwind(16)]
+fn reject_consuming_a_user_argument() {
+    let args = [alloc::string::String::from("--child")];
+    assert!(child_arguments(true, &args).1.is_empty());
+}
+#[kani::proof]
+#[kani::unwind(16)]
+fn reject_launching_another_window_from_a_child() {
+    let args = [alloc::string::String::from("--child")];
+    assert!(!child_arguments(false, &args).0);
+}
+#[kani::proof]
+fn reject_replacing_available_nushell() {
+    assert!(shell(true, false) == Shell::Bash);
+}
+#[kani::proof]
+fn reject_launching_a_missing_emulator() {
+    assert!(window(false, false) == Some(Window::Gnome));
+}
+'''
+
+[[obligation]]
+verifier = "kani"
 source = "crates/rules/src/target_rules.rs"
 probes = '''
 use production::{Target, target};
@@ -3825,7 +3843,7 @@ source = "crates/rules/src/host_setup_rules.rs"
 # Native tests keep the original full String counterexamples.
 # This avoids standard-library search expansion while keeping the original input bounds and assertions.
 probes = '''
-use production::{FilterKeys, disable_managed_filter_keys, looks_like_stub, powershell_literal, stale_releases};
+use production::{FilterKeys, disable_managed_filter_keys, looks_like_stub, powershell_literal};
 #[kani::proof]
 #[kani::unwind(40)]
 fn reject_a_second_sshd_edit_changing_the_result() { let first = production::classify(b"Port 22\n", b"Port"); let second = production::classify(b"Port 23", b"Port"); assert_ne!(first, second); }
@@ -3835,9 +3853,6 @@ fn reject_overwriting_a_prefixed_keyword() { assert!(production::classify(b"Port
 #[kani::proof]
 #[kani::unwind(40)]
 fn reject_duplicating_a_key_with_a_new_comment() { assert!(!production::same_key(b"t a old\n", b"t a new")); }
-#[kani::proof]
-#[kani::unwind(20)]
-fn reject_removing_the_current_release() { assert!(stale_releases(&[("a", 0), ("b", 1)], 1, "a").contains(&"a")); }
 #[kani::proof]
 fn reject_changing_a_persons_keyboard_settings() { let keys = FilterKeys { flags: 3, wait_ms: 10, delay_ms: 150, repeat_ms: 15, bounce_ms: 0 }; assert!(disable_managed_filter_keys(keys).is_some()); }
 #[kani::proof]

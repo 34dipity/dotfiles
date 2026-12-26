@@ -25,12 +25,6 @@ A target missing from the first table reaches every profile.
 | `.config/fcitx5/profile` | linux | linux |
 | `.config/gh` | unix | mac, linux, wsl |
 | `.config/gh/config.yml` | unix | mac, linux, wsl |
-| `.config/ghostty` | mac | mac |
-| `.config/ghostty/config` | mac | mac |
-| `.config/herdr` | desktop | mac, linux |
-| `.config/herdr-agent` | desktop | mac, linux |
-| `.config/herdr-agent/keys` | desktop | mac, linux |
-| `.config/herdr/config.toml` | desktop | mac, linux |
 | `.config/homebrew` | mac | mac |
 | `.config/homebrew/Brewfile` | mac | mac |
 | `.config/jj` | unix | mac, linux, wsl |
@@ -59,7 +53,6 @@ A target missing from the first table reaches every profile.
 | `.config/systemd/user/dev-reaper.timer` | systemd | linux, wsl |
 | `.config/systemd/user/dotfiles-desktop-refresh.service` | linux | linux |
 | `.config/systemd/user/dotfiles-desktop-refresh.timer` | linux | linux |
-| `.config/systemd/user/herdr-agent.service` | linux | linux |
 | `.config/systemd/user/session-reaper.service` | systemd | linux, wsl |
 | `.config/systemd/user/session-reaper.timer` | systemd | linux, wsl |
 | `.config/systemd/user/storage-scout.service` | linux | linux |
@@ -75,15 +68,11 @@ A target missing from the first table reaches every profile.
 | `.local/bin/dotfiles-retire-tmux` | linux | linux |
 | `.local/bin/dotfiles-touchid` | mac | mac |
 | `.local/bin/dotfiles-wsl-ssh-keygen` | wsl | wsl |
-| `.local/bin/ghostty-herdr` | mac | mac |
-| `.local/bin/ghostty-nu` | mac | mac |
 | `.local/bin/git` | unix | mac, linux, wsl |
-| `.local/bin/kitty-herdr` | linux | linux |
 | `.local/bin/kitty-nu` | linux | linux |
 | `.local/bin/renovate-local` | linux | linux |
 | `.local/bin/session-reaper` | systemd | linux, wsl |
 | `.local/share` | linux | linux |
-| `.local/share/applications/kitty-herdr.desktop` | linux | linux |
 | `.local/share/applications/kitty-nu.desktop` | linux | linux |
 | `.profile` | linux | linux |
 | `.ssh` | desktop | mac, linux |
@@ -94,7 +83,6 @@ A target missing from the first table reaches every profile.
 | `AppData/Local/lazygit/config.yml` | windows | windows |
 | `AppData/Roaming/alacritty` | windows | windows |
 | `AppData/Roaming/alacritty/alacritty.toml` | windows | windows |
-| `AppData/Roaming/herdr/config.toml` | windows | windows |
 | `Documents` | windows | windows |
 | `Documents/PowerShell/Microsoft.PowerShell_profile.ps1` | windows | windows |
 | `Library` | mac | mac |
@@ -103,7 +91,6 @@ A target missing from the first table reaches every profile.
 | `Library/LaunchAgents/dev.dotfiles.desktop-refresh.plist` | mac | mac |
 | `Library/LaunchAgents/dev.dotfiles.dev-cleanup.plist` | mac | mac |
 | `Library/LaunchAgents/dev.dotfiles.dev-reaper.plist` | mac | mac |
-| `Library/LaunchAgents/dev.dotfiles.herdr-agent.plist` | mac | mac |
 | `Library/LaunchAgents/dev.dotfiles.session-reaper.plist` | mac | mac |
 | `Library/LaunchAgents/dev.dotfiles.storage-scout.plist` | mac | mac |
 | `Library/LaunchAgents/dev.dotfiles.tools-upgrade.plist` | mac | mac |
@@ -136,12 +123,16 @@ The [removal rules](../../home/.chezmoiremove) can also require the file to matc
 | `.config/aerospace` | mac | mac |
 | `.config/borders` | mac | mac |
 | `.config/dotfiles/notifications` | every | mac, linux, windows, wsl |
+| `.config/ghostty/config` | mac | mac |
+| `.config/ghostty/shaders/cursor_warp.glsl` | mac | mac |
 | `.config/git/hooks/dotguard-delegate.sh` | unix | mac, linux, wsl |
 | `.config/git/hooks/lefthook-delegate.sh` | unix | mac, linux, wsl |
 | `.config/git/hooks/renovate-freshness.sh` | unix | mac, linux, wsl |
 | `.config/git/hooks/storage-scout-delegate.sh` | unix | mac, linux, wsl |
 | `.config/git/hooks/strip-agent-trailers.sh` | mac | mac |
 | `.config/git/template` | windows | windows |
+| `.config/herdr-agent/keys` | desktop | mac, linux |
+| `.config/herdr/config.toml` | desktop | mac, linux |
 | `.config/nushell/autoload` | linux | linux |
 | `.config/nushell/autoload/atuin.nu` | mac | mac |
 | `.config/nushell/autoload/carapace.nu` | mac | mac |
@@ -169,6 +160,7 @@ The [removal rules](../../home/.chezmoiremove) can also require the file to matc
 | `.config/sketchybar` | mac | mac |
 | `.config/systemd/user/docker-prune.service` | linux | linux |
 | `.config/systemd/user/docker-prune.timer` | linux | linux |
+| `.config/systemd/user/herdr-agent.service` | linux | linux |
 | `.config/systemd/user/mise-upgrade.service` | systemd | linux, wsl |
 | `.config/systemd/user/mise-upgrade.timer` | systemd | linux, wsl |
 | `.config/wezterm` | windows | windows |
@@ -177,13 +169,20 @@ The [removal rules](../../home/.chezmoiremove) can also require the file to matc
 | `.local/bin/dotfiles-wm-defaults` | mac | mac |
 | `.local/bin/dotfiles-xtask` | unix | mac, linux, wsl |
 | `.local/bin/dotfiles-xtask.exe` | windows | windows |
+| `.local/bin/ghostty-herdr` | mac | mac |
+| `.local/bin/ghostty-nu` | mac | mac |
+| `.local/bin/herdr-agent` | desktop | mac, linux |
+| `.local/bin/kitty-herdr` | linux | linux |
 | `.local/bin/wezterm.cmd` | windows | windows |
+| `.local/share/applications/kitty-herdr.desktop` | linux | linux |
 | `.local/state/dotfiles/notifications` | every | mac, linux, windows, wsl |
 | `AppData/Local/Programs/WezTerm-nightly` | windows | windows |
 | `AppData/Roaming/Microsoft/Windows/Start Menu/Programs/WezTerm Nightly.lnk` | windows | windows |
+| `AppData/Roaming/herdr/config.toml` | windows | windows |
 | `Documents/PowerShell/modules/00-readline.ps1` | windows | windows |
 | `Documents/PowerShell/modules/05-mise.ps1` | windows | windows |
 | `Documents/PowerShell/modules/10-tools.ps1` | windows | windows |
 | `Documents/PowerShell/modules/20-herdr.ps1` | windows | windows |
 | `Documents/PowerShell/modules/99-prompt.ps1` | windows | windows |
+| `Library/LaunchAgents/dev.dotfiles.herdr-agent.plist` | mac | mac |
 | `Library/LaunchAgents/dev.dotfiles.mise-upgrade.plist` | mac | mac |
