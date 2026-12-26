@@ -18,7 +18,7 @@ Git reported a clean working tree on `main`.
 In a linked worktree, run the same command and check the branch name on the first line before editing.
 
 The [Codex App Server](https://learn.chatgpt.com/docs/app-server) bundled with ChatGPT and the CLI found the same hooks, trust states, and user skills in both checkouts on an external volume.
-Without Herdr or Ghostty, a [noninteractive zsh login](https://zsh.sourceforge.io/Doc/Release/Files.html) read `.zprofile` and found the mise shim for `shfmt` and the Git wrapper.
+A [noninteractive zsh login](https://zsh.sourceforge.io/Doc/Release/Files.html) read `.zprofile` and found the mise shim for `shfmt` and the Git wrapper.
 The bundled executable created a signed Git commit through the 1Password SSH agent.
 Both clients verified the signature and listed tools from the `1password` and `node_repl` MCP servers.
 
