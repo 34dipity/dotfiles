@@ -90,6 +90,22 @@ Follow-up F2: the Claude Code shell on the Mac and Linux already runs `mise acti
 
 Judgment: the checked paths, `pr-workflow` and the CodeRabbit guard, already call `gh`, and the agent picks a client for an ad hoc read.
 
+> - Prefer a CLI, an MCP tool, an API, or another method that preserves the user's desktop focus.
+
+Judgment: the available tools and the requested result determine whether the agent needs the desktop.
+
+>   Keep background work out of the user's active terminal.
+
+Judgment: a terminal can hold an unfinished command or a running program when the agent starts work.
+
+>   For example, `rex run --focus=false` opens a background tab in a Rex session.
+
+Judgment: a separate tab helps when the user needs to inspect a command while it runs.
+
+>   Use the GUI only for steps that require it or when the user asks.
+
+Judgment: a visual check can require a GUI even when a command can perform the action.
+
 > - Follow Conventional Commits.
 
 Follow-up F3: `pr-workflow` checks Conventional Commits PR titles, but no hook checks a commit message.
