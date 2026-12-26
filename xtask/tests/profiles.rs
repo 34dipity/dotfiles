@@ -248,6 +248,7 @@ fn a_retired_target_that_an_ignore_pattern_hides_is_refused() {
 
 #[test]
 fn profiles_remove_only_managed_opencode_files() -> anyhow::Result<()> {
+    use sha2::Digest as _;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     for profile in Profile::ALL {
         let scope = tempfile::tempdir()?;
@@ -261,12 +262,29 @@ fn profiles_remove_only_managed_opencode_files() -> anyhow::Result<()> {
         let config = scope.path().join("chezmoi.toml");
         let settings = xtask::rehearsal::configuration(&root, profile, &home)?;
         fs::write(&config, settings)?;
+        let personal = directory.join("AGENTS.md");
+        fs::write(&personal, "personal")?;
         let mut command = virtual_chezmoi(&root, scope.path(), &config, profile, &home);
         profiles::output(
             command.args(["apply", "--force", "--include=remove"]),
-            "remove retired files",
+            "preserve files without an installation record",
+        )?;
+        assert!(personal.is_file());
+        assert_eq!(fs::read_to_string(&managed)?, "{}");
+        let mut overrides = virtual_host(&root, profile, &home);
+        overrides["lastWrittenHashes"] = serde_json::json!({
+            ".config/opencode/opencode.json": xtask::build_inputs::hex(&sha2::Sha256::digest(b"{}")),
+            ".config/opencode/AGENTS.md": xtask::build_inputs::hex(&sha2::Sha256::digest(b"previous")),
+        });
+        profiles::output(
+            profiles::chezmoi(&root, scope.path(), &config, &home)
+                .arg("--override-data")
+                .arg(overrides.to_string())
+                .args(["apply", "--force", "--include=remove"]),
+            "remove unchanged files",
         )?;
         assert!(!managed.exists());
+        assert_eq!(fs::read_to_string(&personal)?, "personal");
         assert_eq!(fs::read_to_string(private)?, "keep");
         let listing = profiles::output(
             virtual_chezmoi(&root, scope.path(), &config, profile, &home).arg("managed"),
