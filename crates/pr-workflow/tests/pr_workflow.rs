@@ -9830,7 +9830,8 @@ fn stack_sync_and_rebase_run_gh_stack_under_the_lease_and_release_it() -> Result
     assert_eq!(
         fixture.stack_log(),
         "gh-stack checkout topic repo=34dipity/project leased=true notifier=1\n\
-         gh-stack sync repo=34dipity/project leased=true notifier=1\n"
+         gh-stack sync repo=34dipity/project leased=true notifier=1\n\
+         gh-stack view --json repo=34dipity/project leased=false notifier=1\n"
     );
     assert!(!lease.exists());
 
@@ -10001,12 +10002,28 @@ fn stack_push_publishes_a_finished_restack_under_the_lease() -> Result<()> {
     Ok(())
 }
 
+/// gh-stack v0.3.0 ends `sync` successfully after a refused push.
 #[test]
-fn a_refused_push_keeps_the_restack_local() -> Result<()> {
+fn a_refused_push_fails_the_sync_and_names_each_unpublished_branch() -> Result<()> {
     let stack = unpublished_restack()?;
     let scope = stack.fixture.directory.path();
     let stderr = String::from_utf8_lossy(&stack.output.stderr);
     assert!(stderr.contains("Push failed: the hook refuses"), "{stderr}");
+    assert!(!stack.output.status.success());
+    let record = refusal(&stack.output);
+    assert_eq!(record["rule"], "pr.stack-publication");
+    assert_eq!(
+        record["next"],
+        "pr-workflow stack push --repo 34dipity/project"
+    );
+    let unpublished = stack.heads.iter().map(|(branch, head)| {
+        let remote = remote_head(scope, branch);
+        format!("{branch}: {head} here, {remote} on the remote")
+    });
+    assert_eq!(
+        record["evidence"],
+        serde_json::json!(unpublished.collect::<Vec<_>>())
+    );
     for (branch, head) in &stack.heads {
         let local = scoped_git(&stack.checkout, scope, &["rev-parse", branch]);
         assert_eq!(local, *head);

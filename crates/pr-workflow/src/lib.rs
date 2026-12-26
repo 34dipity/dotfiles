@@ -3012,16 +3012,22 @@ mod checkout_origin {
     }
 }
 
-/// Runs the pinned gh-stack on the target repository and takes the lease when it rewrites or pushes branches.
-fn gh_stack(target: &Target, lease: Option<&Lease>, args: &[&str]) -> Result<()> {
+/// The pinned gh-stack on the target repository, without the lease.
+fn stack_tool(target: &Target) -> Result<std::process::Command> {
     let mut process = tool::owner_gh_stack()?;
     process
-        .args(args)
         .env("GH_HOST", "github.com")
         .env("GH_REPO", &target.repo)
         .env("GH_STACK_NO_UPDATE_NOTIFIER", "1")
         .env_remove(STACK_TOKEN)
         .stdin(Stdio::null());
+    Ok(process)
+}
+
+/// Runs the pinned gh-stack on the target repository and takes the lease when it rewrites or pushes branches.
+fn gh_stack(target: &Target, lease: Option<&Lease>, args: &[&str]) -> Result<()> {
+    let mut process = stack_tool(target)?;
+    process.args(args);
     if let Some(lease) = lease {
         process.env(STACK_TOKEN, &lease.token);
     }
@@ -3631,6 +3637,7 @@ fn stack(action: StackAction, rerun: &str) -> Result<()> {
         StackAction::Sync { target } => {
             target.conventional_required()?;
             restack(&target, || sync_stack(&target))?;
+            publication::require_published(&target)?;
         }
         StackAction::Push { target } => {
             target.conventional_required()?;
