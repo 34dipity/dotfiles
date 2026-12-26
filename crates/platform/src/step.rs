@@ -288,7 +288,6 @@ impl Step {
             (Self::Desktop, Profile::Mac) => &[
                 "(includeTemplate \"dot_config/homebrew/Brewfile.tmpl\" .)",
                 ".platforms.mac.brew",
-                ".platforms.mac.desktop",
             ],
             (Self::Desktop, _) => &[".platforms.linux.desktop"],
             (Self::Tools, Profile::Mac) => &[
