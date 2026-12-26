@@ -66,7 +66,6 @@ pub enum Tool {
     Curl,
     CurlExe,
     Defaults,
-    DesktopFileValidate,
     Docker,
     DockerBuildx,
     Domyjob,
@@ -81,7 +80,6 @@ pub enum Tool {
     Fzf,
     Gh,
     GhStack,
-    Ghostty,
     Git,
     Gitleaks,
     Gleam,
@@ -90,8 +88,6 @@ pub enum Tool {
     Gpg,
     Gsettings,
     Hadolint,
-    Herdr,
-    HerdrAgent,
     Hlint,
     Icacls,
     Id,
@@ -105,7 +101,6 @@ pub enum Tool {
     Mise,
     Nix,
     Njutest,
-    Nohup,
     Nu,
     Ocaml,
     Ocomment,
@@ -141,7 +136,6 @@ pub enum Tool {
     Winget,
     Whoami,
     Wslpath,
-    XdgMime,
     Xh,
     Yamllint,
     Zizmor,
@@ -150,7 +144,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Self; 101] = [
+    pub const ALL: [Self; 96] = [
         Self::Actionlint,
         Self::AnsibleGalaxy,
         Self::AnsiblePlaybook,
@@ -171,7 +165,6 @@ impl Tool {
         Self::Curl,
         Self::CurlExe,
         Self::Defaults,
-        Self::DesktopFileValidate,
         Self::Docker,
         Self::DockerBuildx,
         Self::Domyjob,
@@ -186,7 +179,6 @@ impl Tool {
         Self::Fzf,
         Self::Gh,
         Self::GhStack,
-        Self::Ghostty,
         Self::Git,
         Self::Gitleaks,
         Self::Gleam,
@@ -195,8 +187,6 @@ impl Tool {
         Self::Gpg,
         Self::Gsettings,
         Self::Hadolint,
-        Self::Herdr,
-        Self::HerdrAgent,
         Self::Hlint,
         Self::Icacls,
         Self::Id,
@@ -210,7 +200,6 @@ impl Tool {
         Self::Mise,
         Self::Nix,
         Self::Njutest,
-        Self::Nohup,
         Self::Nu,
         Self::Ocaml,
         Self::Ocomment,
@@ -246,7 +235,6 @@ impl Tool {
         Self::Winget,
         Self::Whoami,
         Self::Wslpath,
-        Self::XdgMime,
         Self::Xh,
         Self::Yamllint,
         Self::Zizmor,
@@ -282,7 +270,6 @@ impl Tool {
             Self::Codex => "codex",
             Self::Curl => "curl",
             Self::Defaults => "defaults",
-            Self::DesktopFileValidate => "desktop-file-validate",
             Self::Doppler => "doppler",
             Self::Dotguard => "dotguard",
             Self::FcCache => "fc-cache",
@@ -291,12 +278,10 @@ impl Tool {
             Self::Fzf => "fzf",
             Self::Gh => "gh",
             Self::GhStack => "gh-stack",
-            Self::Ghostty => "ghostty",
             Self::Git => "git",
             Self::Gitleaks => "gitleaks",
             Self::Gpg => "gpg",
             Self::Gsettings => "gsettings",
-            Self::Herdr => "herdr",
             Self::Hlint => "hlint",
             Self::Icacls => "icacls.exe",
             Self::Id => "id",
@@ -326,7 +311,6 @@ impl Tool {
             Self::Tldr => "tldr",
             Self::Tmux => "tmux",
             Self::Wslpath => "wslpath",
-            Self::XdgMime => "xdg-mime",
             Self::Erl => "erl",
             Self::Gleam => "gleam",
             Self::Go => "go",
@@ -341,7 +325,6 @@ impl Tool {
             Self::DockerBuildx => "docker-cli-plugin-docker-buildx",
             Self::Domyjob => "domyjob",
             Self::Fleet => "fleet",
-            Self::Nohup => "nohup",
             Self::Ocomment => "ocomment",
             Self::Op => "op",
             Self::Starship => "starship",
@@ -356,7 +339,6 @@ impl Tool {
             Self::CurlExe => "curl.exe",
             Self::Env => "env",
             Self::GnomeTerminal => "gnome-terminal",
-            Self::HerdrAgent => "herdr-agent",
             Self::Kitty => "kitty",
             Self::Launchctl => "launchctl",
             Self::Lefthook => "lefthook",
@@ -414,7 +396,6 @@ impl Tool {
             | Self::Icacls
             | Self::Id
             | Self::Launchctl
-            | Self::Nohup
             | Self::Sh
             | Self::Ssh
             | Self::SshKeygen
@@ -446,7 +427,6 @@ impl Tool {
             | Self::Tldr
             | Self::Vivid
             | Self::Zoxide => Provision::Setup(Step::Tools),
-            Self::HerdrAgent => Provision::Setup(Step::Runtime),
             Self::Claude => Provision::Setup(Step::Claude),
             Self::Domyjob => Provision::Setup(Step::Domyjob),
             Self::Dotguard => Provision::Setup(Step::Guard),
@@ -456,15 +436,12 @@ impl Tool {
             Self::Brew
             | Self::Code
             | Self::Codex
-            | Self::DesktopFileValidate
             | Self::FcCache
             | Self::Fcitx5
             | Self::Fcitx5Remote
-            | Self::Ghostty
             | Self::GnomeTerminal
             | Self::Gpg
             | Self::Gsettings
-            | Self::Herdr
             | Self::ImConfig
             | Self::Kitty
             | Self::Nix
@@ -473,8 +450,7 @@ impl Tool {
             | Self::Raco
             | Self::Tailscale
             | Self::Tmux
-            | Self::UpdateDesktopDatabase
-            | Self::XdgMime => Provision::Owner,
+            | Self::UpdateDesktopDatabase => Provision::Owner,
         }
     }
 
@@ -662,11 +638,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn retired_clients_are_absent_from_the_tool_registry() {
+    fn desktop_tools_exclude_retired_programs_and_keep_native_shells() {
         let programs = Tool::ALL.map(Tool::program);
-        assert!(programs.contains(&"claude"));
-        assert!(programs.contains(&"codex"));
-        assert!(!programs.contains(&"opencode"));
+        for name in ["herdr", "herdr-agent", "ghostty"] {
+            assert!(!programs.contains(&name));
+        }
+        for tool in [Tool::Kitty, Tool::Nu, Tool::Bash, Tool::Zsh] {
+            assert!(Tool::ALL.contains(&tool));
+        }
     }
 
     #[test]

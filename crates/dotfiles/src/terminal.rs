@@ -1,10 +1,11 @@
-use crate::runtime::{Real, Runner, args, checked};
+use crate::runtime::{Real, Runner, args};
 use crate::tool::Tool;
 use anyhow::{Context, Result, ensure};
 use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
+
 /// The local sudo authentication file macOS reads beside its own, and the fingerprint module it names.
 const SUDO_LOCAL: &str = "/etc/pam.d/sudo_local";
 const TOUCH_ID_MODULE: &str = "/usr/lib/pam/pam_tid.so.2";
@@ -123,7 +124,6 @@ pub fn doctor(strict: bool) -> Result<()> {
             Tool::Git,
             Tool::Gh,
             Tool::Mise,
-            Tool::Herdr,
             Tool::Claude,
             Tool::Codex,
         ]
@@ -133,7 +133,6 @@ pub fn doctor(strict: bool) -> Result<()> {
             Tool::Mise,
             Tool::Nu,
             Tool::Starship,
-            Tool::Herdr,
             Tool::Atuin,
             Tool::Zoxide,
             Tool::Java,
@@ -187,25 +186,9 @@ pub fn doctor(strict: bool) -> Result<()> {
     Ok(())
 }
 
-/// Prints and counts what Windows lacks among Herdr's agent integrations, the Git wrapper, the signing settings, and current Claude hooks.
+/// Prints and counts what Windows lacks among the Git wrapper, the signing settings, and current Claude hooks.
 fn windows_missing(native: &mut Real) -> Result<usize> {
     let mut missing = 0;
-    if native.available(Tool::Herdr) {
-        let status = String::from_utf8(checked(
-            native,
-            Tool::Herdr,
-            &args(&["integration", "status"]),
-        )?)?;
-        for name in ["claude", "codex"] {
-            if !status
-                .lines()
-                .any(|line| line.starts_with(&format!("{name}: current ")))
-            {
-                println!("herdr:{name}: missing integration");
-                missing += 1;
-            }
-        }
-    }
     if !native.home.join(".local/bin/git.exe").is_file() {
         println!("git: dotguard wrapper missing");
         missing += 1;
