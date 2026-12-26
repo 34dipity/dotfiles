@@ -3195,6 +3195,34 @@ fn reject_refusing_a_fast_start_for_past_events() {
 
 [[obligation]]
 verifier = "kani"
+source = "crates/rules/src/terminal_rules.rs"
+probes = '''
+extern crate alloc;
+use production::{Shell, Window, child_arguments, shell, window};
+#[kani::proof]
+#[kani::unwind(16)]
+fn reject_consuming_a_user_argument() {
+    let args = [alloc::string::String::from("--child")];
+    assert!(child_arguments(true, &args).1.is_empty());
+}
+#[kani::proof]
+#[kani::unwind(16)]
+fn reject_launching_another_window_from_a_child() {
+    let args = [alloc::string::String::from("--child")];
+    assert!(!child_arguments(false, &args).0);
+}
+#[kani::proof]
+fn reject_replacing_available_nushell() {
+    assert!(shell(true, false) == Shell::Bash);
+}
+#[kani::proof]
+fn reject_launching_a_missing_emulator() {
+    assert!(window(false, false) == Some(Window::Gnome));
+}
+'''
+
+[[obligation]]
+verifier = "kani"
 source = "crates/rules/src/target_rules.rs"
 probes = '''
 use production::{Target, target};
