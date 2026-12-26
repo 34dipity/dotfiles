@@ -957,6 +957,67 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn rollback_keeps_a_retired_file_restored_after_the_backup() -> anyhow::Result<()> {
+        use super::{Store, apply_live, chezmoi, output};
+        use std::{fs, path::Path};
+
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        let source = scope.path().join("source");
+        let config = scope.path().join("config.toml");
+        let state = scope.path().join("state");
+        let backup = scope.path().join("backup");
+        let old = source.join("dot_config/opencode");
+        let directory = home.join(".config/opencode");
+        fs::create_dir_all(&old)?;
+        fs::create_dir_all(&directory)?;
+        fs::write(
+            &config,
+            "[data]\nprofile='mac'\n[data.profiles]\nevery=['mac']\n[data.retired]\n'.config/opencode/a'='every'\n'.config/opencode/b'='every'\n",
+        )?;
+        for name in ["a", "b"] {
+            fs::write(old.join(name), "installed")?;
+        }
+        output(
+            chezmoi(&source, &state, &config, &home).args(["apply", "--force"]),
+            "install both files",
+        )?;
+        fs::remove_dir_all(source.join("dot_config"))?;
+        fs::remove_file(directory.join("b"))?;
+        fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../home/.chezmoiremove"),
+            source.join(".chezmoiremove"),
+        )?;
+        fs::write(
+            source.join("run_after_restore.sh.tmpl"),
+            "#!/bin/sh\ncd {{ .chezmoi.destDir | quote }} || exit 1\ntest ! -f .config/opencode/a || exit 1\nprintf installed > .config/opencode/b\n",
+        )?;
+        fs::write(
+            source.join("counter.tmpl"),
+            r#"{{ $p := joinPath .chezmoi.destDir "counter" }}{{ if stat $p }}{{ include $p }}{{ end }}x"#,
+        )?;
+        let mut store = Store::scoped(&state);
+        let data = serde_json::json!({"retired": {".config/opencode/a": "every", ".config/opencode/b": "every"}});
+        store.load_retirements(&source, &config, &home, &data)?;
+        assert_eq!(store.last_written.len(), 2);
+        let error = apply_live(&source, scope.path(), &config, &home, &store, &backup).unwrap_err();
+        let report = format!("{error:#}");
+        assert!(
+            report.contains("targets still differing after apply"),
+            "{report}"
+        );
+        assert!(report.contains("managed files were restored"), "{report}");
+        assert_eq!(fs::read_to_string(directory.join("a"))?, "installed");
+        assert_eq!(
+            fs::read_to_string(directory.join("b")).ok().as_deref(),
+            Some("installed")
+        );
+        assert!(!home.join("counter").exists());
+        Ok(())
+    }
+
     #[test]
     fn ssh_host_preservation_has_independent_proof_coverage() {
         let policy = include_str!("../../../policy/obligations.toml");
