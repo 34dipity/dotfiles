@@ -83,7 +83,7 @@ fn listed_heads(url: &str, references: &[String]) -> Result<BTreeMap<String, Str
 /// Fetch the advertised commit without changing tracking branches or `FETCH_HEAD`.
 fn fetch_missing(url: &str, commit: &str) -> Result<()> {
     ensure!(
-        matches!(commit.len(), 40 | 64) && commit.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        rules::shape_rules::commit_id(commit.as_bytes()) && commit.bytes().any(|byte| byte != b'0'),
         "the push destination advertised an invalid object ID"
     );
     if commit_of(commit).is_ok() {
@@ -273,4 +273,19 @@ pub(super) fn push(target: &Target) -> Result<()> {
     };
     require_published(target)?;
     pushed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fetch_missing;
+
+    #[test]
+    fn a_null_object_id_is_rejected_before_fetching() {
+        let null = "0000000000000000000000000000000000000000";
+        let error = fetch_missing("missing.git", null).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "the push destination advertised an invalid object ID"
+        );
+    }
 }
