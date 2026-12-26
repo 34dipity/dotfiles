@@ -165,3 +165,4 @@
 | [2026-12-21 Register the Codex line ending hook with chezmoi](register-codex-line-endings-with-chezmoi.md) | proposed |  |
 | [2026-12-21 Remove the spoken development notifications](remove-the-spoken-development-notifications.md) | accepted |  |
 | [2026-12-26 Use native shells and resolve SSH agents without Herdr](native-shells-and-ssh-agent-selection.md) | proposed |  |
+| [2026-12-26 Retire OpenCode from the managed profiles](retire-opencode.md) | proposed |  |
