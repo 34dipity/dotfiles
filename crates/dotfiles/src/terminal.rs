@@ -19,7 +19,6 @@ pub enum Session {
 }
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum Emulator {
-    Ghostty,
     Kitty,
 }
 
@@ -52,10 +51,10 @@ fn child_command(native: &Real, program: Tool, arguments: &[OsString]) -> Comman
 ///
 /// # Errors
 ///
-/// Returns an error when the native home can't resolve, the bridge path holds non-UTF-8 text, or the command can't start.
+/// Returns an error when the native home can't resolve or the command can't start.
 /// It also returns an error when a Kitty window needs Kitty or `gnome-terminal` and the host has neither.
 pub fn run(
-    emulator: Emulator,
+    _emulator: Emulator,
     _session: Session,
     child: bool,
     arguments: &[OsString],
@@ -77,37 +76,11 @@ pub fn run(
         };
         return execute(child_command(&native, program, arguments));
     }
-    let title = "Nushell";
-    let emulator_name = if matches!(emulator, Emulator::Ghostty) {
-        "ghostty"
-    } else {
-        "kitty"
-    };
-    let session_name = "nu";
-    let bridge = Path::new(&home).join(format!(".local/bin/{emulator_name}-{session_name}"));
-    let mut command = if matches!(emulator, Emulator::Ghostty) {
-        let mut command = if native.available(Tool::Ghostty) {
-            native.command(Tool::Ghostty)
-        } else {
-            native.command_installed(Path::new(crate::desktop::GHOSTTY_BUNDLE_BINARY))
-        };
-        let path = bridge
-            .to_str()
-            .context("terminal bridge path is not UTF-8")?
-            .replace('\'', "'\\''");
-        command
-            .arg(format!("--title={title}"))
-            .arg(format!("--command='{path}' --child"));
-        command
-    } else if native.available(Tool::Kitty) {
+    let bridge = Path::new(&home).join(".local/bin/kitty-nu");
+    let mut command = if native.available(Tool::Kitty) {
         let mut command = native.command(Tool::Kitty);
         command
-            .args([
-                "--class",
-                &format!("dotfiles-{session_name}"),
-                "--title",
-                title,
-            ])
+            .args(["--class", "dotfiles-nu", "--title", "Nushell"])
             .arg(bridge)
             .arg("--child")
             .args(arguments);
@@ -122,7 +95,7 @@ pub fn run(
         );
         let mut command = native.command(Tool::GnomeTerminal);
         command
-            .arg(format!("--title={title}"))
+            .arg("--title=Nushell")
             .arg("--")
             .arg(bridge)
             .arg("--child")
@@ -340,6 +313,14 @@ mod tests {
 
         assert!(Session::from_str("nu", false).is_ok());
         assert!(Session::from_str("herdr", false).is_err());
+    }
+
+    #[test]
+    fn the_linux_launcher_accepts_kitty_and_rejects_ghostty() {
+        use clap::ValueEnum;
+
+        assert!(Emulator::from_str("kitty", false).is_ok());
+        assert!(Emulator::from_str("ghostty", false).is_err());
     }
 
     #[test]

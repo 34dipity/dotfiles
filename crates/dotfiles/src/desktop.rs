@@ -6,8 +6,7 @@ use anyhow::{Context, Result, ensure};
 use std::fs;
 use std::path::Path;
 
-/// The binaries inside the Mac app bundles, which the bundles keep off `PATH`.
-pub const GHOSTTY_BUNDLE_BINARY: &str = "/Applications/Ghostty.app/Contents/MacOS/ghostty";
+/// Tailscale keeps its binary inside the Mac app bundle.
 const TAILSCALE_BUNDLE_BINARY: &str = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
 
 /// The vendors' installers and release downloads.
@@ -102,23 +101,15 @@ fn mac(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
             ],
         )?;
     }
-    for (tool, binary) in [
-        (Tool::Ghostty, GHOSTTY_BUNDLE_BINARY),
-        (Tool::Tailscale, TAILSCALE_BUNDLE_BINARY),
-    ] {
-        if Path::new(binary).is_file() {
-            let target = context.home.join(".local/bin").join(tool.program());
-            if !runner.available(tool) || target.exists() || fs::symlink_metadata(&target).is_ok() {
-                bundle_shim(&target, Path::new(binary))?;
-            }
+    let binary = Path::new(TAILSCALE_BUNDLE_BINARY);
+    if binary.is_file() {
+        let target = context
+            .home
+            .join(".local/bin")
+            .join(Tool::Tailscale.program());
+        if !runner.available(Tool::Tailscale) || fs::symlink_metadata(&target).is_ok() {
+            bundle_shim(&target, binary)?;
         }
-    }
-    if runner.available(Tool::Ghostty) {
-        checked(
-            runner,
-            Tool::Ghostty,
-            &args(&["+show-config", "--default=false"]),
-        )?;
     }
     Ok(())
 }
