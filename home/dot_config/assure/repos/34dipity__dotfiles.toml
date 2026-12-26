@@ -205,11 +205,6 @@ by = "fuzz/fuzz_targets/language_mode.rs"
 
 [[owner]]
 shape = "parser"
-path = "xtask/src/agent_memory.rs"
-by = "fuzz/fuzz_targets/opencode_permissions.rs"
-
-[[owner]]
-shape = "parser"
 path = "crates/platform/src/refusal.rs"
 by = "fuzz/fuzz_targets/refusal_line.rs"
 
