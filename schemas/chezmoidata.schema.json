@@ -386,12 +386,6 @@
             "string",
             "null"
           ]
-        },
-        "zed_channel": {
-          "type": [
-            "string",
-            "null"
-          ]
         }
       },
       "additionalProperties": false
@@ -425,16 +419,6 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Brew"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "desktop": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/MacDesktop"
             },
             {
               "type": "null"
@@ -488,42 +472,6 @@
             {
               "type": "null"
             }
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "MacDesktop": {
-      "type": "object",
-      "properties": {
-        "blur": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "font_family": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "font_size": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "opacity": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "zed_channel": {
-          "type": [
-            "string",
-            "null"
           ]
         }
       },
