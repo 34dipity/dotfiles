@@ -3,8 +3,7 @@
 The dotfiles `install-skill-ops` recipe installs `skill-ops`, a native Rust executable.
 It reads the managed catalog under `~/.agents/skills` and policy under `~/.config/skill-ops`.
 The reviewed installation manifest declares the managed files, and unrelated legacy helpers and caches stay local.
-Installation applies policy, checks and installs the native runtime, and only then activates the OpenCode adapter.
-The adapter resolves `~/.local/bin/skill-ops`, or `skill-ops.exe` on Windows, and a custom installation may supply the plugin's absolute `executable` option.
+Installation applies the policy and checks the native runtime before installing it.
 Observations, improvement notes, reports, and runtime dispositions stay under `~/.local/state/skill-ops` on each machine.
 Reports and dispositions also keep immutable content-addressed history, and changing a referenced evidence file invalidates its runtime disposition.
 Never synchronize or delete that state to clear a pending gate.
@@ -20,7 +19,6 @@ skill-ops check
 just decide skill-operations
 just skills
 just check
-just adapters
 just proofs
 ```
 
@@ -54,8 +52,7 @@ The engine refuses a manifest without reviewed revisions, and `just install-skil
 The runtime maintenance gate turns pending when content changes, a new demonstrated improvement note arrives, or new observations reach the configured count.
 A pending gate analyzes the current evidence and completes when the gate adopts every finding, without `analyze` or a disposition file.
 Codex and Claude Stop adapters request maintenance before completion and bound automatic continuation.
-OpenCode has no blocking Stop hook in this integration, so honor `skill-ops check` from the shared policy for agents before completion.
 
 Verify registration, native client trust, actual activation, and an observed real read as distinct steps.
 New hook definitions may need the client's normal trust review, and registration alone proves no activation.
-Use current [Codex hooks](https://learn.chatgpt.com/docs/hooks), [Claude hooks](https://code.claude.com/docs/en/hooks), and [OpenCode plugins](https://opencode.ai/docs/plugins/) for adapter contracts.
+Use current [Codex hooks](https://learn.chatgpt.com/docs/hooks) and [Claude hooks](https://code.claude.com/docs/en/hooks) for adapter contracts.
