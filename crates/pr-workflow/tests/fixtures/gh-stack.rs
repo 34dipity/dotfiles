@@ -143,7 +143,7 @@ fn fetch() -> Result<(), Failure> {
 /// Pushes every active branch together, with an explicit lease on each tracking reference when `force` holds.
 fn publish(force: bool) -> Result<(), Failure> {
     let active = active();
-    let mut arguments = vec!["push".to_owned(), "origin".to_owned(), "--atomic".to_owned()];
+    let mut arguments = ["push", "origin", "--atomic"].map(str::to_owned).to_vec();
     for branch in active.iter().filter(|_| force) {
         let tracking = format!("refs/remotes/origin/{branch}");
         let known = git(&["rev-parse", "--verify", "--quiet", &tracking]).unwrap_or_default();
