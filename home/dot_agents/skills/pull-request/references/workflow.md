@@ -129,13 +129,15 @@ A conflict refuses creation and names the conflicting PR and the required next s
 Git execution failures stop creation, and no flag overrides a conflict.
 `stack create` opens a draft on the parent's open PR and links the chain down to the trunk.
 `stack sync`, `stack push`, and `stack rebase` hold the repository's stack lease, the only way dotguard admits a rebase or leased force push of a published branch besides an `ALLOW_FORCE` waiver.
-After the push, they compare the head of every stack branch with the remote and leave out merged and queued members.
+After the push, they check whether each push destination contains every active branch head.
+They leave out merged and queued members.
 `stack merge` makes the same comparison after a restack.
 A head that the remote lacks fails the command, which names each unpublished branch.
 When a hook or the remote refuses the push of a finished restack, fix the cause and run `stack push`.
-It publishes the same heads without another restack, which a second `stack sync` can't do.
-It first refuses to drop commits that only the remote holds.
-Fetch and merge those commits, then run `stack push` again.
+It retries only the destinations that lack a head, with a separate lease for each destination.
+It first fetches missing commits from the destination that advertised them.
+It refuses to drop commits that the local branch never held.
+Follow the printed command to merge the fetched commit into its branch, then run `stack push` again.
 It also refuses a branch that lacks commits of the branch below it, and `stack sync` restacks and publishes that stack.
 `merge` takes independent PRs in order.
 It fetches the head and base before checking evidence, updates a behind head by merge, and waits for every head check.

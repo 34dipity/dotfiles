@@ -1,7 +1,7 @@
 {
-  "revision": "deca9559ea7113236fb6aa59e80ef7fdbc840e6d0e7c8b66b11b00995e212add",
+  "revision": "0fbadfa77368d6b2721467e73e261a2ba4bba0e93c2c2b7070261ba63bd7a190",
   "outcome": "implemented",
-  "reason": "Name `stack push` as the way to publish a finished restack whose push failed.\nDescribe the comparison with the remote that fails a stack command over an unpublished head.\nName the merge that brings a commit held only by the remote back into the stack.\nKeep every other rule of stacks and merging as it stands.",
+  "reason": "Describe how stack publication checks each push destination.\nExplain when the command fetches a missing head, how to merge it, and which destinations need a retry.\nThe publication tests exercise partial success and divergent histories without changing the configured remotes.",
   "evidence": [
     "crates/pr-workflow/src/publication.rs",
     "crates/rules/src/restack_rules.rs",
