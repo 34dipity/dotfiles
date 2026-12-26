@@ -126,7 +126,8 @@ fn docker(args: &[String]) {
         std::process::exit(1);
     }
     if let Some(directory) = args.iter().find_map(|arg| arg.strip_suffix(":/report:rw")) {
-        if mounted_before(directory) {
+        let lost = std::env::var_os("RENOVATE_FIXTURE_LOSE_REPORT").is_some();
+        if mounted_before(directory) || lost {
             return;
         }
         let name = args

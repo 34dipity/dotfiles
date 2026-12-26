@@ -386,19 +386,32 @@ fn renovate_preserves_manual_arguments_and_keeps_hook_arguments_out_of_the_conta
         std::fs::read_to_string(repository.scope.join("arguments")).unwrap(),
         ""
     );
+}
 
-    let mut failed_values = values;
-    failed_values.push(("RENOVATE_FIXTURE_FAIL", "1"));
-    let failed = repository.dotguard_with(
-        &["renovate-gate", "origin", RENOVATE_REMOTE],
-        &input,
-        &[],
-        &failed_values,
-    );
-    let rejected = refusal(&failed);
-    assert_eq!(rejected.rule, "push.evidence");
-    assert!(rejected.cause.contains("did not produce verified evidence"));
-    eprintln!("{}", rejected.line());
+#[test]
+fn renovate_refusals_name_the_lookup_step_that_failed() {
+    let (repository, base, offered) = renovate_fixture("renovate-failed-steps");
+    let variables = renovate_variables(&repository);
+    for (fault, cause) in [
+        ("RENOVATE_FIXTURE_FAIL", "the Renovate container failed"),
+        ("RENOVATE_FIXTURE_LOSE_REPORT", "its report file is missing"),
+    ] {
+        let values: Vec<_> = variables
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .chain([(fault, "1")])
+            .collect();
+        let refused = repository.dotguard_with(
+            &["renovate-gate", "origin", RENOVATE_REMOTE],
+            &format!("refs/heads/main {offered} refs/heads/main {base}\n"),
+            &[],
+            &values,
+        );
+        let record = refusal(&refused);
+        eprintln!("{}", record.line());
+        assert_eq!(record.rule, "push.evidence");
+        assert!(record.cause.contains(cause));
+    }
 }
 
 #[test]
