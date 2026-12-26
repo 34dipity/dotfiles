@@ -37,6 +37,8 @@ pub const fn carry(movement: Movement, was_current: bool, same_change: bool) -> 
 pub struct RemoteHead {
     /// The remote's head contains the local head.
     pub holds_local: bool,
+    /// The local branch contains the remote's head, or contained it before a rewrite.
+    pub held_locally: bool,
 }
 
 /// Whether the remote lacks the local head, as it does after a refused push.
@@ -46,6 +48,13 @@ pub const fn unpublished(remote: Option<RemoteHead>) -> bool {
         Some(head) => !head.holds_local,
         None => true,
     }
+}
+
+/// Whether a push would drop commits that the local branch never held.
+/// gh-stack fetches right before its push, so its lease accepts whatever head the remote holds by then.
+#[must_use]
+pub const fn drops_foreign_commits(remote: Option<RemoteHead>) -> bool {
+    matches!(remote, Some(head) if !head.held_locally)
 }
 
 #[cfg(any(test, kani))]
@@ -78,11 +87,11 @@ mod proofs {
         kani::cover!(decided == Carry::Unchanged);
     }
 
-    pub fn spec_unpublished(remote: Option<RemoteHead>) {
-        assert_eq!(
-            unpublished(remote),
-            remote != Some(RemoteHead { holds_local: true })
-        );
+    pub fn spec_publication(remote: Option<RemoteHead>) {
+        let published = remote.is_some_and(|head| head.holds_local);
+        assert_eq!(unpublished(remote), !published);
+        let replaceable = remote.is_none_or(|head| head.held_locally);
+        assert_eq!(drops_foreign_commits(remote), !replaceable);
     }
 }
 
@@ -105,9 +114,12 @@ mod tests {
 
     #[test]
     fn every_remote_head_meets_the_publication_specification() {
-        proofs::spec_unpublished(None);
-        for [holds_local] in crate::domain::flags() {
-            proofs::spec_unpublished(Some(RemoteHead { holds_local }));
+        proofs::spec_publication(None);
+        for [holds_local, held_locally] in crate::domain::flags() {
+            proofs::spec_publication(Some(RemoteHead {
+                holds_local,
+                held_locally,
+            }));
         }
     }
 
