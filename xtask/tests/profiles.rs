@@ -639,6 +639,39 @@ fn virtual_chezmoi(
 }
 
 #[test]
+fn each_agent_receives_the_desktop_focus_preference() -> anyhow::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for profile in Profile::ALL {
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        fs::create_dir(&home)?;
+        let config = scope.path().join("chezmoi.toml");
+        fs::write(
+            &config,
+            xtask::rehearsal::configuration(&root, profile, &home)?,
+        )?;
+        for target in [".claude/CLAUDE.md", ".codex/AGENTS.md"] {
+            let output = profiles::output(
+                virtual_chezmoi(&root, scope.path(), &config, profile, &home)
+                    .arg("cat")
+                    .arg(home.join(target)),
+                "render agent instructions",
+            )?;
+            let text = std::str::from_utf8(&output.stdout)?;
+            for rule in [
+                "Prefer a CLI, an MCP tool, an API",
+                "Keep background work out of the user's active terminal.",
+                "rex run --focus=false",
+                "Use the GUI only for steps that require it or when the user asks.",
+            ] {
+                assert!(text.contains(rule));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn rehearsal_configuration_is_read_by_the_pinned_chezmoi_as_intended() {
     let snapshot = source_snapshot();
     let root = snapshot.path();
