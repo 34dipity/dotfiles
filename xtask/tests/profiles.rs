@@ -207,8 +207,29 @@ fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::
         let scope = tempfile::tempdir()?;
         let home = scope.path().join("home");
         let files = [
-            (".config/fixture/config", profile == Profile::Mac),
-            (".config/fixture/custom", false),
+            (".config/ghostty/config", profile == Profile::Mac),
+            (
+                ".config/ghostty/shaders/cursor_warp.glsl",
+                profile == Profile::Mac,
+            ),
+            (".config/ghostty/custom", false),
+            (".config/zed/settings.json", false),
+            (
+                ".config/herdr-agent/keys",
+                matches!(profile, Profile::Mac | Profile::Linux),
+            ),
+            (
+                "Library/LaunchAgents/dev.dotfiles.herdr-agent.plist",
+                profile == Profile::Mac,
+            ),
+            (
+                ".config/systemd/user/herdr-agent.service",
+                profile == Profile::Linux,
+            ),
+            (
+                "Documents/PowerShell/modules/20-herdr.ps1",
+                profile == Profile::Windows,
+            ),
             (".local/bin/kitty-herdr", profile == Profile::Linux),
             (".local/bin/kitty-nu", false),
             (
@@ -241,7 +262,7 @@ fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::
         )?;
         for (path, retired) in files {
             let file = home.join(path);
-            assert_eq!(file.exists(), !retired);
+            assert_eq!(file.exists(), !retired, "{profile:?} {path}");
             if !retired {
                 assert_eq!(fs::read_to_string(file)?, "keep");
             }
