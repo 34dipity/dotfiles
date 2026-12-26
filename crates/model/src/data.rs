@@ -379,7 +379,6 @@ pub struct LinuxDesktop {
     pub kitty_channel: Option<String>,
     pub nerd_fonts_version: Option<String>,
     pub opacity: Option<String>,
-    pub zed_channel: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
@@ -626,6 +625,12 @@ mod tests {
         ] {
             assert!(parse("shared.toml", refused).is_err(), "{refused}");
         }
+    }
+
+    #[test]
+    fn the_linux_desktop_has_no_editor_installation_channel() {
+        let text = "[platforms.linux.desktop]\nzed_channel = 'stable'\n";
+        assert!(parse("desktop.toml", text).is_err());
     }
 
     #[test]
