@@ -1,7 +1,7 @@
 {
-  "revision": "6f3fa631a229168349df5803e8339dbc87c4ca452aab7ac0f1c298460505db7a",
+  "revision": "deca9559ea7113236fb6aa59e80ef7fdbc840e6d0e7c8b66b11b00995e212add",
   "outcome": "implemented",
-  "reason": "Name `stack push` as the way to publish a finished restack whose push failed.\nDescribe the comparison with the remote that fails a stack command over an unpublished head.\nKeep every other rule of stacks and merging as it stands.",
+  "reason": "Name `stack push` as the way to publish a finished restack whose push failed.\nDescribe the comparison with the remote that fails a stack command over an unpublished head.\nName the merge that brings a commit held only by the remote back into the stack.\nKeep every other rule of stacks and merging as it stands.",
   "evidence": [
     "crates/pr-workflow/src/publication.rs",
     "crates/rules/src/restack_rules.rs",

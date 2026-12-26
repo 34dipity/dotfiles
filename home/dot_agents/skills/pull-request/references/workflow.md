@@ -134,9 +134,9 @@ After the push, they compare the head of every stack branch with the remote and 
 A head that the remote lacks fails the command, which names each unpublished branch.
 When a hook or the remote refuses the push of a finished restack, fix the cause and run `stack push`.
 It publishes the same heads without another restack, which a second `stack sync` can't do.
-It refuses a branch that lacks commits of the branch below it, and `stack sync` restacks and publishes that stack.
-It also refuses to drop commits that only the remote holds.
-Fetch those commits, merge the ones to keep, and sync the stack.
+It first refuses to drop commits that only the remote holds.
+Fetch and merge those commits, then run `stack push` again.
+It also refuses a branch that lacks commits of the branch below it, and `stack sync` restacks and publishes that stack.
 `merge` takes independent PRs in order.
 It fetches the head and base before checking evidence, updates a behind head by merge, and waits for every head check.
 It marks a draft ready and merges the verified head with `--match-head-commit`.
