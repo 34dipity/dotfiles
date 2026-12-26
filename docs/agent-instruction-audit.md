@@ -467,7 +467,7 @@ Experimental skill maintenance stays off until the machine's explicit opt-in.
 | In `pr.md`, open a pull request using `gh`. | Merged | Superseded by `for PR creation, document edits, and ready transitions`. |
 | In `pr.md`, the English title of at most 72 characters in imperative mood. | Contradicted | `pull-request` requires an English Conventional Commits title unless the destination has its own rules, and `pr-workflow` checks the syntax in `crates/pr-workflow/src/lib.rs`. |
 | In `pr.md`, a body with `## Summary`, `## Changes`, and `## Notes` sections. | Contradicted | `pull-request` prescribes `Why`, `Changes`, and `Validation` when the destination has no template. |
-| In `pr.md`, run `gh pr create` with the base, title, and body. | Merged | Replaced by `create the PR with`. |
+| In `pr.md`, run `gh pr create` with the base, title, and body. | Merged | Replaced by `for PR creation, document edits, and ready transitions`. |
 | In `pr.md`, the Japanese reply line. | Merged | Restated by `Reply in Japanese`. |
 | In `reviewer.md`, the Japanese review line. | Merged | Restated by `Reply in Japanese`. |
 
