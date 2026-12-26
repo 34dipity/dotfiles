@@ -144,7 +144,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Self; 96] = [
+    pub const ALL: [Self; 95] = [
         Self::Actionlint,
         Self::AnsibleGalaxy,
         Self::AnsiblePlaybook,
@@ -628,6 +628,14 @@ fn owner_shared_tool(key: &str, program: &str, banner: &str) -> anyhow::Result<C
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retired_clients_are_absent_from_the_tool_registry() {
+        let programs = Tool::ALL.map(Tool::program);
+        assert!(programs.contains(&"claude"));
+        assert!(programs.contains(&"codex"));
+        assert!(!programs.contains(&"opencode"));
+    }
 
     #[test]
     fn desktop_tools_exclude_retired_programs_and_keep_native_shells() {
