@@ -3296,6 +3296,7 @@ fn merge_stack(
                 }
             }
             sync_stack_at(target, &format!("{GITHUB}/{}/pull/{top}", target.repo))?;
+            publication::require_published(target)?;
             carry = assessments;
             wait(target, top, polling, started)?;
             continue;

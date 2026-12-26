@@ -9933,6 +9933,15 @@ fn rebased_heads(
     Ok(heads)
 }
 
+/// The rebased heads as the stand-in for gh-stack reads them.
+fn rewrites(heads: &[(&str, String)]) -> String {
+    let lines: Vec<_> = heads
+        .iter()
+        .map(|(name, to)| format!("{name}={to}"))
+        .collect();
+    lines.join("\n")
+}
+
 /// Refuses every push from `checkout` until the caller removes the returned pre-push hook.
 fn refuse_pushes(checkout: &std::path::Path) -> Result<PathBuf> {
     let hook = checkout.join(".git/hooks/pre-push");
@@ -9973,14 +9982,10 @@ fn restacked(action: &str, refused: bool) -> Result<Restacked> {
     let fixture = Fixture::new(BODY)?;
     let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
     let heads = rebased_heads(&checkout, fixture.directory.path())?;
-    let rewrites: Vec<_> = heads
-        .iter()
-        .map(|(name, to)| format!("{name}={to}"))
-        .collect();
     let hook = refused.then(|| refuse_pushes(&checkout)).transpose()?;
     let output = fixture
         .stack_command(&checkout, &lease, &[action])?
-        .env("GH_STACK_FIXTURE_REWRITE", rewrites.join("\n"))
+        .env("GH_STACK_FIXTURE_REWRITE", rewrites(&heads))
         .output()?;
     hook.map(fs::remove_file).transpose()?;
     Ok(Restacked {
@@ -10391,7 +10396,8 @@ fn a_stack_merges_together_after_restacking_and_verifies_each_head() -> Result<(
     assert_eq!(
         fixture.stack_log(),
         "gh-stack checkout https://github.com/34dipity/project/pull/17 repo=34dipity/project leased=true notifier=1\n\
-         gh-stack sync repo=34dipity/project leased=true notifier=1\n"
+         gh-stack sync repo=34dipity/project leased=true notifier=1\n\
+         gh-stack view --json repo=34dipity/project leased=false notifier=1\n"
     );
     assert_eq!(mutations(&fixture.log()?), Vec::<String>::new());
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -10400,6 +10406,37 @@ fn a_stack_merges_together_after_restacking_and_verifies_each_head() -> Result<(
             && stdout.contains(&format!("#17 merged at {top}")),
         "{stdout}"
     );
+    Ok(())
+}
+
+#[test]
+fn a_stack_merge_stops_at_a_restack_it_cannot_publish() -> Result<()> {
+    let closed = format!("{BODY}\nCloses #23.\n");
+    let fixture = Fixture::new(BODY)?;
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
+    let parent = git(&checkout, &["rev-parse", "parent"])?;
+    let top = git(&checkout, &["rev-parse", "HEAD"])?;
+    let heads = rebased_heads(&checkout, fixture.directory.path())?;
+    refuse_pushes(&checkout)?;
+    let arguments = ["merge", "--pr", "17", "--interval", "0", "--timeout", "0"];
+    let output = fixture
+        .stack_command(&checkout, &lease, &arguments)?
+        .env("GH_STACK_FIXTURE_REWRITE", rewrites(&heads))
+        .env(
+            "GH_FIXTURE_LIST",
+            r#"[{"number":5,"headRefName":"parent","baseRefName":"main"},{"number":17,"headRefName":"topic","baseRefName":"parent"}]"#,
+        )
+        .env(
+            "GH_FIXTURE_VIEWS",
+            [
+                read(5, &parent, false, &closed, PASSING, "BLOCKED"),
+                read(17, &top, false, &closed, PASSING, "BLOCKED"),
+            ]
+            .join("\n"),
+        )
+        .env("GH_FIXTURE_BEHIND", &top)
+        .output()?;
+    assert_eq!(refusal(&output)["rule"], "pr.stack-publication");
     Ok(())
 }
 
