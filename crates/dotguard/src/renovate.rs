@@ -19,7 +19,7 @@ use crate::refusal::Refusal;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 
 mod cargo;
 pub mod ci_pin;
@@ -256,29 +256,21 @@ fn gate_ref(remote: &str, input: &str) -> i32 {
         ">>> renovate gate: dependency manifests changed — checking the touched dependencies..."
     );
 
-    let report = renovate_report(found.offered.as_deref());
-    let Some(report) = report else {
-        return unavailable("Renovate did not produce verified evidence for the offered commit");
+    let report = match renovate_report(found.offered.as_deref()) {
+        Ok(report) => report,
+        Err(cause) => return unavailable(&cause),
     };
 
-    let checked = std::fs::read(&report)
-        .map_err(|_| "the required report could not be read".to_owned())
-        .and_then(|bytes| {
-            let checked = report::parse_for_push(&bytes, &update_types(), &found)
-                .map_err(|error| error.to_string())?;
-            let integrated = integrated
-                .as_ref()
-                .map(|scope| report::parse_for_push(&bytes, &update_types(), scope))
-                .transpose()
-                .map_err(|error| error.to_string())?;
-            Ok((checked, integrated))
-        });
-    if let Some(dir) = report.parent() {
-        platform::cleanup::remove_dir_all(dir);
-    }
+    let checked = report::parse_for_push(&report, &update_types(), &found).and_then(|checked| {
+        let integrated = integrated
+            .as_ref()
+            .map(|scope| report::parse_for_push(&report, &update_types(), scope))
+            .transpose()?;
+        Ok((checked, integrated))
+    });
     let (checked, integrated_report) = match checked {
         Ok(checked) => checked,
-        Err(evidence) => return report_refusal(&evidence),
+        Err(error) => return report_refusal(&error.to_string()),
     };
     let authored = match introduced_updates(integrated.as_ref().zip(integrated_report.as_ref())) {
         Ok(authored) => authored,
@@ -717,27 +709,53 @@ fn display_new(c: &Update) -> String {
     }
 }
 
-/// Run the container lookup for the gate and return the report it wrote.
+/// Run the container lookup for the gate and return the report it wrote, or the step that failed.
 /// `offered` names the first commit the push offers and binds the report to that content.
 /// `None` reads the index.
-fn renovate_report(offered: Option<&str>) -> Option<PathBuf> {
-    let dir = std::env::temp_dir().join(format!("renovate-gate.{}", std::process::id()));
-    std::fs::create_dir_all(&dir).ok()?;
-    let report = dir.join("report.json");
-
+fn renovate_report(offered: Option<&str>) -> Result<Vec<u8>, String> {
     let mut cfg = prepare(offered, &[])?;
-    cfg.report_file = Some(report.clone());
     cfg.log_level =
         Some(std::env::var("RENOVATE_LOCAL_LOG_LEVEL").unwrap_or_else(|_| "warn".into()));
-    let ok = run_prepared(&cfg, true).is_some_and(|code| code == 0)
-        && report.metadata().is_ok_and(|m| m.len() > 0);
+    let report = lookup_directory("renovate-gate")
+        .ok_or_else(|| "the report directory could not be created".to_owned())
+        .and_then(|directory| {
+            let file = directory.join("report.json");
+            cfg.report_file = Some(file.clone());
+            let report = run_for_report(&cfg, &file);
+            platform::cleanup::remove_dir_all(&directory);
+            report
+        });
     platform::cleanup::remove_dir_all(&cfg.snapshot);
-    if ok {
-        Some(report)
-    } else {
-        platform::cleanup::remove_dir_all(&dir);
-        None
+    report
+}
+
+/// Run the container and return the report it wrote to `file`.
+fn run_for_report(cfg: &RunConfig, file: &Path) -> Result<Vec<u8>, String> {
+    let status = run_prepared(cfg, true)?;
+    if !status.success() {
+        return Err(format!("the Renovate container failed ({status})"));
     }
+    match std::fs::read(file) {
+        Ok(report) if !report.is_empty() => Ok(report),
+        _ => Err(
+            "the Renovate container succeeded, but its report file is missing or empty".to_owned(),
+        ),
+    }
+}
+
+/// Creates a temporary directory at a path that no other lookup uses.
+/// `OrbStack` can show a container the deleted directory of a repeated path, and the host then never gets the container's files.
+fn lookup_directory(purpose: &str) -> Option<PathBuf> {
+    let started = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    let directory = std::env::temp_dir().join(format!(
+        "{purpose}.{}.{}",
+        std::process::id(),
+        started.as_nanos()
+    ));
+    std::fs::create_dir(&directory).ok()?;
+    Some(directory)
 }
 
 /// Reports whether Renovate manages this path.
@@ -978,34 +996,31 @@ fn docker_plan(c: &RunConfig) -> (Vec<String>, Vec<&'static str>) {
     (args, removed)
 }
 
-/// Gather the config from the environment and build the snapshot.
+/// Gather the config from the environment and build the snapshot, or return the reason that prevents the run.
 /// `offered` names the commit the gate reads instead of the index, so the report describes exactly what the push would publish.
-fn prepare(offered: Option<&str>, passthrough: &[String]) -> Option<RunConfig> {
+fn prepare(offered: Option<&str>, passthrough: &[String]) -> Result<RunConfig, String> {
     if locate::which("docker").is_none() {
-        eprintln!("error: docker is required.");
-        return None;
+        return Err("docker is required".to_owned());
     }
-    let root = real_git::capture(&["rev-parse", "--show-toplevel"])?
-        .trim()
-        .to_owned();
-    if root.is_empty() {
-        eprintln!("error: run this inside a git repository.");
-        return None;
-    }
+    let root = real_git::capture(&["rev-parse", "--show-toplevel"])
+        .map(|root| root.trim().to_owned())
+        .filter(|root| !root.is_empty())
+        .ok_or("run this inside a git repository")?;
 
     let image = std::env::var("RENOVATE_IMAGE").unwrap_or_else(|_| DEFAULT_IMAGE.to_owned());
     if !image_is_pinned(&image) {
-        eprintln!(
-            "error: RENOVATE_IMAGE must use an exact renovate/renovate version and sha256 digest."
+        return Err(
+            "RENOVATE_IMAGE must use an exact renovate/renovate version and sha256 digest"
+                .to_owned(),
         );
-        return None;
     }
 
-    let snapshot = checkout_snapshot(&root, offered)?;
+    let snapshot = checkout_snapshot(&root, offered)
+        .ok_or("the source snapshot for the Renovate container could not be created")?;
 
     let config_present = snapshot.join("renovate.local.json5").is_file();
     let (uid, gid) = uid_gid();
-    Some(RunConfig {
+    Ok(RunConfig {
         image,
         snapshot,
         config_present,
@@ -1069,14 +1084,7 @@ fn doppler_scope(text: &str) -> Option<(&str, &str)> {
 
 fn checkout_snapshot(root: &str, offered: Option<&str>) -> Option<PathBuf> {
     // A snapshot of the offered commit, or of the index for a manual run, keeps the original .git, ignored files, untracked files and the original worktree outside the container boundary.
-    let snapshot = std::env::temp_dir().join(format!(
-        "renovate-local.{}.{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos())
-    ));
-    std::fs::create_dir_all(&snapshot).ok()?;
+    let snapshot = lookup_directory("renovate-local")?;
     let prefix = format!("{}/", snapshot.display());
     // The offered commit reaches checkout-index through a temporary index, so the repository's own index stays untouched.
     let offered_index = snapshot.with_extension("index");
@@ -1154,16 +1162,22 @@ fn uid_gid() -> (u32, u32) {
 }
 
 pub fn run_local(passthrough: &[String]) -> i32 {
-    let Some(cfg) = prepare(None, passthrough) else {
-        return 1;
-    };
-    let code = run_prepared(&cfg, false).unwrap_or(1);
-    platform::cleanup::remove_dir_all(&cfg.snapshot);
-    code
+    let run = prepare(None, passthrough).and_then(|cfg| {
+        let status = run_prepared(&cfg, false);
+        platform::cleanup::remove_dir_all(&cfg.snapshot);
+        status
+    });
+    match run {
+        Ok(status) => status.code().unwrap_or(1),
+        Err(cause) => {
+            eprintln!("error: {cause}");
+            1
+        }
+    }
 }
 
 /// Spawn docker per the plan.
-fn run_prepared(cfg: &RunConfig, quiet_stdout: bool) -> Option<i32> {
+fn run_prepared(cfg: &RunConfig, quiet_stdout: bool) -> Result<ExitStatus, String> {
     let (args, removed) = docker_plan(cfg);
     let mut cmd = locate::child("docker");
     cmd.args(&args);
@@ -1176,8 +1190,8 @@ fn run_prepared(cfg: &RunConfig, quiet_stdout: bool) -> Option<i32> {
     if quiet_stdout {
         cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
     }
-    let status = cmd.status().ok()?;
-    Some(status.code().unwrap_or(1))
+    cmd.status()
+        .map_err(|error| format!("the Renovate container could not start: {error}"))
 }
 
 #[cfg(test)]
