@@ -181,6 +181,28 @@ mod tests {
     }
 
     #[test]
+    fn socket_selection_and_contact_failures_are_independent() {
+        let inherited = Some("/inherited");
+        assert_eq!(socket_target(inherited, Some("none")), None);
+        assert_eq!(socket_target(inherited, Some("/pinned")), Some("/pinned"));
+        assert_eq!(socket_target(inherited, Some("SSH_AUTH_SOCK")), inherited);
+        assert_eq!(socket_target(None, Some("$SSH_AUTH_SOCK")), None);
+        assert_eq!(socket_target(Some(""), None), None);
+        for time_left in [false, true] {
+            assert_eq!(agent_check(None, time_left), AgentCheck::Skip);
+            assert_eq!(agent_check(Some(false), time_left), AgentCheck::Report);
+        }
+        assert_eq!(agent_check(Some(true), true), AgentCheck::Probe);
+        assert_eq!(agent_check(Some(true), false), AgentCheck::Skip);
+        for code in [None, Some(0), Some(1), Some(255)] {
+            assert!(!agent_unreachable(code));
+        }
+        assert!(agent_unreachable(Some(2)));
+        assert_eq!(app_server("0 codex app-server"), None);
+        assert_eq!(app_server("42 /bin/codex app-server"), Some(42));
+    }
+
+    #[test]
     fn lines_split_like_the_standard_library() {
         const TOKENS: [&str; 5] = ["a", " ", "\r", "\n", "é"];
         let alphabet: alloc::vec::Vec<u8> = (0..).zip(TOKENS).map(|(index, _)| index).collect();
