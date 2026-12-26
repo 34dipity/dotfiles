@@ -10002,6 +10002,56 @@ fn stack_push_publishes_a_finished_restack_under_the_lease() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn a_second_refused_push_names_the_unpublished_branches_again() -> Result<()> {
+    let stack = unpublished_restack()?;
+    refuse_pushes(&stack.checkout)?;
+    let output = stack.push()?;
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("dotfiles-refusal/2 "));
+    assert_eq!(refusal(&output), refusal(&stack.output));
+    Ok(())
+}
+
+/// Adds an empty commit to the local `branch` and returns to `topic`.
+fn commit_on(stack: &Unpublished, branch: &str) {
+    for arguments in [
+        &["switch", "--quiet", branch][..],
+        &["commit", "--quiet", "--allow-empty", "-m", "later"],
+        &["switch", "--quiet", "topic"],
+    ] {
+        scoped_git(&stack.checkout, stack.fixture.directory.path(), arguments);
+    }
+}
+
+#[test]
+fn stack_push_refuses_a_member_that_lacks_commits_of_its_parent() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let published = remote_head(stack.fixture.directory.path(), "topic");
+    commit_on(&stack, "parent");
+    let output = stack.push()?;
+    let record = refusal(&output);
+    assert_eq!(
+        record["next"],
+        "pr-workflow stack sync --repo 34dipity/project"
+    );
+    assert_eq!(record["evidence"], serde_json::json!(["prior-topic"]));
+    let kept = remote_head(stack.fixture.directory.path(), "topic");
+    assert_eq!(kept, published);
+    Ok(())
+}
+
+#[test]
+fn stack_push_publishes_a_restack_whose_trunk_moved_later() -> Result<()> {
+    let stack = unpublished_restack()?;
+    commit_on(&stack, "main");
+    let output = stack.push()?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    Ok(())
+}
+
 /// gh-stack v0.3.0 ends `sync` successfully after a refused push.
 #[test]
 fn a_refused_push_fails_the_sync_and_names_each_unpublished_branch() -> Result<()> {
