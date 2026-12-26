@@ -9453,13 +9453,12 @@ impl Fixture {
         fs::write(checkout.join("topic.txt"), "Topic change.\n")?;
         scoped_git(&checkout, scope, &["add", "topic.txt"]);
         scoped_git(&checkout, scope, &["commit", "-q", "-m", "stack topic"]);
-        let remote = scope.join("origin.git");
-        let remote = remote.to_str().context("fixture remote path")?;
+        let repository = scope.join("origin.git");
+        let remote = repository.to_str().context("fixture remote path")?;
         scoped_git(scope, scope, &["init", "-q", "--bare", remote]);
-        let bare = scope.join("origin.git");
-        scoped_git(&bare, scope, &["config", "user.name", "Fixture"]);
+        scoped_git(&repository, scope, &["config", "user.name", "Fixture"]);
         scoped_git(
-            &bare,
+            &repository,
             scope,
             &["config", "user.email", "fixture@example.com"],
         );
@@ -10278,8 +10277,12 @@ fn a_remote_branch_ahead_of_the_local_one_counts_as_published() -> Result<()> {
     assert_eq!(author, "Fixture <fixture@example.com>");
     let output = fixture
         .stack_command(&checkout, &lease, &["sync"])?
+        .env("GH_STACK_FIXTURE_SKIP_FETCH", "1")
         .output()?;
     assert!(output.status.success());
+    let object = scoped_git(&checkout, scope, &["cat-file", "-t", &foreign]);
+    assert_eq!(object, "commit");
+    assert!(!checkout.join(".git/FETCH_HEAD").exists());
     assert_eq!(remote_head(scope, "topic"), foreign);
     Ok(())
 }

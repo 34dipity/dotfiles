@@ -67,11 +67,46 @@ fn listed_heads(url: &str, references: &[String]) -> Result<BTreeMap<String, Str
         "git ls-remote failed for an origin push destination"
     );
     let listing = String::from_utf8(output.stdout).context("read remote branch names")?;
-    Ok(listing
+    let heads: BTreeMap<_, _> = listing
         .lines()
         .filter_map(|line| line.split_once('\t'))
+        .filter(|(_, reference)| references.iter().any(|name| name == reference))
         .map(|(commit, reference)| (reference.to_owned(), commit.to_owned()))
-        .collect())
+        .collect();
+    for commit in heads.values() {
+        fetch_missing(url, commit)?;
+    }
+    Ok(heads)
+}
+
+/// Fetch the advertised commit without changing tracking branches or `FETCH_HEAD`.
+fn fetch_missing(url: &str, commit: &str) -> Result<()> {
+    ensure!(
+        matches!(commit.len(), 40 | 64) && commit.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "the push destination advertised an invalid object ID"
+    );
+    if commit_of(commit).is_ok() {
+        return Ok(());
+    }
+    let output = super::Tool::Git
+        .command()
+        .args([
+            "fetch",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "--no-recurse-submodules",
+            "--no-progress",
+            "--",
+            url,
+            commit,
+        ])
+        .output()
+        .context("fetch a stack head from a push destination")?;
+    ensure!(
+        output.status.success() && commit_of(commit).is_ok(),
+        "couldn't fetch the advertised commit {commit} from an origin push destination"
+    );
+    Ok(())
 }
 
 /// gh-stack expects the same commit per branch at each push destination.
@@ -119,12 +154,11 @@ fn pushed_branches(mut members: Vec<Member>) -> Result<Vec<Branch>> {
     members.into_iter().zip(&references).map(compare).collect()
 }
 
-/// What `remote` shares with the local head, which is nothing for a commit that this clone lacks.
+/// Compare the fetched commit with the local branch and its history.
 fn shared(root: &Path, local: &str, remote: &str) -> Result<RemoteHead> {
-    let known = commit_of(remote).is_ok();
     Ok(RemoteHead {
-        holds_local: known && is_ancestor(root, local, remote)?,
-        held_locally: known && platform::signed_git::branch_held(root, local, remote)?,
+        holds_local: is_ancestor(root, local, remote)?,
+        held_locally: platform::signed_git::branch_held(root, local, remote)?,
     })
 }
 

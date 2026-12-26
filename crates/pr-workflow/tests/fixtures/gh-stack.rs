@@ -132,6 +132,9 @@ fn view() -> Result<(), Failure> {
 
 /// Updates the tracking reference of each active branch, and passes over a branch the remote lacks.
 fn fetch() -> Result<(), Failure> {
+    if std::env::var_os("GH_STACK_FIXTURE_SKIP_FETCH").is_some() {
+        return Ok(());
+    }
     let remote = git(&["remote", "get-url", "--push", "origin"])?;
     for branch in active() {
         let refspec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
