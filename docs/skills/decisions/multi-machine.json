@@ -1,10 +1,11 @@
 {
-  "revision": "01c5863427a14acd228927463b28d91d88d856c0812a0664606a72d14515d202",
+  "revision": "fcc3f9e98d9974cd655cc083ac71f40931311a43378daa61b6170607e749da51",
   "outcome": "implemented",
-  "reason": "Require a controlled comparison before cache repair and compare replacements with the recorded target hash.",
+  "reason": "Keep the explicit authorization rule for fleet sessions after retiring Herdr.",
   "evidence": [
     "home/dot_agents/skills/multi-machine/SKILL.md",
     "home/dot_agents/skills/multi-machine/references/credential-context.md",
+    "docs/adr/native-shells-and-ssh-agent-selection.md",
     "crates/dotfiles/src/hosts.rs",
     "crates/rules/src/hosts_rules.rs",
     "crates/dotfiles/tests/hosts.rs",
