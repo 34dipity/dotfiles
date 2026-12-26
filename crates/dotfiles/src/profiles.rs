@@ -901,9 +901,9 @@ mod tests {
         fs::remove_file(old.join("opencode.json"))?;
         fs::remove_dir(old)?;
         fs::remove_dir(source.join("dot_config"))?;
-        fs::write(
+        fs::copy(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../home/.chezmoiremove"),
             source.join(".chezmoiremove"),
-            include_str!("../../../home/.chezmoiremove"),
         )?;
         let verify = |state: &std::path::Path| {
             operate(
