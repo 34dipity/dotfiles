@@ -24,10 +24,6 @@ sha256 = "c00982108b0f816df0cb96c427c1b99d59161cd9150c57749dd1f20b418d1d08"
 artifact = "coderabbit-windows-x64.zip"
 sha256 = "d8f613b64fad7ccc33b0a09cc2218ab218071fb3fef25e15bc211789107e72d4"
 
-# The SSH keys herdr-agent serves, which the machine-local configuration replaces.
-[herdr_agent]
-public_keys = []
-
 # The OCaml switch and the tools opam installs into it.
 [ocaml]
 compiler = "5.5.0"
@@ -147,7 +143,7 @@ used = "the selected fzf line"
 [[contrast]]
 foreground = "fg"
 background = "selection"
-used = "selected text in kitty and Ghostty"
+used = "selected text in kitty"
 
 [[contrast]]
 foreground = "bg"
