@@ -10,6 +10,7 @@ use std::process::{Command, Output, Stdio};
 mod fixture_git;
 
 const ZERO: &str = "0000000000000000000000000000000000000000";
+const ABSENT_BLOB: &str = "1111111111111111111111111111111111111111";
 const RENOVATE_MANIFEST: &str = "[dependencies]\nfixture = \"1.0.1\"\n";
 const RENOVATE_REMOTE: &str = "https://example.invalid/fixture/repository.git";
 const MISE_BACKENDS: [(&str, &str, &str, &str); 5] = [
@@ -232,6 +233,14 @@ fn renovate_variables(repository: &Repository) -> Vec<(&'static str, String)> {
         ),
         ("RENOVATE_FIXTURE_MANIFEST", RENOVATE_MANIFEST.to_owned()),
         (
+            "RENOVATE_FIXTURE_REPORT_MOUNTS",
+            repository
+                .scope
+                .join("report-mounts")
+                .to_string_lossy()
+                .into_owned(),
+        ),
+        (
             "RENOVATE_LOCAL_REPORT_FILE",
             repository
                 .scope
@@ -378,19 +387,94 @@ fn renovate_preserves_manual_arguments_and_keeps_hook_arguments_out_of_the_conta
         std::fs::read_to_string(repository.scope.join("arguments")).unwrap(),
         ""
     );
+}
 
-    let mut failed_values = values;
-    failed_values.push(("RENOVATE_FIXTURE_FAIL", "1"));
-    let failed = repository.dotguard_with(
+#[test]
+fn renovate_refusals_name_the_lookup_step_that_failed() {
+    let (repository, base, offered) = renovate_fixture("renovate-failed-steps");
+    let variables = renovate_variables(&repository);
+    for (fault, cause) in [
+        ("RENOVATE_FIXTURE_FAIL", "the Renovate container failed"),
+        ("RENOVATE_FIXTURE_LOSE_REPORT", "its report file is missing"),
+    ] {
+        let values: Vec<_> = variables
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .chain([(fault, "1")])
+            .collect();
+        let refused = repository.dotguard_with(
+            &["renovate-gate", "origin", RENOVATE_REMOTE],
+            &format!("refs/heads/main {offered} refs/heads/main {base}\n"),
+            &[],
+            &values,
+        );
+        let record = refusal(&refused);
+        eprintln!("{}", record.line());
+        assert_eq!(record.rule, "push.evidence");
+        assert!(record.cause.contains(cause));
+    }
+}
+
+#[test]
+fn renovate_names_a_failed_snapshot_in_the_gate_and_in_a_manual_run() {
+    let (repository, base, _) = renovate_fixture("renovate-failed-snapshot");
+    let absent = format!("100644,{ABSENT_BLOB},absent.txt");
+    repository.git(&["update-index", "--add", "--cacheinfo", &absent]);
+    let tree = repository.git(&["write-tree", "--missing-ok"]);
+    let offered = repository.git(&["commit-tree", &tree, "-p", &base, "-m", "absent blob"]);
+    let variables = renovate_variables(&repository);
+    let values: Vec<_> = variables
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let cause = "the source snapshot for the Renovate container could not be created";
+    let gate = repository.dotguard_with(
         &["renovate-gate", "origin", RENOVATE_REMOTE],
-        &input,
+        &format!("refs/heads/main {offered} refs/heads/main {base}\n"),
         &[],
-        &failed_values,
+        &values,
     );
-    let rejected = refusal(&failed);
-    assert_eq!(rejected.rule, "push.evidence");
-    assert!(rejected.cause.contains("did not produce verified evidence"));
-    eprintln!("{}", rejected.line());
+    assert_eq!(refusal(&gate).cause, cause);
+    let manual = repository.dotguard_with(&["renovate", "run"], "", &[], &values);
+    assert_eq!(manual.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&manual.stderr).contains(cause));
+    assert!(!repository.scope.join("arguments").exists());
+}
+
+#[test]
+fn renovate_mounts_a_separate_report_directory_for_each_lookup_of_a_push() {
+    let (repository, base, first) = renovate_fixture("renovate-report-directories");
+    let second = changed_file(
+        &repository,
+        "mise.toml",
+        &RENOVATE_MISE_MANIFEST.replace("0.116.0", "0.117.0"),
+        &first,
+    );
+    let variables = renovate_variables(&repository);
+    let values: Vec<_> = variables
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let gate = repository.dotguard_with(
+        &["renovate-gate", "origin", RENOVATE_REMOTE],
+        &format!(
+            "refs/heads/first {first} refs/heads/first {base}\n\
+             refs/heads/second {second} refs/heads/second {base}\n"
+        ),
+        &[],
+        &values,
+    );
+    let stderr = String::from_utf8_lossy(&gate.stderr);
+    assert_eq!(gate.status.code(), Some(0), "{stderr}");
+    let mounts = std::fs::read_to_string(repository.scope.join("report-mounts")).unwrap();
+    let mounts: Vec<_> = mounts.lines().collect();
+    let [first_mount, second_mount] = mounts[..] else {
+        panic!("each lookup mounts one report directory: {mounts:?}")
+    };
+    assert_ne!(first_mount, second_mount);
+    for mount in mounts {
+        assert!(!Path::new(mount).exists(), "{mount}");
+    }
 }
 
 #[test]
