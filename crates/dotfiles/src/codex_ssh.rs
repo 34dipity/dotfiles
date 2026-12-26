@@ -2,6 +2,7 @@
 
 mod probe;
 
+use crate::ssh_rules::{app_server, socket_target};
 use anyhow::{Result, ensure};
 use std::path::Path;
 use std::process::Command;
@@ -16,13 +17,6 @@ fn read(command: Command, deadline: Instant) -> Result<String> {
     let (status, bytes) = probe::capture(command, remaining)?;
     ensure!(status.success(), "SSH diagnostic command failed");
     Ok(String::from_utf8(bytes)?)
-}
-
-fn app_server(line: &str) -> Option<u32> {
-    let mut words = line.split_whitespace();
-    let pid = words.next()?.parse().ok()?;
-    let name = Path::new(words.next()?).file_name()?;
-    (name == "codex" && words.next()? == "app-server").then_some(pid)
 }
 
 fn environment<'a>(text: &'a str, name: &str) -> Option<&'a str> {
@@ -47,17 +41,16 @@ fn environment<'a>(text: &'a str, name: &str) -> Option<&'a str> {
 }
 
 fn stale(home: &Path, text: &str, deadline: Instant) -> bool {
-    let agent = environment(text, "SSH_AUTH_SOCK").filter(|value| !value.is_empty());
+    let agent = environment(text, "SSH_AUTH_SOCK");
     let pinned = environment(text, "GIT_SSH_COMMAND")
         .and_then(|command| command.split_once("IdentityAgent="))
-        .map(|(_, path)| path.trim());
-    agent.into_iter().chain(pinned).any(|socket| {
-        socket != "none"
-            && probe::socket_stale(
-                home,
-                socket,
-                deadline.saturating_duration_since(Instant::now()),
-            )
+        .map(|(_, path)| path.trim().trim_matches(['\'', '"']));
+    socket_target(agent, pinned).is_some_and(|socket| {
+        probe::socket_stale(
+            home,
+            socket,
+            deadline.saturating_duration_since(Instant::now()),
+        )
     })
 }
 
@@ -132,6 +125,7 @@ mod tests {
             "",
             "SSH_AUTH_SOCK=",
             "GIT_SSH_COMMAND=ssh -o IdentityAgent=none",
+            "SSH_AUTH_SOCK=~/missing.sock GIT_SSH_COMMAND=ssh -o IdentityAgent=none",
         ] {
             assert!(!stale(home.path(), text, expired));
         }

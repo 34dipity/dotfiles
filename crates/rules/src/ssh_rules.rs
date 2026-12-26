@@ -33,6 +33,26 @@ pub fn ssh_config_preserved(current: &str, rendered: &str) -> bool {
             .eq(lines(rendered).filter(host_line))
 }
 
+/// Select only live process identifiers for the Codex app server.
+#[must_use]
+pub fn app_server(line: &str) -> Option<u32> {
+    let mut words = line.split_ascii_whitespace();
+    let pid: u32 = words.next()?.parse().ok()?;
+    let name = words.next()?.rsplit('/').next()?;
+    (pid > 0 && name == "codex" && words.next()? == "app-server").then_some(pid)
+}
+
+/// An explicit IdentityAgent overrides the socket in the inherited environment.
+#[must_use]
+pub fn socket_target<'a>(inherited: Option<&'a str>, pinned: Option<&'a str>) -> Option<&'a str> {
+    let socket = match pinned {
+        Some("none") => return None,
+        None | Some("SSH_AUTH_SOCK" | "$SSH_AUTH_SOCK") => inherited,
+        other => other,
+    };
+    socket.filter(|value| !value.is_empty() && *value != "none")
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AgentCheck {
     Skip,
@@ -60,6 +80,31 @@ pub const fn agent_unreachable(code: Option<i32>) -> bool {
 #[cfg(kani)]
 mod proofs {
     use super::*;
+
+    #[kani::proof]
+    #[kani::unwind(64)]
+    fn only_codex_app_servers_are_examined() {
+        let codex = kani::any();
+        let server = kani::any();
+        let executable = if codex { "/bin/codex" } else { "/bin/other" };
+        let command = if server { "app-server" } else { "exec" };
+        let row = alloc::format!("12 {executable} {command}");
+        assert_eq!(app_server(&row), (codex && server).then_some(12));
+        kani::cover!(codex && server);
+        kani::cover!(!codex && server);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(32)]
+    fn a_pinned_socket_overrides_the_inherited_socket() {
+        let inherited = kani::any::<bool>().then_some("/inherited");
+        assert_eq!(socket_target(inherited, Some("none")), None);
+        assert_eq!(socket_target(inherited, Some("/pin")), Some("/pin"));
+        assert_eq!(socket_target(inherited, Some("SSH_AUTH_SOCK")), inherited);
+        assert_eq!(socket_target(inherited, None), inherited);
+        kani::cover!(inherited.is_some());
+        kani::cover!(inherited.is_none());
+    }
 
     #[kani::proof]
     fn a_timeout_or_unknown_socket_cannot_trigger_a_restart_warning() {
