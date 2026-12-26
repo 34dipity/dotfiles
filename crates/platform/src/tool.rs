@@ -244,10 +244,6 @@ impl Tool {
 
     /// The program name, or the absolute path where the provider installs it outside PATH.
     #[must_use]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the exhaustive registry names every executable without hiding variant coverage"
-    )]
     pub fn program(self) -> &'static str {
         match self {
             Self::Biome => "biome",
@@ -351,10 +347,6 @@ impl Tool {
     }
 
     #[must_use]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the exhaustive registry records every provider without hiding variant coverage"
-    )]
     pub fn provision(self) -> Provision {
         match self {
             Self::Biome => Provision::Pinned("biome"),
