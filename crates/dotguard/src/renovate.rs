@@ -17,7 +17,7 @@ use crate::locate;
 use crate::real_git;
 use crate::refusal::Refusal;
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
 
@@ -721,7 +721,7 @@ fn renovate_report(offered: Option<&str>) -> Result<Vec<u8>, String> {
         .and_then(|directory| {
             let file = directory.join("report.json");
             cfg.report_file = Some(file.clone());
-            let report = run_for_report(&cfg, &file);
+            let report = run_for_report(&mut cfg, &file);
             platform::cleanup::remove_dir_all(&directory);
             report
         });
@@ -730,11 +730,8 @@ fn renovate_report(offered: Option<&str>) -> Result<Vec<u8>, String> {
 }
 
 /// Run the container and return the report it wrote to `file`.
-fn run_for_report(cfg: &RunConfig, file: &Path) -> Result<Vec<u8>, String> {
-    let status = run_prepared(cfg, true)?;
-    if !status.success() {
-        return Err(format!("the Renovate container failed ({status})"));
-    }
+fn run_for_report(cfg: &mut RunConfig, file: &Path) -> Result<Vec<u8>, String> {
+    run_prepared(cfg, true)?;
     match std::fs::read(file) {
         Ok(report) if !report.is_empty() => Ok(report),
         _ => Err(
@@ -867,9 +864,26 @@ const PRIVATE_FOLDER: u32 = 0o700;
 
 /// The lookup cache under the user's cache folder, created private to the user.
 /// Renovate expires each registry response by its own lifetimes, so a reused response is one that Renovate itself would trust.
-fn lookup_cache(uid: u32, gid: u32) -> Option<PathBuf> {
+fn lookup_cache(source: &Path, uid: u32, gid: u32) -> Option<PathBuf> {
     let root = platform::home::cache_home(&platform::home::home()?).join(LOOKUP_CACHE);
+    let parent = root.ancestors().find(|path| path.exists())?;
+    let source = platform::paths::canonical(source).ok()?;
+    if platform::paths::canonical(parent).ok()?.starts_with(source) {
+        return None;
+    }
     lookup_cache_at(&root, uid, gid)
+}
+
+/// Renovate removes unreferenced files on exit, so its cache can serve only one container at a time.
+fn lease_cache(directory: &Path) -> Option<std::fs::File> {
+    let lease = std::fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(directory.with_extension("lock"))
+        .ok()?;
+    lease.try_lock().ok()?;
+    Some(lease)
 }
 
 fn lookup_cache_at(root: &Path, uid: u32, gid: u32) -> Option<PathBuf> {
@@ -1033,7 +1047,7 @@ fn prepare(offered: Option<&str>, passthrough: &[String]) -> Result<RunConfig, S
             .filter(|s| !s.is_empty())
             .or_else(doppler_token),
         passthrough: passthrough.to_vec(),
-        cache: lookup_cache(uid, gid),
+        cache: lookup_cache(Path::new(&root), uid, gid),
     })
 }
 
@@ -1162,8 +1176,8 @@ fn uid_gid() -> (u32, u32) {
 }
 
 pub fn run_local(passthrough: &[String]) -> i32 {
-    let run = prepare(None, passthrough).and_then(|cfg| {
-        let status = run_prepared(&cfg, false);
+    let run = prepare(None, passthrough).and_then(|mut cfg| {
+        let status = run_prepared(&mut cfg, false);
         platform::cleanup::remove_dir_all(&cfg.snapshot);
         status
     });
@@ -1176,22 +1190,95 @@ pub fn run_local(passthrough: &[String]) -> i32 {
     }
 }
 
-/// Spawn docker per the plan.
-fn run_prepared(cfg: &RunConfig, quiet_stdout: bool) -> Result<ExitStatus, String> {
+/// Read only the error messages and system error codes from Renovate's JSON logs.
+fn logged_errors(output: impl Read, token: Option<&str>) -> std::io::Result<String> {
+    const RECORD_BYTES: u64 = 64 * 1024;
+    const MESSAGE_CHARS: usize = 240;
+    const ERROR_COUNT: usize = 4;
+    const ERROR: u64 = 50;
+    const FATAL: u64 = 60;
+    const CODE_BYTES: usize = 32;
+    let mut output = BufReader::new(output);
+    let mut errors = Vec::new();
+    let mut line = Vec::new();
+    while !output.fill_buf()?.is_empty() {
+        line.clear();
+        output
+            .by_ref()
+            .take(RECORD_BYTES)
+            .read_until(b'\n', &mut line)?;
+        if !line.ends_with(b"\n") && !output.fill_buf()?.is_empty() {
+            output.skip_until(b'\n')?;
+            continue;
+        }
+        let Ok(record) = serde_json::from_slice::<serde_json::Value>(&line) else {
+            continue;
+        };
+        if errors.len() == ERROR_COUNT || !matches!(record["level"].as_u64(), Some(ERROR | FATAL)) {
+            continue;
+        }
+        let Some(message) = record["msg"].as_str() else {
+            continue;
+        };
+        let redacted = token.map(|value| message.replace(value, "[redacted]"));
+        let text = redacted.as_deref().unwrap_or(message);
+        let printable = text.replace(|c: char| c.is_control() || c.is_whitespace(), " ");
+        let mut message: String = printable.chars().take(MESSAGE_CHARS).collect();
+        if let Some(code) = record["err"]["code"].as_str()
+            && !code.is_empty()
+            && code.len() <= CODE_BYTES
+            && !token.is_some_and(|secret| code.contains(secret))
+            && code
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+        {
+            message.push_str(" (");
+            message.push_str(code);
+            message.push(')');
+        }
+        errors.push(message);
+    }
+    Ok(errors.join(", "))
+}
+
+/// A gate reads structured errors from stdout, while a manual run inherits both streams.
+fn run_prepared(cfg: &mut RunConfig, gate: bool) -> Result<ExitStatus, String> {
+    let lease = cfg.cache.as_deref().and_then(lease_cache);
+    if lease.is_none() {
+        cfg.cache = None;
+    }
     let (args, removed) = docker_plan(cfg);
     let mut cmd = locate::child("docker");
-    cmd.args(&args);
+    cmd.arg(&args[0]);
+    if gate {
+        cmd.args(["--env", "LOG_FORMAT=json"])
+            .stdout(Stdio::piped());
+    }
+    cmd.args(&args[1..]);
     for r in removed {
         cmd.env_remove(r);
     }
     if let Some(token) = &cfg.dedicated_token {
         cmd.env("GITHUB_COM_TOKEN", token);
     }
-    if quiet_stdout {
-        cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
+    let mut child = cmd
+        .spawn()
+        .map_err(|error| format!("the Renovate container could not start: {error}"))?;
+    let read = |pipe| logged_errors(pipe, cfg.dedicated_token.as_deref());
+    let logged = child.stdout.take().map(read);
+    let status = child
+        .wait()
+        .map_err(|error| format!("waiting for Renovate failed: {error}"))?;
+    if gate && !status.success() {
+        let cause = format!("the Renovate container failed ({status})");
+        if let Some(Ok(errors)) = logged
+            && !errors.is_empty()
+        {
+            return Err(format!("{cause}: {errors}"));
+        }
+        return Err(cause);
     }
-    cmd.status()
-        .map_err(|error| format!("the Renovate container could not start: {error}"))
+    Ok(status)
 }
 
 #[cfg(test)]
@@ -1201,6 +1288,13 @@ mod run_tests {
         lookup_cache_at,
     };
     use std::path::PathBuf;
+
+    #[test]
+    fn a_logged_error_does_not_expose_the_lookup_token() {
+        let log = br#"{"level":50,"msg":"Denied SAMPLE_KEY","err":{"code":"AUTH_SAMPLE_KEY"}}"#;
+        let errors = super::logged_errors(log.as_slice(), Some("SAMPLE_KEY")).unwrap();
+        assert_eq!(errors, "Denied [redacted]");
+    }
 
     #[test]
     fn the_doppler_scope_names_both_a_project_and_a_config() {
