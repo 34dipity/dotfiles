@@ -10189,7 +10189,10 @@ fn stack_push_keeps_a_commit_that_only_the_remote_holds() -> Result<()> {
     assert!(!output.status.success());
     assert_eq!(remote_head(scope, "topic"), foreign);
     let record = refusal(&output);
-    assert_eq!(record["next"], "git fetch origin topic");
+    let merge = format!("git switch --no-guess -- topic && git merge --no-edit {foreign}");
+    assert_eq!(record["next"], merge);
+    let object = scoped_git(&stack.checkout, scope, &["cat-file", "-t", &foreign]);
+    assert_eq!(object, "commit");
     let heads = format!("topic: {} here, {foreign} on the remote", stack.heads[2].1);
     assert_eq!(record["evidence"], serde_json::json!([heads]));
     Ok(())
@@ -10203,7 +10206,8 @@ fn stack_push_names_a_foreign_commit_before_a_lagging_member() -> Result<()> {
     let foreign = foreign_commit(scope, "topic");
     commit_on(&stack, "parent");
     let output = stack.push()?;
-    assert_eq!(refusal(&output)["next"], "git fetch origin topic");
+    let merge = format!("git switch --no-guess -- topic && git merge --no-edit {foreign}");
+    assert_eq!(refusal(&output)["next"], merge);
     assert_eq!(remote_head(scope, "topic"), foreign);
     Ok(())
 }
@@ -10214,9 +10218,15 @@ fn stack_push_publishes_a_merged_foreign_commit() -> Result<()> {
     let scope = stack.fixture.directory.path();
     let foreign = foreign_commit(scope, "topic");
     let remote = scope.join("origin.git");
-    let address = remote.to_str().context("remote path")?;
-    let merge = ["pull", "-q", "--no-rebase", "--no-edit", address, "topic"];
-    scoped_git(&stack.checkout, scope, &merge);
+    let refused = stack.push()?;
+    let merge = format!("git switch --no-guess -- topic && git merge --no-edit {foreign}");
+    assert_eq!(refusal(&refused)["next"], merge);
+    scoped_git(
+        &stack.checkout,
+        scope,
+        &["switch", "--no-guess", "--", "topic"],
+    );
+    scoped_git(&stack.checkout, scope, &["merge", "--no-edit", &foreign]);
     let output = stack.push()?;
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
@@ -10228,13 +10238,14 @@ fn stack_push_publishes_a_merged_foreign_commit() -> Result<()> {
 #[test]
 fn a_second_sync_names_every_unpublished_branch_and_fetches_the_foreign_commit() -> Result<()> {
     let stack = unpublished_restack()?;
-    foreign_commit(stack.fixture.directory.path(), "topic");
+    let foreign = foreign_commit(stack.fixture.directory.path(), "topic");
     let output = stack
         .fixture
         .stack_command(&stack.checkout, &stack.lease, &["sync"])?
         .output()?;
     let record = refusal(&output);
-    assert_eq!(record["next"], "git fetch origin topic");
+    let merge = format!("git switch --no-guess -- topic && git merge --no-edit {foreign}");
+    assert_eq!(record["next"], merge);
     let unpublished = record["evidence"].as_array().context("evidence")?;
     assert_eq!(unpublished.len(), stack.heads.len());
     Ok(())

@@ -13,7 +13,7 @@ use std::path::Path;
 
 const UNPUBLISHED: &str = "the remote lacks the local head of each listed stack branch; fix what refused the push, then publish the same heads";
 const UNSTACKED: &str = "each listed stack branch lacks commits of the branch below it; sync the stack, which restacks and publishes it";
-const FOREIGN: &str = "the remote holds commits that the local branch never held, and a push would drop them; fetch and merge them, then run pr-workflow stack push";
+const FOREIGN: &str = "a push would drop commits that the local branch never held. Merge the fetched commit into its branch, then run pr-workflow stack push";
 
 /// The stack of the checked-out branch from the bottom, as `gh-stack view --json` prints it.
 #[derive(Deserialize)]
@@ -49,6 +49,7 @@ fn unmerged_members(target: &Target) -> Result<Vec<Member>> {
 /// A branch that gh-stack pushes, compared with the head that the remote reports now.
 struct Branch {
     name: String,
+    advertised: Option<String>,
     /// Both heads, as a refusal shows them.
     heads: String,
     remote: Option<RemoteHead>,
@@ -124,7 +125,7 @@ fn expected_heads(references: &[String]) -> Result<BTreeMap<String, String>> {
         require_none(
             &differences,
             "origin's push destinations disagree on the listed branches; reconcile them before pushing",
-            &["git", "remote", "get-url", "--push", "--all", "origin"],
+            command(&["git", "remote", "get-url", "--push", "--all", "origin"]),
         )?;
     }
     Ok(heads)
@@ -144,6 +145,7 @@ fn pushed_branches(mut members: Vec<Member>) -> Result<Vec<Branch>> {
         let remote = remote_heads.get(reference).map(String::as_str);
         let shown = remote.unwrap_or("no commit");
         Ok(Branch {
+            advertised: remote.map(str::to_owned),
             heads: format!("{name}: {local} here, {shown} on the remote"),
             remote: remote
                 .map(|remote| shared(&root, reference, remote))
@@ -162,16 +164,16 @@ fn shared(root: &Path, local: &str, remote: &str) -> Result<RemoteHead> {
     })
 }
 
-fn require_none<S: AsRef<str>>(evidence: &[S], cause: &str, next: &[&str]) -> Result<()> {
+fn require_none<S: AsRef<str>>(evidence: &[S], cause: &str, next: String) -> Result<()> {
     require(evidence.is_empty(), || {
-        let refusal = Refusal::new("pr.stack-publication", cause, command(next));
+        let refusal = Refusal::new("pr.stack-publication", cause, next);
         let evidence = evidence.iter().map(S::as_ref);
         evidence.fold(refusal, Refusal::evidence)
     })
 }
 
 /// Refuses the pushed branches whose remote head `refused` selects.
-/// The next step fetches the commits that a push would drop, or repeats the push.
+/// The next step merges the first foreign commit into its branch or repeats the push.
 fn refuse(
     target: &Target,
     members: Vec<Member>,
@@ -179,15 +181,19 @@ fn refuse(
 ) -> Result<()> {
     let mut branches = pushed_branches(members)?;
     branches.retain(|branch| refused(branch.remote));
-    let mut foreign: Vec<_> = branches.iter().collect();
-    foreign.retain(|branch| drops_foreign_commits(branch.remote));
-    let names: Vec<_> = foreign.iter().map(|branch| branch.name.as_str()).collect();
-    let push = ["pr-workflow", "stack", "push", "--repo", &target.repo];
-    let fetch = [&["git", "fetch", "origin"], names.as_slice()].concat();
-    let (cause, next) = if names.is_empty() {
-        (UNPUBLISHED, push.as_slice())
+    let foreign = branches
+        .iter()
+        .find(|branch| drops_foreign_commits(branch.remote));
+    let (cause, next) = if let Some(branch) = foreign {
+        let head = branch
+            .advertised
+            .as_deref()
+            .context("missing remote commit")?;
+        let switch = command(&["git", "switch", "--no-guess", "--", &branch.name]);
+        (FOREIGN, format!("{switch} && git merge --no-edit {head}"))
     } else {
-        (FOREIGN, fetch.as_slice())
+        let push = ["pr-workflow", "stack", "push", "--repo", &target.repo];
+        (UNPUBLISHED, command(&push))
     };
     let heads = branches.iter().map(|branch| branch.heads.as_str());
     require_none(&heads.collect::<Vec<_>>(), cause, next)
@@ -211,7 +217,7 @@ pub(super) fn push(target: &Target) -> Result<()> {
     let unstacked: Vec<_> = members.iter().skip(1).filter_map(lagging).collect();
     refuse(target, members, drops_foreign_commits)?;
     let sync = ["pr-workflow", "stack", "sync", "--repo", &target.repo];
-    require_none(&unstacked, UNSTACKED, &sync)?;
+    require_none(&unstacked, UNSTACKED, command(&sync))?;
     let pushed = gh_stack(target, Some(&lease), &["push", "--remote", "origin"]);
     require_published(target)?;
     pushed
