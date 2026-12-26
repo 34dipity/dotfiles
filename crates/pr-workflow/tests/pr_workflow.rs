@@ -9456,6 +9456,13 @@ impl Fixture {
         let remote = scope.join("origin.git");
         let remote = remote.to_str().context("fixture remote path")?;
         scoped_git(scope, scope, &["init", "-q", "--bare", remote]);
+        let bare = scope.join("origin.git");
+        scoped_git(&bare, scope, &["config", "user.name", "Fixture"]);
+        scoped_git(
+            &bare,
+            scope,
+            &["config", "user.email", "fixture@example.com"],
+        );
         for arguments in [
             &["remote", "set-url", "--push", "origin", remote][..],
             &[
@@ -10261,7 +10268,14 @@ fn a_remote_branch_ahead_of_the_local_one_counts_as_published() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
     let scope = fixture.directory.path();
     let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
+    let remote = scope.join("origin.git");
+    scoped_git(&remote, scope, &["config", "user.useConfigOnly", "true"]);
+    let settings = scoped_git(&remote, scope, &["config", "--local", "--list"]);
+    assert!(settings.lines().any(|line| line == "user.name=Fixture"));
     let foreign = foreign_commit(scope, "topic");
+    let log = ["log", "-1", "--format=%an <%ae>", &foreign];
+    let author = scoped_git(&remote, scope, &log);
+    assert_eq!(author, "Fixture <fixture@example.com>");
     let output = fixture
         .stack_command(&checkout, &lease, &["sync"])?
         .output()?;
