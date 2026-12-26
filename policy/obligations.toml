@@ -243,6 +243,14 @@ verifier = "kani"
 source = "crates/rules/src/ssh_rules.rs"
 probes = '''
 #[kani::proof]
+fn reject_reporting_an_expired_probe() {
+    assert!(production::agent_check(Some(true), false) == production::AgentCheck::Report);
+}
+#[kani::proof]
+fn reject_treating_an_empty_agent_as_unreachable() {
+    assert!(production::agent_unreachable(Some(1)));
+}
+#[kani::proof]
 #[kani::unwind(128)]
 fn reject_dropping_an_ssh_host_directive() {
     assert!(production::ssh_config_preserved("Host local", production::SSH_INCLUDE));
