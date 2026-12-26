@@ -61,21 +61,21 @@ fn the_manifest_hides_removes_skips_and_needs_nothing_it_should_not() {
 fn a_planted_over_broad_ignore_names_the_entry_and_the_profile() {
     let data = data();
     let mut manifest = manifest(&data);
-    manifest.host_state.push(".config/herdr".to_owned());
+    manifest.host_state.push(".config/atuin".to_owned());
     let found = over_broad_ignores(&manifest);
     assert!(
         found.iter().any(|finding| finding
-            .starts_with("mac: the ignore entry .config/herdr hides .config/herdr/config.toml")),
+            .starts_with("mac: the ignore entry .config/atuin hides .config/atuin/config.toml")),
         "{found:?}"
     );
     let mut manifest = self::manifest(&data);
     manifest
         .retired
-        .insert(".config/herdr/config.toml".to_owned(), "desktop".to_owned());
+        .insert(".config/atuin/config.toml".to_owned(), "unix".to_owned());
     let found = removed_and_managed(&manifest);
     assert!(
         found.iter().any(|finding| finding
-            .starts_with("linux: the retired entry .config/herdr/config.toml removes")),
+            .starts_with("linux: the retired entry .config/atuin/config.toml removes")),
         "{found:?}"
     );
 }

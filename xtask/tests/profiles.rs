@@ -153,6 +153,56 @@ fn the_target_manifest_refuses_unknown_profiles_and_sets() {
 }
 
 #[test]
+fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for profile in Profile::ALL {
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        let files = [
+            (".config/ghostty/config", profile == Profile::Mac),
+            (".config/ghostty/custom", false),
+            (".local/bin/kitty-herdr", profile == Profile::Linux),
+            (".local/bin/kitty-nu", false),
+            (
+                ".config/herdr/config.toml",
+                matches!(profile, Profile::Mac | Profile::Linux),
+            ),
+            (".config/herdr/history", false),
+            (
+                "AppData/Roaming/herdr/config.toml",
+                profile == Profile::Windows,
+            ),
+        ];
+        for (path, _) in files {
+            let file = home.join(path);
+            fs::create_dir_all(file.parent().unwrap())?;
+            fs::write(file, "keep")?;
+        }
+        let config = scope.path().join("chezmoi.toml");
+        fs::write(
+            &config,
+            xtask::rehearsal::configuration(&root, profile, &home)?,
+        )?;
+        profiles::output(
+            virtual_chezmoi(&root, scope.path(), &config, profile, &home).args([
+                "apply",
+                "--force",
+                "--include=remove",
+            ]),
+            "remove retired desktop files",
+        )?;
+        for (path, retired) in files {
+            let file = home.join(path);
+            assert_eq!(file.exists(), !retired);
+            if !retired {
+                assert_eq!(fs::read_to_string(file)?, "keep");
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn a_manifest_target_without_a_source_is_found() {
     let data = serde_json::json!({
         "profiles": {"mac": ["mac"]},
