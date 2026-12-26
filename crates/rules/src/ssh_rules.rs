@@ -42,7 +42,7 @@ pub fn app_server(line: &str) -> Option<u32> {
     (pid > 0 && name == "codex" && words.next()? == "app-server").then_some(pid)
 }
 
-/// An explicit IdentityAgent overrides the socket in the inherited environment.
+/// An explicit `IdentityAgent` overrides the socket in the inherited environment.
 #[must_use]
 pub fn socket_target<'a>(inherited: Option<&'a str>, pinned: Option<&'a str>) -> Option<&'a str> {
     let socket = match pinned {
