@@ -212,7 +212,6 @@ pub struct Palette {
     pub bg: Option<Hex>,
     pub bg_dim: Option<Hex>,
     pub bg_highlight: Option<Hex>,
-    pub bg_panel: Option<Hex>,
     pub black: Option<Hex>,
     pub blue: Option<Hex>,
     pub blue1: Option<Hex>,
@@ -228,7 +227,6 @@ pub struct Palette {
     pub green: Option<Hex>,
     pub magenta: Option<Hex>,
     pub orange: Option<Hex>,
-    pub purple: Option<Hex>,
     pub red: Option<Hex>,
     pub selection: Option<Hex>,
     pub surface: Option<Hex>,
@@ -617,6 +615,10 @@ mod tests {
     #[test]
     fn the_palette_holds_only_its_named_lowercase_colors() {
         assert!(parse("shared.toml", "[palette]\nbg = \"#1a1b26\"\n").is_ok());
+        for name in ["bg_panel", "purple"] {
+            let unused = format!("[palette]\n{name} = \"#1a1b26\"\n");
+            assert!(parse("shared.toml", &unused).is_err());
+        }
         for refused in [
             "[palette]\nbg = \"#1A1B26\"\n",
             "[palette]\nbg = \"navy\"\n",
