@@ -1,4 +1,4 @@
-//! Whether a leased restack carries a branch's issue context to its rewritten head.
+//! Whether a leased restack carries a branch's issue context to its rewritten head, and whether the remote holds that head.
 
 /// How the restack moved a branch relative to the start commit that its issue context records.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -31,6 +31,23 @@ pub const fn carry(movement: Movement, was_current: bool, same_change: bool) -> 
     }
 }
 
+/// What the remote's head of a stack branch shares with the local branch.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub struct RemoteHead {
+    /// The remote's head contains the local head.
+    pub holds_local: bool,
+}
+
+/// Whether the remote lacks the local head, as it does after a refused push.
+#[must_use]
+pub const fn unpublished(remote: Option<RemoteHead>) -> bool {
+    match remote {
+        Some(head) => !head.holds_local,
+        None => true,
+    }
+}
+
 #[cfg(any(test, kani))]
 mod proofs {
     use super::*;
@@ -60,6 +77,13 @@ mod proofs {
         kani::cover!(decided == Carry::Left);
         kani::cover!(decided == Carry::Unchanged);
     }
+
+    pub fn spec_unpublished(remote: Option<RemoteHead>) {
+        assert_eq!(
+            unpublished(remote),
+            remote != Some(RemoteHead { holds_local: true })
+        );
+    }
 }
 
 #[cfg(test)]
@@ -76,6 +100,14 @@ mod tests {
             for [was_current, same_change] in crate::domain::flags() {
                 proofs::spec_carry(movement, was_current, same_change);
             }
+        }
+    }
+
+    #[test]
+    fn every_remote_head_meets_the_publication_specification() {
+        proofs::spec_unpublished(None);
+        for [holds_local] in crate::domain::flags() {
+            proofs::spec_unpublished(Some(RemoteHead { holds_local }));
         }
     }
 

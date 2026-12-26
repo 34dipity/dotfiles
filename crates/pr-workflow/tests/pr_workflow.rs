@@ -10032,6 +10032,35 @@ fn a_refused_push_fails_the_sync_and_names_each_unpublished_branch() -> Result<(
     Ok(())
 }
 
+/// Pushes a commit on top of the remote's `branch`, which no local branch ever holds, and returns it.
+fn push_foreign_commit(
+    checkout: &std::path::Path,
+    scope: &std::path::Path,
+    branch: &str,
+) -> String {
+    let base = remote_head(scope, branch);
+    let tree = format!("{base}^{{tree}}");
+    let commit = ["commit-tree", &tree, "-p", &base, "-m", "foreign"];
+    let commit = scoped_git(checkout, scope, &commit);
+    let update = format!("{commit}:refs/heads/{branch}");
+    scoped_git(checkout, scope, &["push", "-q", "origin", &update]);
+    commit
+}
+
+#[test]
+fn a_remote_branch_ahead_of_the_local_one_counts_as_published() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let scope = fixture.directory.path();
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
+    let foreign = push_foreign_commit(&checkout, scope, "topic");
+    let output = fixture
+        .stack_command(&checkout, &lease, &["sync"])?
+        .output()?;
+    assert!(output.status.success());
+    assert_eq!(remote_head(scope, "topic"), foreign);
+    Ok(())
+}
+
 #[test]
 fn stack_resolves_the_owner_installation_and_refuses_an_unexpected_version() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
