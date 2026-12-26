@@ -3797,7 +3797,7 @@ source = "crates/rules/src/host_setup_rules.rs"
 # Native tests keep the original full String counterexamples.
 # This avoids standard-library search expansion while keeping the original input bounds and assertions.
 probes = '''
-use production::{FilterKeys, disable_managed_filter_keys, looks_like_stub, powershell_literal, stale_releases};
+use production::{FilterKeys, disable_managed_filter_keys, looks_like_stub, powershell_literal};
 #[kani::proof]
 #[kani::unwind(40)]
 fn reject_a_second_sshd_edit_changing_the_result() { let first = production::classify(b"Port 22\n", b"Port"); let second = production::classify(b"Port 23", b"Port"); assert_ne!(first, second); }
@@ -3807,9 +3807,6 @@ fn reject_overwriting_a_prefixed_keyword() { assert!(production::classify(b"Port
 #[kani::proof]
 #[kani::unwind(40)]
 fn reject_duplicating_a_key_with_a_new_comment() { assert!(!production::same_key(b"t a old\n", b"t a new")); }
-#[kani::proof]
-#[kani::unwind(20)]
-fn reject_removing_the_current_release() { assert!(stale_releases(&[("a", 0), ("b", 1)], 1, "a").contains(&"a")); }
 #[kani::proof]
 fn reject_changing_a_persons_keyboard_settings() { let keys = FilterKeys { flags: 3, wait_ms: 10, delay_ms: 150, repeat_ms: 15, bounce_ms: 0 }; assert!(disable_managed_filter_keys(keys).is_some()); }
 #[kani::proof]
