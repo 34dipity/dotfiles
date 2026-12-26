@@ -152,7 +152,6 @@ tools = [
   "numbat",
   "nushell",
   "onefetch",
-  "opencode",
   "ov",
   "pastel",
   "presenterm",
