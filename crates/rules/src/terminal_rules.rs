@@ -67,3 +67,29 @@ fn the_first_available_program_wins() {
     assert_eq!(shell(primary, fallback) == Shell::Zsh, !primary && fallback);
     kani::cover!(selected.is_none());
 }
+
+#[cfg(test)]
+mod tests {
+    extern crate alloc;
+    use super::*;
+
+    #[test]
+    fn launches_prefer_installed_programs_and_preserve_arguments() {
+        for fallback in [false, true] {
+            assert_eq!(window(true, fallback), Some(Window::Kitty));
+            assert_eq!(shell(true, fallback), Shell::Nu);
+        }
+        assert_eq!(window(false, false), None);
+        assert_eq!(window(false, true), Some(Window::Gnome));
+        assert_eq!(shell(false, true), Shell::Zsh);
+        assert_eq!(shell(false, false), Shell::Bash);
+
+        let marker = alloc::string::String::from("--child");
+        let args = [marker, alloc::string::String::from("example")];
+        let (child, rest) = child_arguments(false, &args);
+        assert!(child);
+        assert_eq!(rest, ["example"]);
+        assert_eq!(child_arguments(true, &args), (true, args.as_slice()));
+        assert_eq!(child_arguments(false, rest), (false, rest));
+    }
+}
