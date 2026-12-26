@@ -10143,6 +10143,38 @@ fn foreign_commit(scope: &std::path::Path, branch: &str) -> String {
 }
 
 #[test]
+fn stack_push_checks_every_push_destination_before_changing_any_branch() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let scope = stack.fixture.directory.path();
+    scoped_git(
+        scope,
+        scope,
+        &["clone", "--bare", "-q", "origin.git", "mirror.git"],
+    );
+    let original = scope.join("origin.git");
+    let mirror = scope.join("mirror.git");
+    let topic = remote_head(scope, "topic");
+    let foreign = foreign_commit(scope, "topic");
+    let set_url = |path: &std::path::Path, add: bool| -> Result<()> {
+        let mut args = vec!["remote", "set-url", "--push"];
+        if add {
+            args.push("--add");
+        }
+        args.extend(["origin", path.to_str().context("fixture remote path")?]);
+        scoped_git(&stack.checkout, scope, &args);
+        Ok(())
+    };
+    set_url(&mirror, false)?;
+    set_url(&original, true)?;
+    let output = stack.push()?;
+    assert_eq!(scoped_git(&mirror, scope, &["rev-parse", "topic"]), topic);
+    assert_eq!(remote_head(scope, "topic"), foreign);
+    assert!(!output.status.success());
+    assert!(!stack.fixture.stack_log().contains("gh-stack push "));
+    Ok(())
+}
+
+#[test]
 fn stack_push_keeps_a_commit_that_only_the_remote_holds() -> Result<()> {
     let stack = unpublished_restack()?;
     let scope = stack.fixture.directory.path();

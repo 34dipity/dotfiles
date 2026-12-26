@@ -54,6 +54,47 @@ struct Branch {
     remote: Option<RemoteHead>,
 }
 
+/// Keep push URLs out of diagnostics because they can include credentials.
+fn listed_heads(url: &str, references: &[String]) -> Result<BTreeMap<String, String>> {
+    let output = super::Tool::Git
+        .command()
+        .args(["ls-remote", "--", url])
+        .args(references)
+        .output()
+        .context("list the stack branches on a push destination")?;
+    ensure!(
+        output.status.success(),
+        "git ls-remote failed for an origin push destination"
+    );
+    let listing = String::from_utf8(output.stdout).context("read remote branch names")?;
+    Ok(listing
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(commit, reference)| (reference.to_owned(), commit.to_owned()))
+        .collect())
+}
+
+/// gh-stack expects the same commit per branch at each push destination.
+fn expected_heads(references: &[String]) -> Result<BTreeMap<String, String>> {
+    let urls = git_output(&["remote", "get-url", "--push", "--all", "origin"])?;
+    let mut destinations = urls.lines();
+    let first = destinations.next().context("origin has no push URL")?;
+    let heads = listed_heads(first, references)?;
+    for url in destinations {
+        let other = listed_heads(url, references)?;
+        let differences: Vec<_> = references
+            .iter()
+            .filter(|name| heads.get(*name) != other.get(*name))
+            .collect();
+        require_none(
+            &differences,
+            "origin's push destinations disagree on the listed branches; reconcile them before pushing",
+            &["git", "remote", "get-url", "--push", "--all", "origin"],
+        )?;
+    }
+    Ok(heads)
+}
+
 /// Compares the members that gh-stack pushes, which leave out queued ones.
 fn pushed_branches(mut members: Vec<Member>) -> Result<Vec<Branch>> {
     let root = checkout(&std::env::current_dir()?)?;
@@ -62,18 +103,10 @@ fn pushed_branches(mut members: Vec<Member>) -> Result<Vec<Branch>> {
         .iter()
         .map(|member| format!("refs/heads/{}", member.name))
         .collect();
-    let remote = git_output(&["remote", "get-url", "--push", "origin"])?;
-    let mut arguments = vec!["ls-remote", remote.trim()];
-    arguments.extend(references.iter().map(String::as_str));
-    let listing = git_output(&arguments)?;
-    let remote_heads: BTreeMap<_, _> = listing
-        .lines()
-        .filter_map(|line| line.split_once('\t'))
-        .map(|(commit, reference)| (reference, commit))
-        .collect();
+    let remote_heads = expected_heads(&references)?;
     let compare = |(Member { name, .. }, reference): (Member, &String)| {
         let local = commit_of(reference)?;
-        let remote = remote_heads.get(reference.as_str()).copied();
+        let remote = remote_heads.get(reference).map(String::as_str);
         let shown = remote.unwrap_or("no commit");
         Ok(Branch {
             heads: format!("{name}: {local} here, {shown} on the remote"),
