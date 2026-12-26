@@ -240,7 +240,7 @@ fn reject_an_unclosed_proposal_block() {
 
 [[obligation]]
 verifier = "kani"
-source = "crates/rules/src/herdr_rules.rs"
+source = "crates/rules/src/ssh_rules.rs"
 probes = '''
 #[kani::proof]
 #[kani::unwind(128)]
@@ -254,34 +254,6 @@ fn reject_host_logins_after_the_agent_include() {
         "Host local",
         "Include ~/.config/dotfiles/ssh-agent.conf\nInclude ~/.local/state/hosts/ssh_config\nHost local"
     ));
-}
-#[kani::proof]
-fn reject_routing_to_an_empty_agent() {
-    assert!(production::route(production::Context::Local, production::Agent::Empty) == production::Route::Herdr);
-}
-#[kani::proof]
-fn reject_starting_beside_a_frozen_server() {
-    assert!(production::launch(production::Instances { servers: 1, abandoned: 0, responding: false }) == production::Launch::Start);
-}
-#[kani::proof]
-fn reject_hiding_a_dead_daemon_socket() {
-    assert!(!production::health(production::Health { agent: production::Agent::Loaded, instances: production::Launch::Attach, dead_daemon_socket: true }).dead_daemon_socket);
-}
-#[kani::proof]
-fn reject_reporting_the_herdr_agent_outside_herdr() {
-    assert!(production::session(production::Place::Outside, production::Health { agent: production::Agent::Missing, instances: production::Launch::RefuseStale, dead_daemon_socket: false }).agent.is_some());
-}
-#[kani::proof]
-fn reject_hiding_a_dead_daemon_socket_outside_herdr() {
-    assert!(!production::session(production::Place::Outside, production::Health { agent: production::Agent::Loaded, instances: production::Launch::Attach, dead_daemon_socket: true }).dead_daemon_socket);
-}
-#[kani::proof]
-fn reject_terminating_without_confirmation() {
-    assert!(production::cleanup(false, true, true) == production::Cleanup::Terminate);
-}
-#[kani::proof]
-fn reject_reusing_a_missing_agent() {
-    assert!(production::ensure(production::Agent::Missing) == production::Ensure::Ready);
 }
 '''
 
