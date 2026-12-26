@@ -298,7 +298,7 @@ impl SessionConfig {
             allow_regex: config::get(
                 &f,
                 "SESSION_REAPER_ALLOW_REGEX",
-                "^(tmux.*|screen.*|sshd|launchd|herdr|ssh-agent|gpg-agent|Code Helper.*|node|session-reaper)$",
+                "^(tmux.*|screen.*|sshd|launchd|ssh-agent|gpg-agent|Code Helper.*|node|session-reaper)$",
             ),
             user_path_prefixes: prefixes,
             notify: config::get(&f, "SESSION_REAPER_NOTIFY", "1") == "1",

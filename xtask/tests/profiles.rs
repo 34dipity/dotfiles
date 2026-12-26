@@ -628,6 +628,33 @@ fn rendered_table(
 }
 
 #[test]
+fn mac_session_cleanup_keeps_system_agents_exempt() -> anyhow::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let scope = tempfile::tempdir()?;
+    let home = scope.path().join("home");
+    fs::create_dir(&home)?;
+    let config = scope.path().join("chezmoi.toml");
+    fs::write(
+        &config,
+        xtask::rehearsal::configuration(&root, Profile::Mac, &home)?,
+    )?;
+    let output = profiles::output(
+        virtual_chezmoi(&root, scope.path(), &config, Profile::Mac, &home)
+            .arg("cat")
+            .arg(home.join(".config/session-reaper/config")),
+        "render session cleanup configuration",
+    )?;
+    let text = std::str::from_utf8(&output.stdout)?;
+    let pattern = text
+        .lines()
+        .find_map(|line| line.strip_prefix("SESSION_REAPER_ALLOW_REGEX="))
+        .unwrap();
+    assert!(pattern.contains("|ssh-agent|"));
+    assert!(!pattern.contains("|herdr|"));
+    Ok(())
+}
+
+#[test]
 fn the_mac_scan_policy_follows_the_configured_directories() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let select = |extra: serde_json::Value| {
