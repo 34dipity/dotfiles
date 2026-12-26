@@ -322,7 +322,7 @@ fn gnome(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
         runner,
         "org.cinnamon.desktop.default-applications.terminal",
         "exec",
-        "kitty-herdr",
+        "kitty-nu",
     )?;
     Ok(())
 }

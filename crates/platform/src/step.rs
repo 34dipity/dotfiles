@@ -227,7 +227,7 @@ impl Step {
             | Self::Haskell => &[Self::Tools],
             Self::Racket => &[Self::Desktop],
             Self::Guard => &[Self::Runtime],
-            Self::Adapters => &ALL_BUT_ADAPTERS,
+            Self::Adapters => Self::ALL.split_at(Self::ALL.len() - 1).0,
             Self::Mise
             | Self::Scoop
             | Self::Winget
@@ -355,16 +355,6 @@ impl Step {
         steps
     }
 }
-
-const ALL_BUT_ADAPTERS: [Step; 27] = {
-    let mut steps = [Step::Mise; 27];
-    let mut index = 0;
-    while index < 27 {
-        steps[index] = Step::ALL[index];
-        index += 1;
-    }
-    steps
-};
 
 /// A dependency that no run order of a family can honor.
 #[derive(Clone, Debug, PartialEq, Eq)]

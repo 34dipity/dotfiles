@@ -125,6 +125,54 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
 }
 
 #[test]
+fn desktop_profiles_select_available_launchers_and_editors() -> anyhow::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let data = profiles::source_data(&root)?;
+    assert_eq!(data["shell"]["editors"], serde_json::json!(["code --wait"]));
+    for (profile, target, expected) in [
+        (
+            Profile::Linux,
+            ".config/kitty/kitty.conf",
+            "shell ~/.local/bin/kitty-nu --child",
+        ),
+        (
+            Profile::Linux,
+            ".config/xdg-terminals.list",
+            "kitty-nu.desktop",
+        ),
+        (
+            Profile::Linux,
+            ".local/share/applications/kitty-nu.desktop",
+            "/.local/bin/kitty-nu",
+        ),
+        (
+            Profile::Windows,
+            "Documents/PowerShell/Microsoft.PowerShell_profile.ps1",
+            ".local\\bin",
+        ),
+    ] {
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        fs::create_dir(&home)?;
+        let config = scope.path().join("chezmoi.toml");
+        fs::write(
+            &config,
+            xtask::rehearsal::configuration(&root, profile, &home)?,
+        )?;
+        let output = profiles::output(
+            virtual_chezmoi(&root, scope.path(), &config, profile, &home)
+                .arg("cat")
+                .arg(home.join(target)),
+            "render the desktop entry point",
+        )?;
+        let text = std::str::from_utf8(&output.stdout)?;
+        assert!(text.contains(expected), "{target}");
+        assert!(!text.to_ascii_lowercase().contains("herdr"), "{target}");
+    }
+    Ok(())
+}
+
+#[test]
 fn the_target_manifest_refuses_unknown_profiles_and_sets() {
     let data = serde_json::json!({
         "profiles": {"mac": ["mac"], "all": ["mac", "linux", "windows", "wsl"], "typo": ["macos"]},
