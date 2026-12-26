@@ -10170,6 +10170,23 @@ fn stack_push_names_a_foreign_commit_before_a_lagging_member() -> Result<()> {
 }
 
 #[test]
+fn stack_push_publishes_a_merged_foreign_commit() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let scope = stack.fixture.directory.path();
+    let foreign = foreign_commit(scope, "topic");
+    let remote = scope.join("origin.git");
+    let address = remote.to_str().context("remote path")?;
+    let merge = ["pull", "-q", "--no-rebase", "--no-edit", address, "topic"];
+    scoped_git(&stack.checkout, scope, &merge);
+    let output = stack.push()?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    let merged = scoped_git(&remote, scope, &["rev-parse", "topic^2"]);
+    assert_eq!(merged, foreign);
+    Ok(())
+}
+
+#[test]
 fn a_second_sync_names_every_unpublished_branch_and_fetches_the_foreign_commit() -> Result<()> {
     let stack = unpublished_restack()?;
     foreign_commit(stack.fixture.directory.path(), "topic");
