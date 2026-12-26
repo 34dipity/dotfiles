@@ -721,7 +721,7 @@ fn renovate_report(offered: Option<&str>) -> Result<Vec<u8>, String> {
         .and_then(|directory| {
             let file = directory.join("report.json");
             cfg.report_file = Some(file.clone());
-            let report = run_for_report(&cfg, &file);
+            let report = run_for_report(&mut cfg, &file);
             platform::cleanup::remove_dir_all(&directory);
             report
         });
@@ -730,7 +730,7 @@ fn renovate_report(offered: Option<&str>) -> Result<Vec<u8>, String> {
 }
 
 /// Run the container and return the report it wrote to `file`.
-fn run_for_report(cfg: &RunConfig, file: &Path) -> Result<Vec<u8>, String> {
+fn run_for_report(cfg: &mut RunConfig, file: &Path) -> Result<Vec<u8>, String> {
     let status = run_prepared(cfg, true)?;
     if !status.success() {
         return Err(format!("the Renovate container failed ({status})"));
@@ -867,9 +867,26 @@ const PRIVATE_FOLDER: u32 = 0o700;
 
 /// The lookup cache under the user's cache folder, created private to the user.
 /// Renovate expires each registry response by its own lifetimes, so a reused response is one that Renovate itself would trust.
-fn lookup_cache(uid: u32, gid: u32) -> Option<PathBuf> {
+fn lookup_cache(source: &Path, uid: u32, gid: u32) -> Option<PathBuf> {
     let root = platform::home::cache_home(&platform::home::home()?).join(LOOKUP_CACHE);
+    let parent = root.ancestors().find(|path| path.exists())?;
+    let source = platform::paths::canonical(source).ok()?;
+    if platform::paths::canonical(parent).ok()?.starts_with(source) {
+        return None;
+    }
     lookup_cache_at(&root, uid, gid)
+}
+
+/// Renovate removes unreferenced files on exit, so its cache can serve only one container at a time.
+fn lease_cache(directory: &Path) -> Option<std::fs::File> {
+    let lease = std::fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(directory.with_extension("lock"))
+        .ok()?;
+    lease.try_lock().ok()?;
+    Some(lease)
 }
 
 fn lookup_cache_at(root: &Path, uid: u32, gid: u32) -> Option<PathBuf> {
@@ -1033,7 +1050,7 @@ fn prepare(offered: Option<&str>, passthrough: &[String]) -> Result<RunConfig, S
             .filter(|s| !s.is_empty())
             .or_else(doppler_token),
         passthrough: passthrough.to_vec(),
-        cache: lookup_cache(uid, gid),
+        cache: lookup_cache(Path::new(&root), uid, gid),
     })
 }
 
@@ -1162,8 +1179,8 @@ fn uid_gid() -> (u32, u32) {
 }
 
 pub fn run_local(passthrough: &[String]) -> i32 {
-    let run = prepare(None, passthrough).and_then(|cfg| {
-        let status = run_prepared(&cfg, false);
+    let run = prepare(None, passthrough).and_then(|mut cfg| {
+        let status = run_prepared(&mut cfg, false);
         platform::cleanup::remove_dir_all(&cfg.snapshot);
         status
     });
@@ -1177,7 +1194,11 @@ pub fn run_local(passthrough: &[String]) -> i32 {
 }
 
 /// Spawn docker per the plan.
-fn run_prepared(cfg: &RunConfig, quiet_stdout: bool) -> Result<ExitStatus, String> {
+fn run_prepared(cfg: &mut RunConfig, quiet_stdout: bool) -> Result<ExitStatus, String> {
+    let lease = cfg.cache.as_deref().and_then(lease_cache);
+    if lease.is_none() {
+        cfg.cache = None;
+    }
     let (args, removed) = docker_plan(cfg);
     let mut cmd = locate::child("docker");
     cmd.args(&args);

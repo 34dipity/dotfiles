@@ -80,6 +80,31 @@ fn main() {
 }
 
 fn docker(args: &[String]) {
+    if let Some(slot) = std::env::var_os("RENOVATE_FIXTURE_SLOT") {
+        let slot = Path::new(&slot);
+        let cache = args
+            .iter()
+            .find_map(|arg| arg.strip_suffix(":/cache:rw"))
+            .unwrap_or_default();
+        std::fs::write(slot, cache).unwrap();
+        if !slot.ends_with("again") {
+            let peer = slot.with_file_name(if slot.ends_with("first") {
+                "second"
+            } else {
+                "first"
+            });
+            std::fs::write(slot.with_extension("ready"), "").unwrap();
+            let start = std::time::Instant::now();
+            while !peer.with_extension("ready").exists() {
+                assert!(start.elapsed() < std::time::Duration::from_secs(15));
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            if !cache.is_empty() && std::fs::read_to_string(peer).unwrap() == cache {
+                eprintln!("two lookups mounted the same cache");
+                std::process::exit(1);
+            }
+        }
+    }
     if let Ok(expected) = std::env::var("RENOVATE_FIXTURE_EXPECT_GITHUB_TOKEN") {
         let actual = std::env::var("GITHUB_COM_TOKEN").ok();
         if expected.is_empty() {
