@@ -26,7 +26,7 @@ pub const CRATES: [&str; 9] = [
 const USER_ADDRESS_POLICY: &str = "home/dot_config/prose/styles/Dotfiles/UserAddress.yml";
 
 /// Files outside the crates' `src` directories that the compiler includes or that decide how the tools build.
-const SHARED: [&str; 63] = [
+const SHARED: [&str; 59] = [
     "home/dot_config/prose/house.toml",
     USER_ADDRESS_POLICY,
     ".cargo/config.toml",
@@ -38,7 +38,6 @@ const SHARED: [&str; 63] = [
     ".mise/locks/yamllint/1.38.0/uv.lock",
     "Cargo.lock",
     "Cargo.toml",
-    "bun.lock",
     "clippy.toml",
     "crates/dotfiles/assets/elevate.ps1",
     "crates/dotfiles/assets/psgallery.ps1",
@@ -72,16 +71,13 @@ const SHARED: [&str; 63] = [
     "home/.chezmoiignore",
     "home/dot_agents/skills/pull-request/assets/workflow-policy.json",
     "home/dot_config/dotfiles/bounded-tools.toml",
-    "home/dot_config/opencode/plugins/skill-ops.ts",
     "home/dot_config/mise/config.njutest.toml.tmpl",
     "lefthook.yml",
     "mise.lock",
     "mise.toml",
     "mise.njutest.toml",
-    "package.json",
     "policy/obligations.toml",
     "specs/lean/lean-toolchain",
-    "tsconfig.json",
     "xtask/proofs/Dockerfile",
     "xtask/schema/njutest/manifest.json",
     "xtask/schema/njutest/njutest-assurance-report-v1.json",

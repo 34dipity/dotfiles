@@ -50,9 +50,46 @@ pub struct Store {
     pub database: PathBuf,
     /// The cache, or `None` for chezmoi's default.
     pub cache: Option<PathBuf>,
+    last_written: std::collections::BTreeMap<String, String>,
 }
 
 impl Store {
+    /// Supply only hashes for former targets recorded at this destination.
+    fn load_retirements(
+        &mut self,
+        root: &Path,
+        config: &Path,
+        destination: &Path,
+        data: &Value,
+    ) -> Result<()> {
+        if !self.database.is_file() || !data["retired"].is_object() {
+            return Ok(());
+        }
+        let raw = output(
+            chezmoi_with(root, self, config, destination).args(["state", "data"]),
+            "read previously applied targets",
+        )?;
+        let buckets: Value = serde_json::from_slice(&raw.stdout)?;
+        for (path, entry) in buckets["entryState"].as_object().into_iter().flatten() {
+            let Ok(relative) = Path::new(path).strip_prefix(destination) else {
+                continue;
+            };
+            let Some(name) = relative.to_str() else {
+                continue;
+            };
+            let name = name.replace(std::path::MAIN_SEPARATOR, "/");
+            if data["retired"].get(&name).is_some()
+                && let Some(raw) = entry.as_str()
+                && let Ok(record) = serde_json::from_str::<Value>(raw)
+                && record["type"] == "file"
+                && let Some(hash) = record["contentsSHA256"].as_str()
+            {
+                self.last_written.insert(name, hash.to_owned());
+            }
+        }
+        Ok(())
+    }
+
     /// A database and a cache under `directory`, which keep a gate or a rehearsal apart from the host's own record.
     #[must_use]
     pub fn scoped(directory: &Path) -> Self {
@@ -60,6 +97,7 @@ impl Store {
             directory: directory.to_path_buf(),
             database: directory.join("state.boltdb"),
             cache: Some(directory.join("cache")),
+            last_written: std::collections::BTreeMap::new(),
         }
     }
 
@@ -77,6 +115,7 @@ impl Store {
             directory: directory.to_path_buf(),
             database: directory.join("chezmoistate.boltdb"),
             cache: None,
+            last_written: std::collections::BTreeMap::new(),
         })
     }
 }
@@ -95,6 +134,11 @@ pub fn chezmoi_with(root: &Path, store: &Store, config: &Path, destination: &Pat
         .arg(config)
         .arg("--destination")
         .arg(destination);
+    if !store.last_written.is_empty() {
+        command
+            .arg("--override-data")
+            .arg(json!({"lastWrittenHashes": store.last_written}).to_string());
+    }
     if let Some(cache) = &store.cache {
         command.arg("--cache").arg(cache);
     }
@@ -547,7 +591,7 @@ pub fn operate(
         config.is_absolute() && destination.is_absolute() && state.is_none_or(Path::is_absolute),
         "native paths must be explicit absolute paths"
     );
-    let store = match state {
+    let mut store = match state {
         Some(state) => Store::scoped(state),
         None => Store::beside(config)?,
     };
@@ -603,6 +647,7 @@ pub fn operate(
     } else {
         None
     };
+    store.load_retirements(root, config, destination, &data)?;
     if matches!(action, NativeAction::Apply) {
         let backup = backup.context("application requires an explicit fresh --backup directory")?;
         apply_live(root, scope.path(), config, destination, &store, backup)
@@ -662,7 +707,6 @@ fn apply_live(
     store: &Store,
     backup: &Path,
 ) -> Result<()> {
-    let execute = |name: &str| run_native(root, store, config, destination, name);
     outside_public(root, backup)?;
     preflight(root, scope, config, destination)?;
     let changed = uncommitted_host_edits(root, store, config, destination)?;
@@ -678,7 +722,7 @@ fn apply_live(
         Err(error) => return Err(error.into()),
     };
     let listed = output(
-        chezmoi(root, scope, config, destination).args([
+        chezmoi_with(root, store, config, destination).args([
             "managed",
             "--include",
             "files,symlinks,remove",
@@ -692,6 +736,12 @@ fn apply_live(
         .into_iter()
         .map(PathBuf::from)
         .collect();
+    let mut captured = store.clone();
+    captured
+        .last_written
+        .retain(|name, _| targets.iter().any(|path| path == Path::new(name)));
+    let store = &captured;
+    let execute = |name: &str| run_native(root, store, config, destination, name);
     let result = crate::transaction::apply(
         destination,
         backup,
@@ -830,6 +880,144 @@ fn release_at_least(found: &str, required: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_the_last_written_file_requires_retirement() -> anyhow::Result<()> {
+        use super::{NativeAction, chezmoi, operate, output};
+        use std::fs;
+
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        let config = scope.path().join("config.toml");
+        let source = scope.path().join("source");
+        let state = scope.path().join("state");
+        let old = source.join("dot_config/opencode");
+        let file = home.join(".config/opencode/opencode.json");
+        fs::create_dir_all(&old)?;
+        fs::create_dir_all(file.parent().unwrap())?;
+        fs::write(
+            &config,
+            "[data]\nprofile='mac'\n[data.profiles]\nevery=['mac']\n[data.retired]\n'.config/opencode/opencode.json'='every'\n",
+        )?;
+        fs::write(old.join("opencode.json"), "installed")?;
+        output(
+            chezmoi(&source, &state, &config, &home).args(["apply", "--force"]),
+            "install the previous file",
+        )?;
+        fs::remove_file(old.join("opencode.json"))?;
+        fs::remove_dir(old)?;
+        fs::remove_dir(source.join("dot_config"))?;
+        fs::copy(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../home/.chezmoiremove"),
+            source.join(".chezmoiremove"),
+        )?;
+        let verify = |state: &std::path::Path| {
+            operate(
+                &source,
+                NativeAction::Verify,
+                &config,
+                &home,
+                false,
+                Some(state),
+                None,
+            )
+        };
+        verify(&scope.path().join("fresh"))?;
+        assert!(verify(&state).is_err());
+        fs::write(&file, "edited")?;
+        verify(&state)?;
+        assert_eq!(fs::read_to_string(&file)?, "edited");
+        #[cfg(unix)]
+        {
+            let other = home.join("personal");
+            fs::write(&other, "installed")?;
+            fs::remove_file(&file)?;
+            std::os::unix::fs::symlink(&other, &file)?;
+            verify(&state)?;
+            assert!(file.is_symlink());
+            fs::remove_file(&file)?;
+        }
+        fs::write(&file, "installed")?;
+        let mut store = super::Store::scoped(&state);
+        let data = serde_json::json!({"retired": {".config/opencode/opencode.json": "every"}});
+        store.load_retirements(&source, &config, &home, &data)?;
+        let command = || super::chezmoi_with(&source, &store, &config, &home);
+        let listed = output(
+            command().args(["managed", "--include", "remove", "--nul-path-separator"]),
+            "list files for backup",
+        )?;
+        let paths = super::managed_paths(&listed.stdout)?;
+        assert_eq!(paths.len(), 1);
+        assert_eq!(home.join(paths.first().unwrap()), file);
+        output(
+            command().args(["apply", "--include", "remove", "--force"]),
+            "retire the file",
+        )?;
+        assert!(!file.exists());
+        verify(&state)?;
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rollback_keeps_a_retired_file_restored_after_the_backup() -> anyhow::Result<()> {
+        use super::{Store, apply_live, chezmoi, output};
+        use std::{fs, path::Path};
+
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        let source = scope.path().join("source");
+        let config = scope.path().join("config.toml");
+        let state = scope.path().join("state");
+        let backup = scope.path().join("backup");
+        let old = source.join("dot_config/opencode");
+        let directory = home.join(".config/opencode");
+        fs::create_dir_all(&old)?;
+        fs::create_dir_all(&directory)?;
+        fs::write(
+            &config,
+            "[data]\nprofile='mac'\n[data.profiles]\nevery=['mac']\n[data.retired]\n'.config/opencode/a'='every'\n'.config/opencode/b'='every'\n",
+        )?;
+        for name in ["a", "b"] {
+            fs::write(old.join(name), "installed")?;
+        }
+        output(
+            chezmoi(&source, &state, &config, &home).args(["apply", "--force"]),
+            "install both files",
+        )?;
+        fs::remove_dir_all(source.join("dot_config"))?;
+        fs::remove_file(directory.join("b"))?;
+        fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../home/.chezmoiremove"),
+            source.join(".chezmoiremove"),
+        )?;
+        fs::write(
+            source.join("run_after_restore.sh.tmpl"),
+            "#!/bin/sh\ncd {{ .chezmoi.destDir | quote }} || exit 1\ntest ! -f .config/opencode/a || exit 1\nprintf installed > .config/opencode/b\n",
+        )?;
+        fs::write(
+            source.join("counter.tmpl"),
+            r#"{{ $p := joinPath .chezmoi.destDir "counter" }}{{ if stat $p }}{{ include $p }}{{ end }}x"#,
+        )?;
+        let mut store = Store::scoped(&state);
+        let data = serde_json::json!({"retired": {".config/opencode/a": "every", ".config/opencode/b": "every"}});
+        store.load_retirements(&source, &config, &home, &data)?;
+        assert_eq!(store.last_written.len(), 2);
+        let error = apply_live(&source, scope.path(), &config, &home, &store, &backup).unwrap_err();
+        let report = format!("{error:#}");
+        assert!(
+            report.contains("targets still differing after apply"),
+            "{report}"
+        );
+        assert!(report.contains("managed files were restored"), "{report}");
+        assert_eq!(fs::read_to_string(directory.join("a"))?, "installed");
+        assert_eq!(
+            fs::read_to_string(directory.join("b")).ok().as_deref(),
+            Some("installed")
+        );
+        assert!(!home.join("counter").exists());
+        Ok(())
+    }
+
     #[test]
     fn an_older_chezmoi_than_the_source_pin_is_refused() {
         assert_eq!(

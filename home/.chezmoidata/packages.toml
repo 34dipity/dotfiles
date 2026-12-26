@@ -89,7 +89,6 @@ numbat = "numbat"
 nushell = "aqua:nushell/nushell"
 oha = "oha"
 onefetch = "aqua:o2sh/onefetch"
-opencode = "aqua:anomalyco/opencode"
 osv-scanner = "osv-scanner"
 ouch = "aqua:ouch-org/ouch"
 ov = "aqua:noborus/ov"
@@ -254,7 +253,6 @@ formulae = [
   "presenterm",
   "typst",
   "vhs",
-  "opencode",
   "chezmoi",
   "shellcheck",
   "taplo",
@@ -303,7 +301,6 @@ apps = [
   "just",
   "lazygit",
   "lefthook",
-  "opencode",
   "ripgrep",
   "rumdl",
   "shellcheck",

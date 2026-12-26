@@ -112,7 +112,6 @@ pub enum Tool {
     OnePassword,
     Op,
     Opam,
-    Opencode,
     Pwsh,
     Raco,
     Ruff,
@@ -151,7 +150,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Self; 102] = [
+    pub const ALL: [Self; 101] = [
         Self::Actionlint,
         Self::AnsibleGalaxy,
         Self::AnsiblePlaybook,
@@ -218,7 +217,6 @@ impl Tool {
         Self::OnePassword,
         Self::Op,
         Self::Opam,
-        Self::Opencode,
         Self::Pwsh,
         Self::Raco,
         Self::Ruff,
@@ -346,7 +344,6 @@ impl Tool {
             Self::Nohup => "nohup",
             Self::Ocomment => "ocomment",
             Self::Op => "op",
-            Self::Opencode => "opencode",
             Self::Starship => "starship",
             Self::Tailscale => "tailscale",
             Self::Television => "tv",
@@ -442,7 +439,6 @@ impl Tool {
             | Self::Just
             | Self::Lefthook
             | Self::Opam
-            | Self::Opencode
             | Self::Rustc
             | Self::Rustup
             | Self::Starship
@@ -664,6 +660,14 @@ fn owner_shared_tool(key: &str, program: &str, banner: &str) -> anyhow::Result<C
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retired_clients_are_absent_from_the_tool_registry() {
+        let programs = Tool::ALL.map(Tool::program);
+        assert!(programs.contains(&"claude"));
+        assert!(programs.contains(&"codex"));
+        assert!(!programs.contains(&"opencode"));
+    }
 
     #[test]
     fn optional_tool_selects_its_named_environment_from_any_directory() {

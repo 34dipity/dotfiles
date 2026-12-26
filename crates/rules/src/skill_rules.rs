@@ -131,7 +131,7 @@ pub fn immutable_identity_valid(length: usize, hexadecimal: bool) -> bool {
 pub enum InstallationStage {
     Policy,
     Runtime,
-    Adapter,
+    Complete,
 }
 
 #[must_use]
@@ -141,7 +141,7 @@ pub fn installation_stage(policy_applied: bool, runtime_installed: bool) -> Inst
     } else if !runtime_installed {
         InstallationStage::Runtime
     } else {
-        InstallationStage::Adapter
+        InstallationStage::Complete
     }
 }
 
@@ -297,7 +297,7 @@ mod proofs {
         let stage = installation_stage(first, second);
         assert_eq!(stage == InstallationStage::Policy, !first);
         assert_eq!(stage == InstallationStage::Runtime, first && !second);
-        assert_eq!(stage == InstallationStage::Adapter, first && second);
+        assert_eq!(stage == InstallationStage::Complete, first && second);
         let action = completion(first, second);
         assert_eq!(action == Completion::Allow, first);
         assert_eq!(action == Completion::RequestMaintenance, !first && !second);

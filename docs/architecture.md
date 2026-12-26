@@ -25,8 +25,10 @@ The `--remote` option also accepts an explicit GitHub owner/name.
    A target that a single profile receives holds its body there, and a small difference between profiles stays an inline condition.
    A target whose bodies differ more selects `home/.chezmoitemplates/native/<topic>/<profile>`, which can serve further profiles with the same body.
    `home/.chezmoitemplates/partials/` holds the shared partials, and the profile gate refuses any other file there, a duplicate native body, and an unused template.
-5. `targets.toml` and `retired.toml` in `home/.chezmoidata/` name, through the sets of `profiles.toml`, the profiles that receive each restricted target and that remove each retired one.
+5. `targets.toml` and `retired.toml` in `home/.chezmoidata/` name, through the sets of `profiles.toml`, the profiles that receive each restricted target and can remove each retired one.
    `home/.chezmoiignore` and `home/.chezmoiremove` render from them, and `just gen` writes [the target reference](reference/targets.md).
+   For [OpenCode files](adr/retire-opencode.md), the profile command supplies the last recorded hashes for the destination.
+   The removal template skips unrecorded files, edits, and links.
 6. `home/.chezmoiscripts/unix/` and `home/.chezmoiscripts/windows/` hold the setup launchers, which `just gen` writes from the steps in `crates/platform/src/step.rs`.
    Each step declares its profiles, the steps it relies on, when it reruns, and its inputs, and each launcher's name carries its position in the run order.
    The first launcher installs the pinned mise after it checks the release's SHA-256, and the second builds the runtime from the checkout with the toolchain mise pins.
@@ -147,7 +149,7 @@ Pre-push and PR readiness read this policy from the exact candidate commit, and 
 Local staged checks, required hosted checks, signing, issue authority, and the assessed review route remain active.
 
 Prose gates check persisted files, comments, Markdown, commit messages, issues, pull requests, and release notes.
-The adapters setup step and `just install-prose` remove retired Claude Code and Codex reply hooks and the OpenCode reply plugin.
+The adapters setup step and `just install-prose` remove retired Claude Code and Codex reply hooks.
 
 The Rust gate of `just check` also runs the obligation closure, which holds `policy/obligations.toml` to the source.
 The workflow gate refuses a pre-push configuration that adds a different validation environment or loses the ref-update input.

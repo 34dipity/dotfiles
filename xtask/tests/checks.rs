@@ -530,7 +530,6 @@ fn the_check_command_reports_multiple_selected_gate_failures_in_one_run() -> Res
             "Checking skills.catalog",
             "Checking skills.inventory",
             "Checking skills.validation",
-            "Checking skills.adapters",
         ]
     );
     // Each stage reports its elapsed time, so a slow gate shows in the output.
@@ -554,7 +553,6 @@ fn the_check_command_reports_multiple_selected_gate_failures_in_one_run() -> Res
         "prose.lint:",
         "prose.adr:",
         "skills.inventory:",
-        "skills.adapters:",
     ] {
         assert!(summary.contains(failure), "{stderr}");
     }

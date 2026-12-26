@@ -216,7 +216,7 @@ pub fn install(
     Ok(())
 }
 
-/// Applies the skill-ops policy with `apply`, installs the runtime, and then applies the `OpenCode` adapter.
+/// Applies the skill-ops policy with `apply` before installing the runtime.
 ///
 /// # Errors
 ///
@@ -244,9 +244,7 @@ pub fn deploy(
                 install(source, binary, user_directory, profile)?;
                 runtime_installed = true;
             }
-            InstallationStage::Adapter => {
-                return apply(&source.join("home/dot_config/opencode/plugins/skill-ops.ts"));
-            }
+            InstallationStage::Complete => return Ok(()),
         }
     }
 }

@@ -836,15 +836,8 @@ fn apply_and_install_cleanup_remove_existing_reply_checks() -> Result<()> {
         ]}, "theme": "auto"});
         fs::write(&path, serde_json::to_vec(&settings)?)?;
     }
-    let plugin = home.path().join(prose::REPLY_PLUGIN);
-    fs::create_dir_all(plugin.parent().expect("plugin parent"))?;
-    fs::write(&plugin, "retired reply plugin")?;
-    let other_plugin = plugin.with_file_name("other.ts");
-    fs::write(&other_plugin, "other plugin")?;
     for _ in 0..2 {
         prose::remove_reply_checks(home.path())?;
-        assert!(!plugin.try_exists()?);
-        assert_eq!(fs::read_to_string(&other_plugin)?, "other plugin");
         for relative in [".claude/settings.json", ".codex/hooks.json"] {
             assert_eq!(
                 skill_ops::read_json::<Value>(&home.path().join(relative))?,
@@ -864,15 +857,12 @@ fn apply_and_install_cleanup_remove_existing_reply_checks() -> Result<()> {
 }
 
 #[test]
-fn reply_cleanup_reports_a_plugin_that_cannot_be_removed() -> Result<()> {
+fn reply_cleanup_leaves_retired_plugin_paths_to_chezmoi() -> Result<()> {
     let home = tempfile::tempdir()?;
-    let plugin = home.path().join(prose::REPLY_PLUGIN);
+    let plugin = home.path().join(".config/opencode/plugins/prose.ts");
     fs::create_dir_all(&plugin)?;
-    let error = format!(
-        "{:#}",
-        prose::remove_reply_checks(home.path()).expect_err("a directory at the plugin path")
-    );
-    assert!(error.contains("remove the retired reply plugin"));
+    assert!(prose::remove_reply_checks(home.path()).is_ok());
+    assert!(plugin.is_dir());
     Ok(())
 }
 

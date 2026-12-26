@@ -39,7 +39,6 @@ switch = "5.5.0"
 bg = "#1a1b26"
 bg_dim = "#15161e"
 bg_highlight = "#292e42"
-bg_panel = "#1f2335"
 black = "#000000"
 blue = "#7aa2f7"
 blue1 = "#2ac3de"
@@ -56,7 +55,6 @@ fg_dim = "#a9b1d6"
 green = "#9ece6a"
 magenta = "#bb9af7"
 orange = "#ff9e64"
-purple = "#9d7cd8"
 red = "#f7768e"
 selection = "#33467c"
 surface = "#3b4261"
@@ -94,7 +92,7 @@ used = "the kitty inactive tab"
 [[contrast]]
 foreground = "comment"
 background = "bg"
-used = "comments, hints, and muted text in Nushell, starship, and opencode"
+used = "comments, hints, and muted text in Nushell and starship"
 
 [[contrast]]
 foreground = "blue"
@@ -120,11 +118,6 @@ used = "strings and the success prompt character"
 foreground = "magenta"
 background = "bg"
 used = "keywords and the Git branch"
-
-[[contrast]]
-foreground = "purple"
-background = "bg"
-used = "the opencode accent text"
 
 [[contrast]]
 foreground = "orange"
@@ -153,11 +146,6 @@ used = "the selected fzf line"
 
 [[contrast]]
 foreground = "fg"
-background = "bg_panel"
-used = "the opencode panels"
-
-[[contrast]]
-foreground = "fg"
 background = "selection"
 used = "selected text in kitty and Ghostty"
 
@@ -174,9 +162,9 @@ used = "the Nushell search result"
 [[contrast]]
 foreground = "fg"
 background = "diff_add"
-used = "added lines in delta and opencode"
+used = "added lines in delta"
 
 [[contrast]]
 foreground = "fg"
 background = "diff_del"
-used = "removed lines in delta and opencode"
+used = "removed lines in delta"

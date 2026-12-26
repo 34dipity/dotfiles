@@ -239,7 +239,6 @@ pub fn doctor(strict: bool) -> Result<()> {
             Tool::Herdr,
             Tool::Claude,
             Tool::Codex,
-            Tool::Opencode,
         ]
     } else {
         &[
@@ -310,7 +309,7 @@ fn windows_missing(native: &mut Real) -> Result<usize> {
             Tool::Herdr,
             &args(&["integration", "status"]),
         )?)?;
-        for name in ["claude", "codex", "opencode"] {
+        for name in ["claude", "codex"] {
             if !status
                 .lines()
                 .any(|line| line.starts_with(&format!("{name}: current ")))

@@ -445,7 +445,7 @@ pub fn manifest_findings(data: &Value) -> Vec<String> {
 /// Where the generated reference of profile-specific targets lives, relative to the checkout.
 pub const TARGETS_REFERENCE: &str = "docs/reference/targets.md";
 
-/// The reference page that lists which profiles receive each restricted target and which retired targets each profile removes.
+/// The reference page that lists which profiles receive each restricted target and which retired targets each profile can remove.
 #[must_use]
 pub fn targets_reference(data: &Value) -> String {
     let members = |set: &str| {
@@ -472,7 +472,7 @@ pub fn targets_reference(data: &Value) -> String {
     );
     rows(&mut text, "scripts");
     text.push_str(
-        "\n## Retired targets\n\nEach profile in the set removes the target when it applies.\n\n| Target | Set | Profiles |\n| --- | --- | --- |\n",
+        "\n## Retired targets\n\nThe set limits which profiles can remove each target.\nThe [removal rules](../../home/.chezmoiremove) can also require the file to match its last recorded contents.\n\n| Target | Set | Profiles |\n| --- | --- | --- |\n",
     );
     rows(&mut text, "retired");
     text

@@ -12,7 +12,7 @@ In 1Password, enable **Settings > Developer > Integrate with MCP clients**, appl
 Approve connections in the 1Password app when prompted.
 Credentials and approval state stay on the machine.
 
-Codex and OpenCode launch the resolved executable through `stdio`.
+Codex launches the resolved executable through `stdio`.
 Claude Code registers the [official 1Password plugin](https://github.com/1Password/1password-claude-plugin) and its marketplace through user settings.
 The settings merge preserves other plugins and preferences.
 The plugin includes the MCP configuration and a skill that describes how to manage Environments.

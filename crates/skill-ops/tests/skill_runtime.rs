@@ -802,72 +802,6 @@ fn a_reviewed_installed_catalog_passes_the_gate_without_analysis_or_triage() -> 
     Ok(())
 }
 
-#[test]
-fn opencode_adapter_records_a_native_sdk_read_without_retaining_private_payloads() -> Result<()> {
-    let fixture = fixture()?;
-    let root = fixture.path();
-    let executable = Path::new(env!("CARGO_BIN_EXE_skill-ops"));
-    let runtime = success(
-        platform::process::command("bun")
-            .args(["-e", "console.log(process.execPath)"])
-            .output()?,
-    )?;
-    let runtime = String::from_utf8(runtime.stdout)?;
-    let runtime = Path::new(runtime.trim());
-    assert!(runtime.is_absolute() && runtime.is_file());
-    let output = fixture_process::command(runtime, root)
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/opencode-adapter.ts"))
-        .arg(root)
-        .arg(executable)
-        .env("PATH", "")
-        .env("HOME", root)
-        .env("USERPROFILE", root)
-        .env("SKILL_OPS_TREE", root.join("tree"))
-        .env("SKILL_OPS_POLICY", root.join("policy.json"))
-        .env("SKILL_OPS_STATE", root.join("state"))
-        .env("SKILL_OPS_APPROVED", root.join("approved.json"))
-        .output()?;
-    success(output)?;
-    let observations = ops::recorded(&root.join("state"))?;
-    assert_eq!(observations.len(), 1);
-    assert_eq!(observations[0].client, "opencode");
-    assert_eq!(observations[0].skill, "alpha");
-    assert_eq!(observations[0].signal, ops::Signal::FileRead);
-    let stored = serde_json::to_string(&observations)?;
-    assert!(!stored.contains("private-fixture-session"));
-    assert!(!stored.contains("private-fixture-call"));
-    Ok(())
-}
-
-#[test]
-fn opencode_default_off_and_cached_callbacks_never_spawn_without_current_consent() -> Result<()> {
-    let fixture = fixture()?;
-    let root = fixture.path();
-    let runtime = success(
-        platform::process::command("bun")
-            .args(["-e", "console.log(process.execPath)"])
-            .output()?,
-    )?;
-    let runtime = String::from_utf8(runtime.stdout)?;
-    let runtime = Path::new(runtime.trim());
-    assert!(runtime.is_absolute() && runtime.is_file());
-    success(
-        fixture_process::command(runtime, root)
-            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/opencode-mode.ts"))
-            .arg(root)
-            .env("HOME", root)
-            .env("USERPROFILE", root)
-            .env("PATH", "")
-            .output()?,
-    )?;
-    assert_eq!(
-        ops::recorded(&root.join("state"))?,
-        [] as [ops::Observation; 0]
-    );
-    assert!(!root.join("state").exists());
-    Ok(())
-}
-
 /// A source checkout and a native user tree that both hold the fixture skills, with the policy and a decision record for each skill.
 fn native_source(fixture: &Path) -> Result<(PathBuf, PathBuf, ops::Catalog)> {
     let source = fixture.join("source");
@@ -953,6 +887,23 @@ fn native(
 }
 
 #[test]
+fn native_installation_applies_only_the_observer_policy() -> Result<()> {
+    let fixture = fixture()?;
+    let (source, user, _) = native_source(fixture.path())?;
+    let binary = Path::new(env!("CARGO_BIN_EXE_skill-ops"));
+    let mut files = Vec::new();
+    deploy(&source, binary, &user, Profile::Windows, |path| {
+        files.push(path.to_path_buf());
+        Ok(())
+    })?;
+    assert_eq!(
+        files,
+        [source.join("home/dot_config/skill-ops/policy.json")]
+    );
+    Ok(())
+}
+
+#[test]
 fn native_installation_retries_after_the_persistent_state_lock_releases() -> Result<()> {
     if chezmoi_state_holder::block_if_requested()?
         || incident_fixture::run(chezmoi_state_holder::TEST)?
@@ -965,9 +916,6 @@ fn native_installation_retries_after_the_persistent_state_lock_releases() -> Res
     let bytes = fs::read_to_string(&policy)?;
     fs::write(&policy, format!("{bytes}\n\n"))?;
     fs::write(source.join(".chezmoiroot"), "home\n")?;
-    let adapter_path = source.join("home/dot_config/opencode/plugins/skill-ops.ts");
-    fs::create_dir_all(adapter_path.parent().context("the adapter has a parent")?)?;
-    fs::write(&adapter_path, "owned fixture adapter")?;
     chezmoi_state_holder::write_script(&source.join("home"))?;
     fs::write(
         fixture.path().join("chezmoi.toml"),
@@ -994,7 +942,6 @@ fn native_installation_retries_after_the_persistent_state_lock_releases() -> Res
     let installed = user
         .join(".local/bin")
         .join(format!("skill-ops{}", std::env::consts::EXE_SUFFIX));
-    let adapter = user.join(".config/opencode/plugins/skill-ops.ts");
     let policy_path = source.join("home/dot_config/skill-ops/policy.json");
     let mut applied = Vec::new();
     let mut apply = |path: &Path| -> Result<()> {
@@ -1026,7 +973,7 @@ fn native_installation_retries_after_the_persistent_state_lock_releases() -> Res
         detail.contains("timeout obtaining persistent state lock"),
         "{detail}"
     );
-    assert!(!installed.exists() && !adapter.exists());
+    assert!(!installed.exists());
     assert_eq!(fs::read_to_string(&policy)?, format!("{bytes}\n\n"));
     platform::report(&failure);
     let state = std::env::var_os("SKILL_OPS_STATE").context("the child owns its incident state")?;
@@ -1036,9 +983,8 @@ fn native_installation_retries_after_the_persistent_state_lock_releases() -> Res
     success(holder.release()?)?;
     deploy(&source, binary, &user, Profile::Windows, &mut apply)?;
     assert_eq!(fs::read(&policy)?, fs::read(&policy_path)?);
-    assert_eq!(applied, [policy_path.clone(), policy_path, adapter_path]);
+    assert_eq!(applied, [policy_path.clone(), policy_path]);
     assert!(installed.is_file());
-    assert_eq!(fs::read_to_string(adapter)?, "owned fixture adapter");
     assert_eq!(ops::incidents(Path::new(&state))?, incidents);
     Ok(())
 }
@@ -1097,29 +1043,20 @@ fn native_installation_preserves_settings_and_history_across_reinstall() -> Resu
     let installed = user
         .join(".local/bin")
         .join(format!("skill-ops{}", std::env::consts::EXE_SUFFIX));
-    let adapter = user.join(".config/opencode/plugins/skill-ops.ts");
     let policy_path = source.join("home/dot_config/skill-ops/policy.json");
-    let adapter_path = source.join("home/dot_config/opencode/plugins/skill-ops.ts");
-    fs::create_dir_all(adapter_path.parent().expect("adapter directory"))?;
-    fs::write(&adapter_path, "native fixture adapter")?;
     let mut applied = Vec::new();
     let mut apply = |path: &Path| -> Result<()> {
         applied.push(path.to_path_buf());
-        let destination = if path == policy_path {
-            user.join(".config/skill-ops/policy.json")
-        } else {
-            assert_eq!(path, adapter_path);
-            assert!(installed.is_file());
-            adapter.clone()
-        };
+        assert_eq!(path, policy_path);
+        let destination = user.join(".config/skill-ops/policy.json");
         fs::create_dir_all(destination.parent().expect("native parent"))?;
         fs::copy(path, destination)?;
         Ok(())
     };
     refuse_native_catalog_edit(&source, binary, &user, &mut apply)?;
-    assert!(!adapter.exists() && !installed.exists());
+    assert!(!installed.exists());
     deploy(&source, binary, &user, Profile::Windows, &mut apply)?;
-    assert_eq!(applied, [policy_path.clone(), policy_path, adapter_path]);
+    assert_eq!(applied, [policy_path.clone(), policy_path]);
     let manifest: ops::Approved = ops::read_json(&user.join(".config/skill-ops/approved.json"))?;
     assert_eq!(
         manifest.reviewed,
@@ -1146,7 +1083,6 @@ fn native_installation_preserves_settings_and_history_across_reinstall() -> Resu
     let listed = String::from_utf8(analysis.stdout)?;
     assert!(listed.contains("Needs triage: catalog:beta:"), "{listed}");
     assert!(!listed.contains("Needs triage: catalog:alpha:"), "{listed}");
-    assert_eq!(fs::read_to_string(&adapter)?, "native fixture adapter");
     let first: Value = ops::read_json(&user.join(".codex/hooks.json"))?;
     assert_eq!(first["model"], existing["model"]);
     assert_eq!(
