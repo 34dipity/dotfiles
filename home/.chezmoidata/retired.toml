@@ -37,6 +37,7 @@
 ".config/sketchybar" = "mac"
 ".config/systemd/user/docker-prune.service" = "linux"
 ".config/systemd/user/docker-prune.timer" = "linux"
+".config/systemd/user/herdr-agent.service" = "linux"
 ".config/systemd/user/mise-upgrade.service" = "systemd"
 ".config/systemd/user/mise-upgrade.timer" = "systemd"
 ".config/wezterm" = "windows"
@@ -54,4 +55,5 @@
 "Documents/PowerShell/modules/10-tools.ps1" = "windows"
 "Documents/PowerShell/modules/20-herdr.ps1" = "windows"
 "Documents/PowerShell/modules/99-prompt.ps1" = "windows"
+"Library/LaunchAgents/dev.dotfiles.herdr-agent.plist" = "mac"
 "Library/LaunchAgents/dev.dotfiles.mise-upgrade.plist" = "mac"
