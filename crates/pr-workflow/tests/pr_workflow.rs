@@ -9974,17 +9974,17 @@ impl Restacked {
 }
 
 fn unpublished_restack() -> Result<Restacked> {
-    restacked("sync", true)
+    restacked(&["sync"], true)
 }
 
-/// Runs `stack <action>` over rebased branches, while a pre-push hook refuses every push if `refused` holds.
-fn restacked(action: &str, refused: bool) -> Result<Restacked> {
+/// Runs the stack command over rebased branches, while a pre-push hook refuses every push if `refused` holds.
+fn restacked(arguments: &[&str], refused: bool) -> Result<Restacked> {
     let fixture = Fixture::new(BODY)?;
     let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
     let heads = rebased_heads(&checkout, fixture.directory.path())?;
     let hook = refused.then(|| refuse_pushes(&checkout)).transpose()?;
     let output = fixture
-        .stack_command(&checkout, &lease, &[action])?
+        .stack_command(&checkout, &lease, arguments)?
         .env("GH_STACK_FIXTURE_REWRITE", rewrites(&heads))
         .output()?;
     hook.map(fs::remove_file).transpose()?;
@@ -10024,11 +10024,28 @@ fn stack_push_publishes_a_finished_restack_under_the_lease() -> Result<()> {
 /// gh-stack's `rebase` pushes nothing, and its next `sync` finds nothing to rebase and pushes without a lease.
 #[test]
 fn a_stack_rebase_publishes_its_restack() -> Result<()> {
-    let stack = restacked("rebase", false)?;
-    for (branch, head) in &stack.heads {
-        assert_eq!(remote_head(stack.fixture.directory.path(), branch), *head);
+    for arguments in [&["rebase"][..], &["rebase", "--continue"]] {
+        let stack = restacked(arguments, false)?;
+        for (branch, head) in &stack.heads {
+            assert_eq!(remote_head(stack.fixture.directory.path(), branch), *head);
+        }
+        assert!(stack.output.status.success());
     }
-    assert!(stack.output.status.success());
+    Ok(())
+}
+
+#[test]
+fn an_aborted_rebase_publishes_nothing() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
+    let output = fixture
+        .stack_command(&checkout, &lease, &["rebase", "--abort"])?
+        .output()?;
+    assert!(output.status.success());
+    assert_eq!(
+        fixture.stack_log(),
+        "gh-stack rebase --abort repo=34dipity/project leased=true notifier=1\n"
+    );
     Ok(())
 }
 
@@ -10136,6 +10153,43 @@ fn stack_push_keeps_a_commit_that_only_the_remote_holds() -> Result<()> {
     assert_eq!(record["next"], "git fetch origin topic");
     let heads = format!("topic: {} here, {foreign} on the remote", stack.heads[2].1);
     assert_eq!(record["evidence"], serde_json::json!([heads]));
+    Ok(())
+}
+
+#[test]
+fn a_second_sync_names_every_unpublished_branch_and_fetches_the_foreign_commit() -> Result<()> {
+    let stack = unpublished_restack()?;
+    foreign_commit(stack.fixture.directory.path(), "topic");
+    let output = stack
+        .fixture
+        .stack_command(&stack.checkout, &stack.lease, &["sync"])?
+        .output()?;
+    let record = refusal(&output);
+    assert_eq!(record["next"], "git fetch origin topic");
+    let unpublished = record["evidence"].as_array().context("evidence")?;
+    assert_eq!(unpublished.len(), stack.heads.len());
+    Ok(())
+}
+
+#[test]
+fn stack_push_leaves_out_merged_and_queued_members() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let scope = stack.fixture.directory.path();
+    let left_out = ["parent", "prior-topic"].map(|branch| (branch, remote_head(scope, branch)));
+    let output = stack
+        .fixture
+        .stack_command(&stack.checkout, &stack.lease, &["push"])?
+        .env(
+            "GH_STACK_FIXTURE_MEMBERS",
+            "parent=merged\nprior-topic=queued\ntopic",
+        )
+        .output()?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(remote_head(scope, "topic"), stack.heads[2].1);
+    for (branch, head) in left_out {
+        assert_eq!(remote_head(scope, branch), head);
+    }
     Ok(())
 }
 
