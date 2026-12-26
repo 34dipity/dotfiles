@@ -18,7 +18,7 @@ SESSION_REAPER_GRACE_SECONDS=1800
 SESSION_REAPER_RUNNING_MIN_AGE=259200
 
 # Anchored ERE of process names that tier A never touches.
-SESSION_REAPER_ALLOW_REGEX=^(tmux.*|screen.*|sshd|launchd|herdr|ssh-agent|gpg-agent|Code Helper.*|Electron|node|session-reaper)$
+SESSION_REAPER_ALLOW_REGEX=^(tmux.*|screen.*|sshd|launchd|ssh-agent|gpg-agent|Code Helper.*|Electron|node|session-reaper)$
 
 # Tier B reports only executables under these prefixes.
 SESSION_REAPER_USER_PATH_REGEX="^(${HOME}|/opt/homebrew|/usr/local)/"
