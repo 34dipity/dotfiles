@@ -416,6 +416,28 @@ fn renovate_refusals_name_the_lookup_step_that_failed() {
 }
 
 #[test]
+fn a_failed_lookup_quotes_only_renovate_errors_and_their_codes() {
+    let (repository, base, offered) = renovate_fixture("renovate-log-errors");
+    let variables = renovate_variables(&repository);
+    let values: Vec<_> = variables
+        .iter()
+        .map(|(key, value)| (*key, value.as_str()))
+        .chain([("RENOVATE_FIXTURE_FAIL", "1")])
+        .collect();
+    let refused = repository.dotguard_with(
+        &["renovate-gate", "origin", RENOVATE_REMOTE],
+        &format!("refs/heads/main {offered} refs/heads/main {base}\n"),
+        &[],
+        &values,
+    );
+    let record = refusal(&refused);
+    assert!(record.cause.contains("unhandledRejection (ENOENT)"));
+    assert!(record.cause.contains("Lookup failed"));
+    assert!(!String::from_utf8_lossy(&refused.stderr).contains("private"));
+    assert!(!record.cause.contains('\n'));
+}
+
+#[test]
 fn renovate_names_a_failed_snapshot_in_the_gate_and_in_a_manual_run() {
     let (repository, base, _) = renovate_fixture("renovate-failed-snapshot");
     let absent = format!("100644,{ABSENT_BLOB},absent.txt");
@@ -439,6 +461,54 @@ fn renovate_names_a_failed_snapshot_in_the_gate_and_in_a_manual_run() {
     assert_eq!(manual.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&manual.stderr).contains(cause));
     assert!(!repository.scope.join("arguments").exists());
+}
+
+#[test]
+fn overlapping_renovate_gates_never_mount_the_same_cache() {
+    let (repository, base, offered) = renovate_fixture("renovate-cache-lease");
+    let input = format!("refs/heads/main {offered} refs/heads/main {base}\n");
+    let cache = repository.scope.join("cached");
+    let gate = |name: &str| {
+        let mut variables = renovate_variables(&repository);
+        let slot = repository.scope.join(name);
+        for (key, path) in &mut variables {
+            if matches!(
+                *key,
+                "RENOVATE_FIXTURE_ARGS" | "RENOVATE_FIXTURE_REPORT_MOUNTS"
+            ) {
+                *path = slot.with_extension(*key).to_string_lossy().into_owned();
+            }
+        }
+        variables.extend([
+            ("XDG_CACHE_HOME", cache.to_string_lossy().into_owned()),
+            ("LOCALAPPDATA", cache.to_string_lossy().into_owned()),
+            ("RENOVATE_FIXTURE_SLOT", slot.to_string_lossy().into_owned()),
+        ]);
+        let values: Vec<_> = variables
+            .iter()
+            .map(|(key, value)| (*key, value.as_str()))
+            .collect();
+        repository.dotguard_with(
+            &["renovate-gate", "origin", RENOVATE_REMOTE],
+            &input,
+            &[],
+            &values,
+        )
+    };
+    let (first, second) = std::thread::scope(|scope| {
+        let first = scope.spawn(|| gate("first"));
+        let second = gate("second");
+        (first.join().unwrap(), second)
+    });
+    for output in [first, second, gate("again")] {
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+    }
+    let mount = |name| std::fs::read_to_string(repository.scope.join(name)).unwrap();
+    let shared = mount("again");
+    assert_ne!(shared, "");
+    let mut mounts = [mount("first"), mount("second")];
+    mounts.sort();
+    assert_eq!(mounts, [String::new(), shared]);
 }
 
 #[test]
@@ -493,7 +563,10 @@ fn renovate_snapshot_isolates_hook_git_environment_and_preserves_the_source_repo
     let before_status = repository.git(&["--no-optional-locks", "status", "--porcelain"]);
     let before_worktree = std::fs::read(root.join("Cargo.toml")).unwrap();
     let mut variables = renovate_variables(&repository);
+    let cache = root.join("cache").to_string_lossy().into_owned();
     variables.extend([
+        ("XDG_CACHE_HOME", cache.clone()),
+        ("LOCALAPPDATA", cache),
         ("GIT_DIR", root.join(".git").to_string_lossy().into_owned()),
         ("GIT_WORK_TREE", root.to_string_lossy().into_owned()),
         (
@@ -517,6 +590,7 @@ fn renovate_snapshot_isolates_hook_git_environment_and_preserves_the_source_repo
         String::from_utf8_lossy(&output.stderr)
     );
     assert_eq!(repository.git(&["rev-parse", "HEAD"]), before_head);
+    assert!(!root.join("cache").exists());
     assert_eq!(
         std::fs::read(root.join(".git/index")).unwrap(),
         before_index
