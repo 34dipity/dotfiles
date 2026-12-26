@@ -147,7 +147,7 @@ Pre-push and PR readiness read this policy from the exact candidate commit, and 
 Local staged checks, required hosted checks, signing, issue authority, and the assessed review route remain active.
 
 Prose gates check persisted files, comments, Markdown, commit messages, issues, pull requests, and release notes.
-The adapters setup step and `just install-prose` remove retired Claude Code and Codex reply hooks and the OpenCode reply plugin.
+The adapters setup step and `just install-prose` remove retired Claude Code and Codex reply hooks.
 
 The Rust gate of `just check` also runs the obligation closure, which holds `policy/obligations.toml` to the source.
 The workflow gate refuses a pre-push configuration that adds a different validation environment or loses the ref-update input.

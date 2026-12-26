@@ -12,7 +12,6 @@ Each client's profile disables its own memory, and `just profiles` fails when a 
 | --- | --- | --- |
 | Claude Code | `home/dot_claude/modify_settings.json` | `autoMemoryEnabled = false` |
 | Codex | `home/dot_codex/modify_config.toml` | `[features]` `memories`, `external_agent_memory_import`, `chronicle` and `[memories]` `generate_memories`, `use_memories`, all `false` |
-| OpenCode | `home/dot_config/opencode/opencode.json.tmpl` | `permission.read` and `permission.edit` deny `.github/instructions/memory.instruction.md` at a project root and below any directory, and `permission.bash` denies every command naming `memory.instruction.md` |
 
 The Claude Code and Codex clients rewrite their files at run time, so their `modify_` templates set these keys over the existing file and keep every other key.
 The Windows Subsystem for Linux profile sets its whole Claude Code settings template the same way, and that template carries the same key.
