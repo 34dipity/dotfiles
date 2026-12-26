@@ -1,7 +1,6 @@
 # Agent instruction audit
 
 Every managed global `CLAUDE.md` and `AGENTS.md` renders the partials `home/.chezmoitemplates/partials/agent_policy`, `home/.chezmoitemplates/partials/prose_policy`, and `home/.chezmoitemplates/partials/remote_machines`, and nothing else.
-The OpenCode prompts under `home/dot_config/opencode/agents/` and `home/dot_config/opencode/commands/` add instructions when they run.
 This document classifies every line of those shared templates and prompts.
 A retained text line holds judgment no mechanism can enforce, or it stays until the named follow-up mechanizes it.
 Headings, template actions that render nothing, and front matter lines take the classes `Heading:`, `Directive:`, and `Setting:`.
@@ -25,7 +24,7 @@ A `Merged` row names a code span found in exactly one retained line.
 A `Contradicted` row names an existing skill or such a code span.
 
 The check audits Markdown in the Claude Code `rules`, `agents`, and `commands` directories like a partial.
-The Codex `prompts` directory and the OpenCode `agent`, `agents`, `command`, and `commands` directories get the same audit.
+The audit also covers the Codex `prompts` directory.
 
 ## Retained lines
 
@@ -419,44 +418,6 @@ The notes file stays machine-local, and the agent reads it when needed instead o
 Judgment: what counts as private depends on the destination.
 This repository's secret scan covers only its own publication snapshot.
 
-### `home/dot_config/opencode/commands/review.md`
-
-> ---
-
-Setting: delimits the front matter that OpenCode reads as the command's configuration.
-
-> description: >-
-
-Setting: opens the description of the command.
-
->   Review the current branch's diff from its base branch
-
-Setting: describes the command in the command list.
-
-> agent: reviewer
-
-Setting: runs the command with the read-only reviewer agent.
-
-> Review every change on the current branch.
-
-Judgment: reviewing a change requires reading it.
-
-> 1. Find the base branch with `git symbolic-ref --short refs/remotes/origin/HEAD`, falling back to `main`, then `master`.
-
-Judgment: a branch can target a base other than the default, which the agent notices from the history.
-
-> 2. Diff the whole branch: `git merge-base <base> HEAD`, then `git diff <merge-base>...HEAD`.
-
-Judgment: the review covers only what the agent has read.
-
-> 3. Apply your review rules: severity-tagged findings with `path:line` and concrete fixes, no style noise.
-
-Judgment: points at the reviewer agent's rules, each of which needs judgment.
-
-> 4. Order findings by severity, and end with a one-line verdict.
-
-Judgment: the verdict weighs the findings.
-
 ## Removed lines
 
 Each removed line names what holds it now:
@@ -520,12 +481,12 @@ The others have no scoped issue yet, and each gets its own issue under #42 befor
 
 Issue #44 adds one checker.
 The `pre-commit` and `commit-msg` gates, `pr-workflow check`, `create`, and `edit`, OComment, and the Claude Code `Stop` hook call it.
-Codex and OpenCode hooks call it too.
+Codex hooks call it too.
 It refuses outward-facing text in another language or with more than one sentence on a line.
 
 ### F2:
 
-The Claude Code shell on Windows and the Codex and OpenCode shells on every host resolve tools through `mise activate` or mise shims, so a pinned version applies without `mise x`.
+The Claude Code shell on Windows and the Codex shell on every host resolve tools through `mise activate` or mise shims, so a pinned version applies without `mise x`.
 
 ### F3:
 
