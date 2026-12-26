@@ -920,7 +920,35 @@ mod tests {
         assert!(verify(&state).is_err());
         fs::write(&file, "edited")?;
         verify(&state)?;
-        assert_eq!(fs::read_to_string(file)?, "edited");
+        assert_eq!(fs::read_to_string(&file)?, "edited");
+        #[cfg(unix)]
+        {
+            let other = home.join("personal");
+            fs::write(&other, "installed")?;
+            fs::remove_file(&file)?;
+            std::os::unix::fs::symlink(&other, &file)?;
+            verify(&state)?;
+            assert!(file.is_symlink());
+            fs::remove_file(&file)?;
+        }
+        fs::write(&file, "installed")?;
+        let mut store = super::Store::scoped(&state);
+        let data = serde_json::json!({"retired": {".config/opencode/opencode.json": "every"}});
+        store.load_retirements(&source, &config, &home, &data)?;
+        let command = || super::chezmoi_with(&source, &store, &config, &home);
+        let listed = output(
+            command().args(["managed", "--include", "remove", "--nul-path-separator"]),
+            "list files for backup",
+        )?;
+        let paths = super::managed_paths(&listed.stdout)?;
+        assert_eq!(paths.len(), 1);
+        assert_eq!(home.join(paths.first().unwrap()), file);
+        output(
+            command().args(["apply", "--include", "remove", "--force"]),
+            "retire the file",
+        )?;
+        assert!(!file.exists());
+        verify(&state)?;
         Ok(())
     }
 
