@@ -732,14 +732,6 @@ impl Session {
                 "{client}: observer and completion definitions registered; runtime trust and activation require native client verification"
             );
         }
-        ensure!(
-            fs::read_to_string(user_directory.join(".config/opencode/plugins/skill-ops.ts"))?
-                == include_str!("../../../home/dot_config/opencode/plugins/skill-ops.ts"),
-            "OpenCode observer definition has drifted"
-        );
-        println!(
-            "OpenCode: typed observer definition registered; runtime activation requires native client verification"
-        );
         Ok(())
     }
 }

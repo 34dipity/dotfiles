@@ -1082,7 +1082,7 @@ pub fn observations(
     owned_tree: &Path,
 ) -> Result<Vec<Observation>> {
     ensure!(
-        matches!(client, "codex" | "claude" | "opencode"),
+        matches!(client, "codex" | "claude"),
         "unknown observation client"
     );
     if input["hook_event_name"] != "PostToolUse"
