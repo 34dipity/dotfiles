@@ -713,7 +713,7 @@ fn display_new(c: &Update) -> String {
 /// `offered` names the first commit the push offers and binds the report to that content.
 /// `None` reads the index.
 fn renovate_report(offered: Option<&str>) -> Result<Vec<u8>, String> {
-    let mut cfg = prepare(offered, &[]).ok_or("the lookup could not be prepared")?;
+    let mut cfg = prepare(offered, &[])?;
     cfg.log_level =
         Some(std::env::var("RENOVATE_LOCAL_LOG_LEVEL").unwrap_or_else(|_| "warn".into()));
     let report = lookup_directory("renovate-gate")
@@ -731,8 +731,7 @@ fn renovate_report(offered: Option<&str>) -> Result<Vec<u8>, String> {
 
 /// Run the container and return the report it wrote to `file`.
 fn run_for_report(cfg: &RunConfig, file: &Path) -> Result<Vec<u8>, String> {
-    let status = run_prepared(cfg, true)
-        .map_err(|error| format!("the Renovate container could not start: {error}"))?;
+    let status = run_prepared(cfg, true)?;
     if !status.success() {
         return Err(format!("the Renovate container failed ({status})"));
     }
@@ -997,34 +996,31 @@ fn docker_plan(c: &RunConfig) -> (Vec<String>, Vec<&'static str>) {
     (args, removed)
 }
 
-/// Gather the config from the environment and build the snapshot.
+/// Gather the config from the environment and build the snapshot, or return the reason that prevents the run.
 /// `offered` names the commit the gate reads instead of the index, so the report describes exactly what the push would publish.
-fn prepare(offered: Option<&str>, passthrough: &[String]) -> Option<RunConfig> {
+fn prepare(offered: Option<&str>, passthrough: &[String]) -> Result<RunConfig, String> {
     if locate::which("docker").is_none() {
-        eprintln!("error: docker is required.");
-        return None;
+        return Err("docker is required".to_owned());
     }
-    let root = real_git::capture(&["rev-parse", "--show-toplevel"])?
-        .trim()
-        .to_owned();
-    if root.is_empty() {
-        eprintln!("error: run this inside a git repository.");
-        return None;
-    }
+    let root = real_git::capture(&["rev-parse", "--show-toplevel"])
+        .map(|root| root.trim().to_owned())
+        .filter(|root| !root.is_empty())
+        .ok_or("run this inside a git repository")?;
 
     let image = std::env::var("RENOVATE_IMAGE").unwrap_or_else(|_| DEFAULT_IMAGE.to_owned());
     if !image_is_pinned(&image) {
-        eprintln!(
-            "error: RENOVATE_IMAGE must use an exact renovate/renovate version and sha256 digest."
+        return Err(
+            "RENOVATE_IMAGE must use an exact renovate/renovate version and sha256 digest"
+                .to_owned(),
         );
-        return None;
     }
 
-    let snapshot = checkout_snapshot(&root, offered)?;
+    let snapshot = checkout_snapshot(&root, offered)
+        .ok_or("the source snapshot for the Renovate container could not be created")?;
 
     let config_present = snapshot.join("renovate.local.json5").is_file();
     let (uid, gid) = uid_gid();
-    Some(RunConfig {
+    Ok(RunConfig {
         image,
         snapshot,
         config_present,
@@ -1166,16 +1162,22 @@ fn uid_gid() -> (u32, u32) {
 }
 
 pub fn run_local(passthrough: &[String]) -> i32 {
-    let Some(cfg) = prepare(None, passthrough) else {
-        return 1;
-    };
-    let code = run_prepared(&cfg, false).map_or(1, |status| status.code().unwrap_or(1));
-    platform::cleanup::remove_dir_all(&cfg.snapshot);
-    code
+    let run = prepare(None, passthrough).and_then(|cfg| {
+        let status = run_prepared(&cfg, false);
+        platform::cleanup::remove_dir_all(&cfg.snapshot);
+        status
+    });
+    match run {
+        Ok(status) => status.code().unwrap_or(1),
+        Err(cause) => {
+            eprintln!("error: {cause}");
+            1
+        }
+    }
 }
 
 /// Spawn docker per the plan.
-fn run_prepared(cfg: &RunConfig, quiet_stdout: bool) -> std::io::Result<ExitStatus> {
+fn run_prepared(cfg: &RunConfig, quiet_stdout: bool) -> Result<ExitStatus, String> {
     let (args, removed) = docker_plan(cfg);
     let mut cmd = locate::child("docker");
     cmd.args(&args);
@@ -1189,6 +1191,7 @@ fn run_prepared(cfg: &RunConfig, quiet_stdout: bool) -> std::io::Result<ExitStat
         cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
     }
     cmd.status()
+        .map_err(|error| format!("the Renovate container could not start: {error}"))
 }
 
 #[cfg(test)]
