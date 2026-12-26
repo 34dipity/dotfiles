@@ -37,7 +37,7 @@ The server owns the API and writes its OpenAPI document, and a server check refu
 Generate the page's types from the document, and refuse drift by comparing a fresh generation with the committed file.
 Validate every response with a Zod schema that `satisfies` its generated type.
 Also require the parsed type and the generated type to fit each other and to list the same keys.
-A value the server adds or an optional field the schema omits then fails the type check.
+A value or a type the server adds, or an optional field the schema omits, then fails the type check.
 Read [the API contract](references/api-contract.md) for the pattern and the generator's TypeScript constraint.
 
 ## Input methods

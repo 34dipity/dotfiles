@@ -57,22 +57,34 @@ export const itemSchema = z.object({
 A schema whose enumeration lists fewer values than the server's passes, because a narrower union fits the wider one.
 A schema that omits an optional field passes too.
 [Zod's objects section](https://zod.dev/api#objects) says that `z.object` strips unrecognized keys from the parsed result, so that field disappears from every response.
-Require each object schema to match its generated type exactly, with a type that compiles only for `true`:
+Require each object schema to match its generated type exactly.
+Map over every name in the document, because a list written by hand misses a type that the server adds:
 
 ```ts
 /** True only when both types fit each other. */
 export type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 /** True only when both types fit each other and list the same keys. */
 export type Exact<A, B> = Same<A, B> extends true ? Same<keyof A, keyof B> : false;
-/** Compiles only for `true`, so a schema that drifts from the server fails the type check. */
-type Holds<T extends true> = T;
 
-export type Contracts = [Holds<Exact<z.infer<typeof itemSchema>, Schemas["Item"]>>];
+/** What each schema returns, where a name without an entry stays unknown. */
+interface Parsed extends Record<keyof Schemas, unknown> {
+  Item: z.infer<typeof itemSchema>;
+}
+
+/** The names of the server's types that differ from what their schemas return. */
+type Drift = {
+  [Name in keyof Schemas]: Exact<Parsed[Name], Schemas[Name]> extends true ? never : Name;
+}[keyof Schemas];
+type None<T extends never> = T;
+
+/** Compiles only without drift, and the error names each type that differs. */
+export type Contract = None<Drift>;
 ```
 
-Check each nested object schema the same way, because one key comparison covers one level.
-On 2026-12-14, a check with TypeScript 7.0.2 and Zod 4.6.7 confirmed each gap.
-`.optional()` failed `satisfies`, and `Exact` refused both an omitted optional field and a narrower enumeration.
+Give each nested object schema its own entry, because one key comparison covers one level.
+On 2026-12-14, a check with TypeScript 7.0.2 and Zod 4.6.7 confirmed that `satisfies` refuses `.optional()` and accepts both gaps.
+On 2026-12-26, a check with TypeScript 7.1.2 and Zod 4.6.7 accepted this contract.
+It refused an omitted optional field, a narrower enumeration, and a type without a schema.
 
 ## Alternatives
 
@@ -83,5 +95,6 @@ A schema library that generates its own types, such as Valibot, still needs the 
 
 Add a value to one server enumeration and regenerate the document.
 `generate:check` must fail on the stale types.
-After regeneration, the type check must fail at `Contracts`.
-Remove an optional field from one schema, and the type check must fail at `Contracts` too.
+After regeneration, the type check must fail at `Contract`.
+Remove an optional field from one schema, and the type check must fail at `Contract` too.
+Add a type to the document without a schema, and the type check must name it at `Contract`.
