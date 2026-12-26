@@ -1,5 +1,4 @@
 # Targets these dotfiles no longer manage, each mapped to the set in profiles.toml whose hosts may still hold it.
-# .chezmoiremove removes each one on every profile inside its set.
 
 [retired]
 ".config/aerospace" = "mac"

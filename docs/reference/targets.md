@@ -128,7 +128,8 @@ A target missing from the first table reaches every profile.
 
 ## Retired targets
 
-Each profile in the set removes the target when it applies.
+The set limits which profiles can remove each target.
+The [removal rules](../../home/.chezmoiremove) can also require the file to match its last recorded contents.
 
 | Target | Set | Profiles |
 | --- | --- | --- |
