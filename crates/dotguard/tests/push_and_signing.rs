@@ -3122,8 +3122,10 @@ fn verified_figure_retirement_requires_no_worktree_or_dependency_lookup() {
 fn only_the_leased_stack_tooling_pushes_a_rewrite() {
     let (repository, base) = published("stack-lease");
     let published = repository.commit("published", &[&base]);
+    repository.git(&["update-ref", "refs/heads/main", &published]);
     repository.git(&["update-ref", "refs/remotes/origin/main", &published]);
     let local = repository.commit("local", &[&base]);
+    repository.git(&["update-ref", "refs/heads/main", &local]);
     let rewrite = format!("refs/heads/main {local} refs/heads/main {published}\n");
     let token = [("DOTGUARD_STACK", "token")];
     let unleased = repository.dotguard_with(&["pre-push", "origin"], &rewrite, &[], &token);
@@ -3135,6 +3137,12 @@ fn only_the_leased_stack_tooling_pushes_a_rewrite() {
         "{}",
         String::from_utf8_lossy(&leased.stderr)
     );
+    let foreign = repository.commit("concurrent", &[&published]);
+    repository.git(&["update-ref", "refs/remotes/origin/main", &foreign]);
+    let raced = format!("refs/heads/main {local} refs/heads/main {foreign}\n");
+    let refused = repository.dotguard_with(&["pre-push", "origin"], &raced, &[], &token);
+    assert!(!refused.status.success());
+    assert_eq!(refusal(&refused).rule, "push.history");
     let deletion = format!("(delete) {ZERO} refs/heads/topic {base}\n");
     let deleted = repository.dotguard_with(&["pre-push", "origin"], &deletion, &[], &token);
     assert_eq!(refusal(&deleted).rule, "push.history");

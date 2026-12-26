@@ -301,6 +301,7 @@ fn judge(remote: &str, input: &str) -> i32 {
         return 0;
     }
     let mut problems: Vec<Problem> = Vec::new();
+    let mut leased = std::env::var_os(crate::stack::TOKEN).is_some() && crate::stack::leased(&[]);
 
     for line in input.lines() {
         let f: Vec<&str> = line.split_whitespace().collect();
@@ -309,6 +310,20 @@ fn judge(remote: &str, input: &str) -> i32 {
         };
 
         let verdict = classify(local_sha, remote_sha);
+        if leased && verdict != Verdict::Advance {
+            leased = verdict == Verdict::Rewrite
+                && local_ref == remote_ref
+                && local_ref.starts_with("refs/heads/")
+                && platform::signed_git::branch_held(
+                    std::path::Path::new("."),
+                    local_ref,
+                    remote_sha,
+                )
+                .unwrap_or_else(|error| {
+                    eprintln!("could not check the history of {local_ref}: {error}");
+                    false
+                });
+        }
         let detail = match verdict {
             Verdict::Advance => continue,
             Verdict::Delete => format!(
@@ -350,11 +365,7 @@ fn judge(remote: &str, input: &str) -> i32 {
     let rewrites = problems
         .iter()
         .all(|p| !matches!(p.verdict, Verdict::Delete));
-    match gate_rules::admission(
-        rewrites,
-        rewrites && crate::stack::leased(&[]),
-        bypass::bypassed(Rule::Force),
-    ) {
+    match gate_rules::admission(rewrites, rewrites && leased, bypass::bypassed(Rule::Force)) {
         Admission::Tooling => {
             bypass::record("STACK", Rule::Force, "pre-push non-fast-forward", &argv);
             return 0;

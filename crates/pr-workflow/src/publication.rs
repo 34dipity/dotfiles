@@ -4,7 +4,7 @@ use super::{
     Lease, Target, commit_of, gh_stack, git_output, require, require_checkout, stack_tool,
 };
 use anyhow::{Context, Result, ensure};
-use platform::issue_context::{checkout, git, is_ancestor};
+use platform::issue_context::{checkout, is_ancestor};
 use platform::refusal::{Refusal, command};
 use rules::restack_rules::{RemoteHead, drops_foreign_commits, unpublished};
 use serde::Deserialize;
@@ -91,18 +91,8 @@ fn shared(root: &Path, local: &str, remote: &str) -> Result<RemoteHead> {
     let known = commit_of(remote).is_ok();
     Ok(RemoteHead {
         holds_local: known && is_ancestor(root, local, remote)?,
-        held_locally: known && held(root, local, remote)?,
+        held_locally: known && platform::signed_git::branch_held(root, local, remote)?,
     })
-}
-
-/// Whether the local branch contains `commit`, or contained it before a rewrite that its reflog records.
-/// Git's `--force-if-includes` makes the same check, but an explicit lease like gh-stack's turns it off.
-fn held(root: &Path, local: &str, commit: &str) -> Result<bool> {
-    let former = git(root, &["rev-list", "--walk-reflogs", local], None)?;
-    let heads: Vec<_> = std::iter::once(local).chain(former.lines()).collect();
-    let excluded = format!("^{}\n", heads.join("\n^"));
-    let arguments = ["rev-list", "--max-count=1", "--stdin", commit];
-    Ok(git(root, &arguments, Some(excluded.as_bytes()))?.is_empty())
 }
 
 fn require_none<S: AsRef<str>>(evidence: &[S], cause: &str, next: &[&str]) -> Result<()> {
