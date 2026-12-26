@@ -450,7 +450,7 @@ fn assure(
         dotfiles::hook_failures::session_start();
         #[cfg(unix)]
         if let Some(home) = platform::home::home() {
-            dotfiles::herdr::session_start(&home);
+            dotfiles::codex_ssh::session_start(&home);
         }
     }
     dotfiles::assure::hook(point, reply_language.map(Into::into))

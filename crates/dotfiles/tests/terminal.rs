@@ -13,3 +13,21 @@ fn the_runtime_has_no_herdr_subcommand() -> Result<()> {
     assert!(!help.contains("herdr"));
     Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn session_reminders_ignore_retired_terminal_markers() -> Result<()> {
+    let home = tempfile::tempdir()?;
+    let managed = home.path().join(".config/dotfiles");
+    std::fs::create_dir_all(&managed)?;
+    std::fs::write(managed.join("ssh-agent.conf"), "")?;
+    let output = platform::process::command(DOTFILES)
+        .args(["assure", "remind"])
+        .env("HOME", home.path())
+        .env("HERDR_ENV", "1")
+        .current_dir(home.path())
+        .output()?;
+    assert!(output.status.success());
+    assert!(!String::from_utf8(output.stdout)?.contains("Herdr"));
+    Ok(())
+}

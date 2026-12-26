@@ -11,11 +11,11 @@ pub mod bounded;
 pub mod claude_hook;
 pub mod claude_timing;
 pub mod codex_hooks;
+#[cfg(unix)]
+pub mod codex_ssh;
 pub mod desktop;
 pub mod doctor;
 pub mod health;
-#[cfg(unix)]
-pub mod herdr;
 pub mod hook_failures;
 pub mod hooks;
 pub mod host_checks;
