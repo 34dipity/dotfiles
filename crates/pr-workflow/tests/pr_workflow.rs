@@ -10188,6 +10188,25 @@ fn stack_sync_accepts_different_descendants_at_each_push_destination() -> Result
 }
 
 #[test]
+fn stack_push_reports_the_hook_failure_without_exposing_the_destination() -> Result<()> {
+    let stack = unpublished_restack()?;
+    mirror_of(stack.fixture.directory.path(), &stack.checkout)?;
+    let hook = refuse_pushes(&stack.checkout)?;
+    fs::write(
+        hook,
+        "#!/bin/sh\necho 'dependency check refused' >&2\necho \"target $2\" >&2\necho 'https://user:sample@mirror.invalid/repo' >&2\nexit 1\n",
+    )?;
+    let output = stack.push()?;
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("dependency check refused"));
+    assert!(!stderr.contains("mirror.git"));
+    assert!(!stderr.contains("user:sample"));
+    assert_eq!(refusal(&output), refusal(&stack.output));
+    Ok(())
+}
+
+#[test]
 fn stack_push_retries_the_destinations_that_lack_the_restack() -> Result<()> {
     let stack = unpublished_restack()?;
     let scope = stack.fixture.directory.path();

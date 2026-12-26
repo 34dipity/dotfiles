@@ -8,7 +8,7 @@ use platform::issue_context::{checkout, is_ancestor};
 use platform::refusal::{Refusal, command};
 use rules::restack_rules::{RemoteHead, drops_foreign_commits, unpublished};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 const UNPUBLISHED: &str = "the remote lacks the local head of each listed stack branch; fix what refused the push, then publish the same heads";
@@ -189,7 +189,11 @@ fn refuse(
         let push = ["pr-workflow", "stack", "push", "--repo", &target.repo];
         (UNPUBLISHED, command(&push))
     };
-    let heads = branches.iter().map(|branch| branch.heads.as_str());
+    let mut seen = BTreeSet::new();
+    let heads = branches
+        .iter()
+        .map(|branch| branch.heads.as_str())
+        .filter(|head| seen.insert(*head));
     require_none(&heads.collect::<Vec<_>>(), cause, next)?;
     Ok(pending)
 }
@@ -243,10 +247,17 @@ fn push_one(target: &Target, lease: &Lease, url: &str) -> Result<()> {
         .env(super::STACK_TOKEN, &lease.token)
         .args(["push", "--remote", "origin"])
         .output()?;
-    ensure!(
-        output.status.success(),
-        "gh-stack push failed for a push destination"
-    );
+    if !output.status.success() {
+        for stream in [output.stderr, output.stdout] {
+            for line in String::from_utf8_lossy(&stream).lines() {
+                let message = line.replace(url, "<origin>");
+                if !message.contains("://") && !message.contains('@') {
+                    eprintln!("gh-stack: {message}");
+                }
+            }
+        }
+        anyhow::bail!("gh-stack push failed for a push destination");
+    }
     Ok(())
 }
 
