@@ -88,3 +88,71 @@ pub fn session_start(home: &Path) {
         println!("Codex SSH check unavailable: {error:#}");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_codex_app_servers_are_candidates() {
+        assert_eq!(
+            app_server("22 /opt/bin/codex app-server --listen stdio://"),
+            Some(22)
+        );
+        assert_eq!(app_server("23 codex app-server"), Some(23));
+        for line in [
+            "24 codex exec",
+            "25 other app-server",
+            "26 sh codex app-server",
+            "bad codex app-server",
+        ] {
+            assert_eq!(app_server(line), None);
+        }
+    }
+
+    #[test]
+    fn socket_values_can_start_the_environment_or_contain_spaces() {
+        let text = "SSH_AUTH_SOCK=/dead/agent.sock GIT_SSH_COMMAND=ssh -o IdentityAgent=/home/fixture with spaces/agent.sock NEXT=value";
+        assert_eq!(environment(text, "SSH_AUTH_SOCK"), Some("/dead/agent.sock"));
+        assert_eq!(
+            environment(text, "GIT_SSH_COMMAND"),
+            Some("ssh -o IdentityAgent=/home/fixture with spaces/agent.sock")
+        );
+        assert_eq!(
+            environment("MY_SSH_AUTH_SOCK=/other", "SSH_AUTH_SOCK"),
+            None
+        );
+    }
+
+    #[test]
+    fn absent_and_disabled_agents_differ_from_missing_socket_files() -> Result<()> {
+        let home = tempfile::tempdir()?;
+        let expired = Instant::now();
+        for text in [
+            "",
+            "SSH_AUTH_SOCK=",
+            "GIT_SSH_COMMAND=ssh -o IdentityAgent=none",
+        ] {
+            assert!(!stale(home.path(), text, expired));
+        }
+        for text in [
+            "SSH_AUTH_SOCK=~/missing.sock",
+            "GIT_SSH_COMMAND=ssh -o IdentityAgent=~/missing.sock",
+        ] {
+            assert!(stale(home.path(), text, expired));
+        }
+        let path = home.path().join("unresponsive.sock");
+        let listener = std::os::unix::net::UnixListener::bind(path)?;
+        listener.set_nonblocking(true)?;
+        assert!(stale(
+            home.path(),
+            "SSH_AUTH_SOCK=~/unresponsive.sock",
+            expired
+        ));
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+        Ok(())
+    }
+}
