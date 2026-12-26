@@ -17,6 +17,12 @@ OrbStack shares the Mac's memory and CPU with the host and with every other agen
 Check running containers and machines with `docker ps` and `orb list` before you start a large build, and follow `resource-coordination` for long proofs, fuzzing, and mutation campaigns.
 A container that fills the disk image fills the Mac's disk, so remove only the images and containers your own work created.
 
+Run a local Linux check in an image of the Mac's own architecture first.
+Apple silicon runs amd64 images through [Rosetta](https://docs.orbstack.dev/docker/#intel-x86-emulation), and a system call can answer differently there.
+With OrbStack 2.2.5 on 2026-12-26, `posix_spawnp` reported success for a missing program under Rosetta, and the child ended with status 127.
+The native image of the same Ubuntu release reported the missing file.
+Repeat a failure under emulation in a native image before a change to the code.
+
 A Linux machine created with `orb create` shares the Mac's home directory, so a write inside it changes host files.
 Deleting a machine, resetting OrbStack, or switching the Docker context away affects every project on the Mac, so do those only after the user approves.
 For work on a real Linux host, use `domyjob` on that host instead of an OrbStack machine.

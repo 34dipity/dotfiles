@@ -39,12 +39,19 @@ Never count an unexecuted or failed campaign as evidence.
 Don't build or test the mutated projects in the same checkout during a run, because the build can replace the mutated output and report false survivors.
 Discard a run that overlapped such a build.
 
+Keep a mutant that fails to compile inconclusive too, as [the outcomes of cargo-mutants](https://mutants.rs/using-results.html#mutant-outcomes) describe it.
+When every mutant of a function fails to compile, plant a defect by hand in each of its rules and require a failing test.
+On 2026-12-26, 203 of the 373 mutants of a Rust project failed to compile, and 21 functions had no other mutant.
+Defects planted by hand passed every Rust test in three of those functions.
+In that campaign, cargo-mutants recognized a result by the type name `Result`, so a function that returned one as `Checked<T>` got no mutant that compiles.
+
 For a real survivor, name the invariant and add the test or stronger representation that detects the broken behavior through the supported API.
 When no input distinguishes a survivor from the original, look for redundant code first, and rewrite it so that the mutation disappears or changes the behavior.
 For independent validation conditions, test each rejection while the others hold.
 A second invalid condition can hide a weakened check.
 When every element must be valid, test a collection that mixes valid and invalid elements.
 Test every supported variant at its parsing boundary, even when tests already exercise its internal representation.
+Give each checker that tests share a defective subject, because a checker that accepts everything passes every test of a correct one.
 When a test bounds the cost of a query, give its fixture at least one row in every table that the query joins.
 A join can end at an empty table before it reaches the expensive scan, and the test then accepts the slow plan.
 Use `systematic-fixes` to close the shared verification gap across related variants, never an assertion tailored to the mutant's text.
