@@ -60,3 +60,47 @@ mod proofs {
         kani::cover!(host.trim().is_empty());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ssh_merge_changes_only_the_two_managed_includes_in_order() {
+        let host = "Include ~/.orbstack/ssh/config\nHost local\n HostName fixture.invalid\n";
+        let rendered = alloc::format!("{HOSTS_INCLUDE}\n{SSH_INCLUDE}\n{host}");
+        assert!(ssh_config_preserved(host, &rendered));
+        assert!(ssh_config_preserved(&rendered, &rendered));
+        assert!(ssh_config_preserved(
+            &alloc::format!("{SSH_INCLUDE}\n{host}"),
+            &rendered
+        ));
+        assert!(!ssh_config_preserved(
+            host,
+            &rendered.replace("fixture.invalid", "changed.invalid")
+        ));
+        assert!(!ssh_config_preserved(host, SSH_INCLUDE));
+        assert!(!ssh_config_preserved(host, host));
+        assert!(!ssh_config_preserved(
+            host,
+            &alloc::format!("{SSH_INCLUDE}\n{host}")
+        ));
+        assert!(!ssh_config_preserved(
+            host,
+            &alloc::format!("{SSH_INCLUDE}\n{HOSTS_INCLUDE}\n{host}")
+        ));
+    }
+
+    #[test]
+    fn lines_split_like_the_standard_library() {
+        const TOKENS: [&str; 5] = ["a", " ", "\r", "\n", "é"];
+        let alphabet: alloc::vec::Vec<u8> = (0..).zip(TOKENS).map(|(index, _)| index).collect();
+        for word in crate::domain::words(&alphabet, 5) {
+            let text: alloc::string::String = word
+                .iter()
+                .filter_map(|&index| TOKENS.get(usize::from(index)).copied())
+                .collect();
+            assert!(lines(&text).eq(text.lines()), "{text:?}");
+        }
+    }
+}
