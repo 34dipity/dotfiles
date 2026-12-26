@@ -500,12 +500,7 @@ pub(crate) fn execute(context: &TemplateData, runner: &mut impl Runner, step: St
                 context,
                 runner,
                 GUARD_CRATE,
-                &[
-                    "dotguard",
-                    dotguard::RENOVATE_BINARY,
-                    "reaper",
-                    "herdr-agent",
-                ],
+                &["dotguard", dotguard::RENOVATE_BINARY, "reaper"],
             )?;
             let reaper = context.home.join(".local/bin/reaper");
             for name in ["dev-reaper", "session-reaper"] {
@@ -576,12 +571,7 @@ fn runtime(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
             context,
             runner,
             GUARD_CRATE,
-            &[
-                "dotguard",
-                dotguard::RENOVATE_BINARY,
-                "reaper",
-                "herdr-agent",
-            ],
+            &["dotguard", dotguard::RENOVATE_BINARY, "reaper"],
         )?;
     }
     if context.profile == Profile::Mac {
@@ -860,6 +850,7 @@ fn services(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
         let uid = String::from_utf8(checked(runner, Tool::Id, &args(&["-u"]))?)?;
         let domain = format!("gui/{}", uid.trim());
         unload_agent(runner, &domain, "dev.dotfiles.mise-upgrade")?;
+        unload_agent(runner, &domain, "dev.dotfiles.herdr-agent")?;
         for job in crate::maintenance::JOBS
             .iter()
             .filter(|job| job.runs_on(Profile::Mac))
@@ -879,6 +870,19 @@ fn services(context: &TemplateData, runner: &mut impl Runner) -> Result<()> {
             .run(Tool::Systemctl, &args(&["--user", "show-environment"]))?
             .success
     {
+        if context.profile == Profile::Linux {
+            optional(
+                runner,
+                Tool::Systemctl,
+                &["--user", "stop", "herdr-agent.service"],
+            );
+            let link = context
+                .home
+                .join(".config/systemd/user/default.target.wants/herdr-agent.service");
+            if link.is_symlink() {
+                fs::remove_file(link)?;
+            }
+        }
         for unit in crate::maintenance::RETIRED_UNITS {
             optional(runner, Tool::Systemctl, &["--user", "stop", unit]);
             let obsolete = context
@@ -1497,8 +1501,29 @@ mod tests {
                 profile,
                 data: serde_json::json!({}),
             };
+            let link = scope
+                .path()
+                .join(".config/systemd/user/default.target.wants/herdr-agent.service");
+            fs::create_dir_all(link.parent().unwrap()).unwrap();
+            #[cfg(unix)]
+            std::os::unix::fs::symlink("../herdr-agent.service", &link).unwrap();
             let mut runner = Systemd(Vec::new());
             services(&context, &mut runner).unwrap();
+            let linux = profile == Profile::Linux;
+            assert_eq!(
+                runner
+                    .0
+                    .contains(&"systemctl --user stop herdr-agent.service".into()),
+                linux
+            );
+            assert!(
+                !runner
+                    .0
+                    .iter()
+                    .any(|call| call.ends_with("enable --now herdr-agent.service"))
+            );
+            #[cfg(unix)]
+            assert_eq!(link.is_symlink(), !linux);
             for job in crate::maintenance::JOBS {
                 let enable = format!("systemctl --user enable --now {}", job.systemd);
                 assert_eq!(
