@@ -613,6 +613,32 @@ fn virtual_chezmoi(
 }
 
 #[test]
+fn profiles_remove_only_managed_opencode_files() -> anyhow::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for profile in Profile::ALL {
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        let directory = home.join(".config/opencode");
+        fs::create_dir_all(&directory)?;
+        let managed = directory.join("opencode.json");
+        let private = directory.join("unrelated.json");
+        fs::write(&managed, "{}")?;
+        fs::write(&private, "keep")?;
+        let config = scope.path().join("chezmoi.toml");
+        let settings = xtask::rehearsal::configuration(&root, profile, &home)?;
+        fs::write(&config, settings)?;
+        let mut command = virtual_chezmoi(&root, scope.path(), &config, profile, &home);
+        profiles::output(
+            command.args(["apply", "--force", "--include=remove"]),
+            "remove retired files",
+        )?;
+        assert!(!managed.exists());
+        assert_eq!(fs::read_to_string(private)?, "keep");
+    }
+    Ok(())
+}
+
+#[test]
 fn rehearsal_configuration_is_read_by_the_pinned_chezmoi_as_intended() {
     let snapshot = source_snapshot();
     let root = snapshot.path();

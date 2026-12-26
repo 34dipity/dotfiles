@@ -3,7 +3,6 @@
 
 use crate::profile_rules::{MEMORY_SWITCHES_PROVED, Memory, memory_off};
 use anyhow::{Context, Result};
-use serde::Deserialize;
 use serde_json::Value;
 
 const CODEX_SWITCHES: [&str; 5] = [
@@ -15,95 +14,6 @@ const CODEX_SWITCHES: [&str; 5] = [
 ];
 
 const _: () = assert!(CODEX_SWITCHES.len() <= MEMORY_SWITCHES_PROVED);
-
-/// One `OpenCode` permission entry: an action for every input, or patterns in the order the file lists them.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Rule {
-    Action(String),
-    Patterns(Ordered),
-    Other(serde::de::IgnoredAny),
-}
-
-/// A JSON object in file order, because `OpenCode` applies the last rule that matches.
-struct Ordered(Vec<(String, Rule)>);
-
-impl<'de> Deserialize<'de> for Ordered {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Visitor;
-        impl<'de> serde::de::Visitor<'de> for Visitor {
-            type Value = Ordered;
-            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-                formatter.write_str("an object of permission rules")
-            }
-            fn visit_map<A: serde::de::MapAccess<'de>>(
-                self,
-                mut map: A,
-            ) -> Result<Ordered, A::Error> {
-                let mut entries = Vec::new();
-                while let Some(entry) = map.next_entry()? {
-                    entries.push(entry);
-                }
-                Ok(Ordered(entries))
-            }
-        }
-        deserializer.deserialize_map(Visitor)
-    }
-}
-
-#[derive(Deserialize)]
-struct OpenCodeConfig {
-    #[serde(default)]
-    permission: Option<Ordered>,
-}
-
-/// `OpenCode`'s wildcard: `*` matches any run of characters, `/` included, and `?` matches one.
-fn wildcard(pattern: &str, input: &str) -> bool {
-    let (pattern, input): (Vec<char>, Vec<char>) =
-        (pattern.chars().collect(), input.chars().collect());
-    let (mut p, mut i, mut star, mut mark) = (0, 0, None, 0);
-    while i < input.len() {
-        if p < pattern.len() && (pattern[p] == '?' || pattern[p] == input[i]) {
-            p += 1;
-            i += 1;
-        } else if p < pattern.len() && pattern[p] == '*' {
-            star = Some(p);
-            mark = i;
-            p += 1;
-        } else if let Some(position) = star {
-            p = position + 1;
-            mark += 1;
-            i = mark;
-        } else {
-            return false;
-        }
-    }
-    pattern[p..].iter().all(|&c| c == '*')
-}
-
-/// The action of the last configured rule that matches the tool and its input, as `OpenCode` evaluates them.
-fn opencode_action<'a>(permission: &'a Ordered, tool: &str, input: &str) -> Option<&'a str> {
-    let mut action = None;
-    for (name, rule) in &permission.0 {
-        if !wildcard(name, tool) {
-            continue;
-        }
-        match rule {
-            Rule::Action(value) => action = Some(value.as_str()),
-            Rule::Other(_) => {}
-            Rule::Patterns(patterns) => {
-                for (pattern, rule) in &patterns.0 {
-                    if let Rule::Action(value) = rule
-                        && wildcard(pattern, input)
-                    {
-                        action = Some(value.as_str());
-                    }
-                }
-            }
-        }
-    }
-    action
-}
 
 #[derive(Clone, Copy)]
 enum Client {
