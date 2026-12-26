@@ -1,10 +1,6 @@
 [terminal.shell]
 program = "pwsh"
-{{ if eq .platforms.windows.terminal.multiplexer "none" -}}
 args = ["-NoLogo"]
-{{- else -}}
-args = ["-NoLogo", "-NoExit", "-Command", {{ .platforms.windows.terminal.multiplexer | quote }}]
-{{- end }}
 
 [font]
 normal = { family = {{ .platforms.windows.terminal.font_family | quote }}, style = "Medium" }

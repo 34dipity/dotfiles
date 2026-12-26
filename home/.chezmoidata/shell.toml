@@ -9,7 +9,7 @@ history_size = 10_000_000
 # Vi mode, with the insert-mode keys below.
 edit_mode = "vi"
 # A host takes the first editor it finds, then the fallback of its OS family.
-editors = ["zed --wait", "code --wait"]
+editors = ["code --wait"]
 fallback_editor = { unix = "nano", windows = "notepad" }
 pager = "ov"
 # Raw colors, quit when the text fits one screen, and keep the text on screen afterward.

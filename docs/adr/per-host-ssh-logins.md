@@ -6,31 +6,30 @@ status: accepted
 
 ## Context
 
-[ADR 0020](0020-os-family-push-evidence.md) has `hosts sync` write one `Host` line for every selected peer and one shared `User` line.
-The owner's Windows account is `livec`, while the Linux and Mac accounts are `yasunobu`, so no single user serves every peer.
-The same record states that `~/.ssh/config` includes the generated file, but the managed template only inserted the agent include.
-`hosts doctor` therefore reached `laptop` as the local account, and the Windows server refused it as an unknown user.
+[ADR 0020](0020-os-family-push-evidence.md) assumed one login for all hosts.
+Windows needed a different account.
+The managed SSH configuration omitted the generated hosts, so `hosts doctor` tried the wrong login.
 
 ## Decision
 
-This amends the user and include rules of [ADR 0020](0020-os-family-push-evidence.md).
-`hosts sync` writes one `Host` block for each peer with that peer's own `User`.
-`--user HOST=USER` sets one peer's user, and a bare `--user USER` sets every other peer's user.
-Without a request, a peer keeps the user of the earlier generated file, and a combined block from an earlier release gives its user to each of its aliases.
-A hub remote on that peer supplies the user last.
+Amend [ADR 0020](0020-os-family-push-evidence.md) to give each peer its own `Host` and `User`.
+`hosts sync` prefers `--user HOST=USER`, then `--user USER`, the saved login, and finally the hub remote.
+Each alias inherits the login from a shared block.
 
-On Mac and Linux, the managed `~/.ssh/config` includes `~/.local/state/hosts/ssh_config` directly before the agent include.
-The agent file ends inside `Host *`, so the host include must come first to stay at the top level.
-The apply guard in `crates/rules/src/herdr_rules.rs` admits exactly these two includes in this order and refuses any other change to the owner's lines.
-
-Windows keeps its unmanaged `~/.ssh/config`, which the owner already points at the generated file.
+On macOS and Linux, include `~/.local/state/hosts/ssh_config` immediately before the agent file in `~/.ssh/config`.
+The agent file ends inside `Host *`.
+The [guard](../../crates/rules/src/ssh_rules.rs) preserves host directives and enforces include order.
+Windows keeps its unmanaged configuration.
 
 ## Alternatives
 
-Using the owner's hand-written aliases, such as `win`, in `hosts doctor` would fix one host but leave the pinned keys and users of the generated file unused.
-Asking for the user of every peer on each sync would repeat a fact that the generated file already records.
+Manual aliases bypass generated logins and pinned keys.
+Repeated prompts duplicate stored information.
 
 ## Consequences
 
-`ssh laptop` and `domyjob doctor laptop` use the generated user and pinned key on Mac and Linux.
-A sync while a selected peer is offline still fails, because the sync pins each key over the tailnet.
+Offline peers prevent key pinning over the tailnet and block synchronization.
+
+## Confirmation
+
+Check that SSH and `domyjob doctor` use the generated login and pinned key for each peer.

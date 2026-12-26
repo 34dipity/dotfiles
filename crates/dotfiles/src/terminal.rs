@@ -1,22 +1,12 @@
-use crate::runtime::{Real, Runner, args, checked};
+use crate::runtime::{Real, Runner, args};
 use crate::tool::Tool;
 use anyhow::{Context, Result, ensure};
+pub use rules::terminal_rules;
 use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
-#[cfg(unix)]
-use std::time::{Duration, Instant};
-
-/// How long the Herdr server gets to report that it runs: fifty checks a tenth of a second apart.
-#[cfg(unix)]
-const SERVER_CHECKS: u32 = 50;
-#[cfg(unix)]
-const SERVER_CHECK_INTERVAL: Duration = Duration::from_millis(100);
-#[cfg(unix)]
-const SERVER_START_LIMIT: Duration = Duration::from_secs(5);
-#[cfg(unix)]
-const SSH_PROGRAM: &str = "/usr/bin/ssh";
+use terminal_rules::{Shell, Window};
 
 /// The local sudo authentication file macOS reads beside its own, and the fingerprint module it names.
 const SUDO_LOCAL: &str = "/etc/pam.d/sudo_local";
@@ -28,12 +18,10 @@ const PAM_FILE_MODE: u32 = 0o444;
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum Session {
-    Herdr,
     Nu,
 }
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum Emulator {
-    Ghostty,
     Kitty,
 }
 
@@ -49,14 +37,9 @@ fn execute(mut command: Command) -> Result<ExitStatus> {
     }
 }
 
-fn child_command(
-    native: &Real,
-    program: Tool,
-    arguments: &[OsString],
-    ssh_program: Option<&str>,
-) -> Command {
+fn child_command(native: &Real, program: Tool, arguments: &[OsString]) -> Command {
     let mut command = native.command(program);
-    if matches!(program, Tool::Herdr | Tool::Nu) {
+    if matches!(program, Tool::Nu) {
         command.args(arguments);
     } else {
         command
@@ -64,136 +47,42 @@ fn child_command(
             .env("DOTFILES_NO_NU", "1")
             .env("DOTFILES_BASH_ONLY", "1");
     }
-    if let Some(ssh_program) = ssh_program {
-        command.env("GIT_SSH_COMMAND", ssh_program);
-    }
     command
-}
-
-/// Starts the Herdr server with its SSH agent unless it already runs, waiting up to five seconds for it.
-#[cfg(unix)]
-fn start_herdr_server(native: &mut Real) -> Result<()> {
-    let (_guard, decision) = crate::herdr::launch_guard(&native.home)?;
-    if native.available(Tool::HerdrAgent) {
-        platform::cleanup::report(
-            native.run(Tool::HerdrAgent, &args(&["ensure"])),
-            "start the Herdr SSH agent",
-        );
-    }
-    if decision == crate::herdr_rules::Launch::Attach {
-        return Ok(());
-    }
-    native
-        .command(Tool::Nohup)
-        .args(["herdr", "server"])
-        .env("GIT_SSH_COMMAND", SSH_PROGRAM)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
-    let deadline = Instant::now() + SERVER_START_LIMIT;
-    for _ in 0..SERVER_CHECKS {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-        if crate::herdr::server_running(&native.home, remaining)? {
-            return Ok(());
-        }
-        std::thread::sleep(
-            SERVER_CHECK_INTERVAL.min(deadline.saturating_duration_since(Instant::now())),
-        );
-    }
-    anyhow::bail!(
-        "Herdr server did not become responsive; run `dotfiles herdr health`; no second instance was started"
-    )
 }
 
 /// Opens a terminal window that runs the session, or runs the session itself when invoked as the window's child.
 ///
 /// # Errors
 ///
-/// Returns an error when the native home can't resolve, the bridge path holds non-UTF-8 text, or the command can't start.
+/// Returns an error when the native home can't resolve or the command can't start.
 /// It also returns an error when a Kitty window needs Kitty or `gnome-terminal` and the host has neither.
 pub fn run(
-    emulator: Emulator,
-    session: Session,
+    _emulator: Emulator,
+    _session: Session,
     child: bool,
     arguments: &[OsString],
 ) -> Result<ExitStatus> {
-    let (child, arguments) = match arguments {
-        [first, remaining @ ..] if first == "--child" => (true, remaining),
-        _ => (child, arguments),
-    };
+    let (child, arguments) = terminal_rules::child_arguments(child, arguments);
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .context("native home is unavailable")?;
     let native = Real::new(Path::new(&home))?;
-    #[cfg(unix)]
-    let mut native = native;
     if child {
-        let (program, ssh_program) =
-            if matches!(session, Session::Herdr) && native.available(Tool::Herdr) {
-                #[cfg(unix)]
-                let ssh_program = if matches!(
-                    crate::profiles::native_profile()?,
-                    crate::profile_rules::Profile::Mac | crate::profile_rules::Profile::Linux
-                ) {
-                    start_herdr_server(&mut native)?;
-                    Some(SSH_PROGRAM)
-                } else {
-                    None
-                };
-                #[cfg(not(unix))]
-                let ssh_program = None;
-                (Tool::Herdr, ssh_program)
-            } else if native.available(Tool::Nu) {
-                (Tool::Nu, None)
-            } else if cfg!(target_os = "macos") {
-                (Tool::Zsh, None)
-            } else {
-                (Tool::Bash, None)
+        let program =
+            match terminal_rules::shell(native.available(Tool::Nu), cfg!(target_os = "macos")) {
+                Shell::Nu => Tool::Nu,
+                Shell::Bash => Tool::Bash,
+                Shell::Zsh => Tool::Zsh,
             };
-        return execute(child_command(&native, program, arguments, ssh_program));
+        return execute(child_command(&native, program, arguments));
     }
-    let title = if matches!(session, Session::Herdr) {
-        "Herdr"
-    } else {
-        "Nushell"
-    };
-    let emulator_name = if matches!(emulator, Emulator::Ghostty) {
-        "ghostty"
-    } else {
-        "kitty"
-    };
-    let session_name = if matches!(session, Session::Herdr) {
-        "herdr"
-    } else {
-        "nu"
-    };
-    let bridge = Path::new(&home).join(format!(".local/bin/{emulator_name}-{session_name}"));
-    let mut command = if matches!(emulator, Emulator::Ghostty) {
-        let mut command = if native.available(Tool::Ghostty) {
-            native.command(Tool::Ghostty)
-        } else {
-            native.command_installed(Path::new(crate::desktop::GHOSTTY_BUNDLE_BINARY))
-        };
-        let path = bridge
-            .to_str()
-            .context("terminal bridge path is not UTF-8")?
-            .replace('\'', "'\\''");
-        command
-            .arg(format!("--title={title}"))
-            .arg(format!("--command='{path}' --child"));
-        command
-    } else if native.available(Tool::Kitty) {
+    let bridge = Path::new(&home).join(".local/bin/kitty-nu");
+    let kitty = native.available(Tool::Kitty);
+    let window = terminal_rules::window(kitty, !kitty && native.available(Tool::GnomeTerminal))
+        .context("neither Kitty nor GNOME Terminal is installed")?;
+    let mut command = if window == Window::Kitty {
         let mut command = native.command(Tool::Kitty);
         command
-            .args([
-                "--class",
-                &format!("dotfiles-{session_name}"),
-                "--title",
-                title,
-            ])
+            .args(["--class", "dotfiles-nu", "--title", "Nushell"])
             .arg(bridge)
             .arg("--child")
             .args(arguments);
@@ -202,13 +91,9 @@ pub fn run(
         }
         command
     } else {
-        ensure!(
-            native.available(Tool::GnomeTerminal),
-            "neither Kitty nor GNOME Terminal is installed"
-        );
         let mut command = native.command(Tool::GnomeTerminal);
         command
-            .arg(format!("--title={title}"))
+            .arg("--title=Nushell")
             .arg("--")
             .arg(bridge)
             .arg("--child")
@@ -236,7 +121,6 @@ pub fn doctor(strict: bool) -> Result<()> {
             Tool::Git,
             Tool::Gh,
             Tool::Mise,
-            Tool::Herdr,
             Tool::Claude,
             Tool::Codex,
         ]
@@ -246,7 +130,6 @@ pub fn doctor(strict: bool) -> Result<()> {
             Tool::Mise,
             Tool::Nu,
             Tool::Starship,
-            Tool::Herdr,
             Tool::Atuin,
             Tool::Zoxide,
             Tool::Java,
@@ -300,25 +183,9 @@ pub fn doctor(strict: bool) -> Result<()> {
     Ok(())
 }
 
-/// Prints and counts what Windows lacks among Herdr's agent integrations, the Git wrapper, the signing settings, and current Claude hooks.
+/// Prints and counts what Windows lacks among the Git wrapper, the signing settings, and current Claude hooks.
 fn windows_missing(native: &mut Real) -> Result<usize> {
     let mut missing = 0;
-    if native.available(Tool::Herdr) {
-        let status = String::from_utf8(checked(
-            native,
-            Tool::Herdr,
-            &args(&["integration", "status"]),
-        )?)?;
-        for name in ["claude", "codex"] {
-            if !status
-                .lines()
-                .any(|line| line.starts_with(&format!("{name}: current ")))
-            {
-                println!("herdr:{name}: missing integration");
-                missing += 1;
-            }
-        }
-    }
     if !native.home.join(".local/bin/git.exe").is_file() {
         println!("git: dotguard wrapper missing");
         missing += 1;
@@ -419,6 +286,22 @@ pub fn touchid(live: bool, elevated: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_terminal_launcher_accepts_only_the_nushell_session() {
+        use clap::ValueEnum;
+
+        assert!(Session::from_str("nu", false).is_ok());
+        assert!(Session::from_str("herdr", false).is_err());
+    }
+
+    #[test]
+    fn the_linux_launcher_accepts_kitty_and_rejects_ghostty() {
+        use clap::ValueEnum;
+
+        assert!(Emulator::from_str("kitty", false).is_ok());
+        assert!(Emulator::from_str("ghostty", false).is_err());
+    }
 
     #[test]
     fn doctor_reads_the_effective_git_hooks_path() -> Result<()> {

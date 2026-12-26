@@ -259,6 +259,12 @@ fn unsafe_code_is_expected_only_at_the_listed_foreign_interface_sites() {
 }
 
 #[test]
+fn the_smaller_tool_registry_has_no_length_exemptions() {
+    let source = include_str!("../../crates/platform/src/tool.rs");
+    assert!(!source.contains("clippy::too_many_lines"));
+}
+
+#[test]
 fn the_expectation_scan_finds_functions_and_whole_modules() {
     let text = "#[expect(\n    unsafe_code,\n    reason = \"r\"\n)]\nfn call() {}\n#[expect(clippy::too_many_lines, reason = \"r\")]\nfn long() {}\n#![expect(unsafe_code, reason = \"r\")]\n";
     assert_eq!(unsafe_expectations(text), ["call", "<module>"]);

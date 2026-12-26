@@ -74,16 +74,6 @@ enum SetupKind {
         #[arg(long)]
         destination: String,
     },
-    Herdr {
-        #[arg(long)]
-        manifest_url: String,
-        #[arg(long)]
-        channel: String,
-        #[arg(long, default_value = "")]
-        expected_build_id: String,
-        #[arg(long, default_value_t = 3)]
-        retain: usize,
-    },
 }
 
 /// Parses `arguments`, whose first word names the program, runs the setup they name, and returns the process exit status.
@@ -146,20 +136,6 @@ where
                 setup::ocomment::run(&setup::ocomment::Options {
                     repo_url,
                     destination,
-                });
-                Ok(0)
-            }
-            SetupKind::Herdr {
-                manifest_url,
-                channel,
-                expected_build_id,
-                retain,
-            } => {
-                setup::herdr::run(&setup::herdr::Options {
-                    manifest_url,
-                    channel,
-                    expected_build_id,
-                    retain,
                 });
                 Ok(0)
             }

@@ -226,7 +226,7 @@ pub fn keeps_host_keys(target: &str, current: &str, rendered: &str) -> Result<bo
         }
     }
     if matches!(target, ".ssh/config" | ".ssh\\config") {
-        return Ok(crate::herdr_rules::ssh_config_preserved(current, rendered));
+        return Ok(crate::ssh_rules::ssh_config_preserved(current, rendered));
     }
     let toml = match Path::new(target).extension().and_then(|e| e.to_str()) {
         Some("json") => false,
@@ -1016,6 +1016,18 @@ mod tests {
         );
         assert!(!home.join("counter").exists());
         Ok(())
+    }
+
+    #[test]
+    fn ssh_host_preservation_has_independent_proof_coverage() {
+        let policy = include_str!("../../../policy/obligations.toml");
+        let guard = policy
+            .split("[[obligation]]")
+            .find(|entry| entry.contains("crates/rules/src/ssh_rules.rs"));
+        assert!(guard.is_some_and(
+            |entry| entry.contains("reject_dropping_an_ssh_host_directive")
+                && entry.contains("reject_host_logins_after_the_agent_include")
+        ));
     }
 
     #[test]

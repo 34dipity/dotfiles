@@ -280,7 +280,6 @@ pub fn started(shell: Shell, home: &Path, path: &OsStr) -> Result<Vec<String>> {
         .env("XDG_DATA_HOME", measured.join(".local/share"))
         .env("TERM", "dumb")
         .env_remove("SSH_CONNECTION")
-        .env_remove("HERDR_ENV")
         .stdin(Stdio::null());
     if let Some(cache) = &cache {
         cache.apply(&mut command);

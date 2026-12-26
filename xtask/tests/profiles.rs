@@ -89,6 +89,7 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
             }
         }
         keys.sort();
+        assert!(data.get("herdr_agent").is_none());
         let mut expected = vec![
             "doppler.config",
             "doppler.project",
@@ -96,7 +97,6 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
             "doppler.secrets.codex",
             "git.email",
             "git.name",
-            "herdr_agent.public_keys",
             "paths.projects",
             "profile",
             "reply_language",
@@ -122,6 +122,54 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
             combination.name()
         );
     }
+}
+
+#[test]
+fn desktop_profiles_select_available_launchers_and_editors() -> anyhow::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let data = profiles::source_data(&root)?;
+    assert_eq!(data["shell"]["editors"], serde_json::json!(["code --wait"]));
+    for (profile, target, expected) in [
+        (
+            Profile::Linux,
+            ".config/kitty/kitty.conf",
+            "shell ~/.local/bin/kitty-nu --child",
+        ),
+        (
+            Profile::Linux,
+            ".config/xdg-terminals.list",
+            "kitty-nu.desktop",
+        ),
+        (
+            Profile::Linux,
+            ".local/share/applications/kitty-nu.desktop",
+            "/.local/bin/kitty-nu",
+        ),
+        (
+            Profile::Windows,
+            "Documents/PowerShell/Microsoft.PowerShell_profile.ps1",
+            ".local\\bin",
+        ),
+    ] {
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        fs::create_dir(&home)?;
+        let config = scope.path().join("chezmoi.toml");
+        fs::write(
+            &config,
+            xtask::rehearsal::configuration(&root, profile, &home)?,
+        )?;
+        let output = profiles::output(
+            virtual_chezmoi(&root, scope.path(), &config, profile, &home)
+                .arg("cat")
+                .arg(home.join(target)),
+            "render the desktop entry point",
+        )?;
+        let text = std::str::from_utf8(&output.stdout)?;
+        assert!(text.contains(expected), "{target}");
+        assert!(!text.to_ascii_lowercase().contains("herdr"), "{target}");
+    }
+    Ok(())
 }
 
 #[test]
@@ -153,12 +201,114 @@ fn the_target_manifest_refuses_unknown_profiles_and_sets() {
 }
 
 #[test]
+fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::Result<()> {
+    use sha2::Digest as _;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for profile in Profile::ALL {
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        let files = [
+            (".config/ghostty/config", profile == Profile::Mac),
+            (
+                ".config/ghostty/shaders/cursor_warp.glsl",
+                profile == Profile::Mac,
+            ),
+            (".config/ghostty/custom", false),
+            (".config/zed/settings.json", false),
+            (
+                ".config/herdr-agent/keys",
+                matches!(profile, Profile::Mac | Profile::Linux),
+            ),
+            (
+                "Library/LaunchAgents/dev.dotfiles.herdr-agent.plist",
+                profile == Profile::Mac,
+            ),
+            (
+                ".config/systemd/user/herdr-agent.service",
+                profile == Profile::Linux,
+            ),
+            (
+                "Documents/PowerShell/modules/20-herdr.ps1",
+                profile == Profile::Windows,
+            ),
+            (".local/bin/ghostty-nu", profile == Profile::Mac),
+            (".local/bin/ghostty-herdr", profile == Profile::Mac),
+            (
+                ".local/bin/herdr-agent",
+                matches!(profile, Profile::Mac | Profile::Linux),
+            ),
+            (
+                ".local/share/applications/kitty-herdr.desktop",
+                profile == Profile::Linux,
+            ),
+            (".local/bin/kitty-herdr", profile == Profile::Linux),
+            (".local/bin/kitty-nu", false),
+            (
+                ".config/herdr/config.toml",
+                matches!(profile, Profile::Mac | Profile::Linux),
+            ),
+            (".config/herdr/history", false),
+            (
+                "AppData/Roaming/herdr/config.toml",
+                profile == Profile::Windows,
+            ),
+        ];
+        for (path, _) in files {
+            let file = home.join(path);
+            fs::create_dir_all(file.parent().unwrap())?;
+            fs::write(file, "keep")?;
+        }
+        let config = scope.path().join("chezmoi.toml");
+        fs::write(
+            &config,
+            xtask::rehearsal::configuration(&root, profile, &home)?,
+        )?;
+        let remove = ["apply", "--force", "--include=remove"];
+        profiles::output(
+            virtual_chezmoi(&root, scope.path(), &config, profile, &home).args(remove),
+            "preserve unrecorded desktop files",
+        )?;
+        let mut overrides = virtual_host(&root, profile, &home);
+        let hash = xtask::build_inputs::hex(&sha2::Sha256::digest(b"keep"));
+        for (path, _) in files {
+            assert_eq!(
+                fs::read_to_string(home.join(path)).ok().as_deref(),
+                Some("keep"),
+                "{profile:?} {path}"
+            );
+            overrides["lastWrittenHashes"][path] = serde_json::json!(hash);
+        }
+        let apply = || {
+            let mut command = profiles::chezmoi(&root, scope.path(), &config, &home);
+            command
+                .arg("--override-data")
+                .arg(overrides.to_string())
+                .args(remove);
+            command
+        };
+        profiles::output(&mut apply(), "remove retired desktop files")?;
+        for (path, retired) in files {
+            let file = home.join(path);
+            assert_eq!(file.exists(), !retired, "{profile:?} {path}");
+            if !retired {
+                assert_eq!(fs::read_to_string(file)?, "keep");
+            }
+        }
+        let edited = home.join(".local/bin/ghostty-nu");
+        fs::write(&edited, "personal")?;
+        profiles::output(&mut apply(), "preserve edited desktop files")?;
+        assert_eq!(fs::read_to_string(edited)?, "personal");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_manifest_target_without_a_source_is_found() {
     let data = serde_json::json!({
         "profiles": {"mac": ["mac"]},
-        "targets": {".zshrc": "mac", ".config/ghostty": "mac", ".chezmoiscripts/unix/**": "mac", ".gone": "mac"},
+        "targets": {".zshrc": "mac", ".config/fixture": "mac", ".chezmoiscripts/unix/**": "mac", ".gone": "mac"},
     });
-    let dump = serde_json::json!({".zshrc": {}, ".config/ghostty/config": {}});
+    let dump = serde_json::json!({".zshrc": {}, ".config/fixture/config": {}});
     assert_eq!(
         profiles::absent_targets(&data, Profile::Mac, &dump),
         [".gone"]
@@ -527,6 +677,33 @@ fn rendered_table(
         String::from_utf8_lossy(&output.stderr)
     );
     toml::from_str(&String::from_utf8(output.stdout).unwrap()).unwrap()
+}
+
+#[test]
+fn mac_session_cleanup_keeps_system_agents_exempt() -> anyhow::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let scope = tempfile::tempdir()?;
+    let home = scope.path().join("home");
+    fs::create_dir(&home)?;
+    let config = scope.path().join("chezmoi.toml");
+    fs::write(
+        &config,
+        xtask::rehearsal::configuration(&root, Profile::Mac, &home)?,
+    )?;
+    let output = profiles::output(
+        virtual_chezmoi(&root, scope.path(), &config, Profile::Mac, &home)
+            .arg("cat")
+            .arg(home.join(".config/session-reaper/config")),
+        "render session cleanup configuration",
+    )?;
+    let text = std::str::from_utf8(&output.stdout)?;
+    let pattern = text
+        .lines()
+        .find_map(|line| line.strip_prefix("SESSION_REAPER_ALLOW_REGEX="))
+        .unwrap();
+    assert!(pattern.contains("|ssh-agent|"));
+    assert!(!pattern.contains("|herdr|"));
+    Ok(())
 }
 
 #[test]
@@ -1759,7 +1936,7 @@ y = 2
 }
 
 #[test]
-fn herdr_ssh_merging_preserves_host_directives_and_order() -> anyhow::Result<()> {
+fn ssh_merging_preserves_host_directives_and_order() -> anyhow::Result<()> {
     let current = "Include ~/.orbstack/ssh/config\nHost fixture\n  HostName fixture.invalid\nHost *\n  IdentityAgent /old/agent.sock\n";
     let include =
         "Include ~/.local/state/hosts/ssh_config\nInclude ~/.config/dotfiles/ssh-agent.conf\n";

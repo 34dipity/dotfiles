@@ -2,7 +2,7 @@
 //!
 //! The crate builds `dotguard`, the git policy gate behind the global hooks and the `~/.local/bin/git` wrapper.
 //! `dotguard-renovate` runs dependency lookups from the same source build without enlarging the Git wrapper.
-//! It also builds `reaper`, the two launchd maintenance agents, and `herdr-agent`, the ssh-agent for Herdr that loads SSH keys from 1Password.
+//! It also builds `reaper` and the two launchd maintenance agents.
 //!
 //! Only the binaries of this crate consume the library, so getters skip `must_use`.
 #![expect(
@@ -16,8 +16,6 @@ pub mod clock;
 pub mod figure_retirement;
 pub mod git_wrapper;
 pub mod gitargv;
-#[cfg(unix)]
-pub mod herdr;
 mod jis_kanji_table;
 pub mod lang;
 pub mod locate;

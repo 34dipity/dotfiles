@@ -1,7 +1,7 @@
 {{- $hashes := dig "lastWrittenHashes" (dict) . }}
 {{- range $target, $set := .retired }}
 {{- if has $.profile (index $.profiles $set) }}
-{{- $remove := not (hasPrefix ".config/opencode/" $target) }}
+{{- $remove := not (regexMatch `(^|[./-])(opencode|herdr|ghostty)([./-]|$)` $target) }}
 {{- if and (not $remove) (hasKey $hashes $target) }}
 {{- $path := $.chezmoi.destDir }}
 {{- $safe := true }}

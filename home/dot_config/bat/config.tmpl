@@ -1,11 +1,6 @@
-# Every shell sets BAT_CONFIG_PATH to this file, so bat reads it on Windows as well as macOS and Linux.
-#
-# `ansi` resolves every syntax colour through the terminal's sixteen ANSI slots,
-# which this repo renders from [palette] into the Ghostty config.
-# That makes the palette the single owner of what a man page or a `bat`-ed file looks like.
-# The alternative — vendoring a Tokyo Night .tmTheme and running `bat cache --build` — gives finer-grained syntax colours in exchange for an asset to keep current and a cache that can go stale without saying so.
+# Use the terminal's ANSI palette for syntax highlighting.
 --theme=ansi
 
-# man pages arrive already wrapped; re-wrapping them mangles tables.
+# Preserve the layout of tables in manual pages.
 --style=plain
 --paging=auto
