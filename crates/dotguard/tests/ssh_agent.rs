@@ -8,6 +8,11 @@ use std::path::Path;
 const SSH: &str = "/usr/bin/ssh";
 
 #[test]
+fn the_guard_builds_no_dedicated_ssh_agent() {
+    assert!(option_env!("CARGO_BIN_EXE_herdr-agent").is_none());
+}
+
+#[test]
 fn openssh_selects_explicit_forwarded_and_local_agents_without_a_helper() -> Result<()> {
     let scope = tempfile::tempdir()?;
     let home = scope.path();
