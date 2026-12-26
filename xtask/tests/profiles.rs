@@ -248,6 +248,32 @@ fn a_retired_target_that_an_ignore_pattern_hides_is_refused() {
 
 #[cfg(unix)]
 #[test]
+fn profiles_remove_only_managed_opencode_files() -> anyhow::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for profile in Profile::ALL {
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        let directory = home.join(".config/opencode");
+        fs::create_dir_all(&directory)?;
+        let managed = directory.join("opencode.json");
+        let private = directory.join("unrelated.json");
+        fs::write(&managed, "{}")?;
+        fs::write(&private, "keep")?;
+        let config = scope.path().join("chezmoi.toml");
+        let settings = xtask::rehearsal::configuration(&root, profile, &home)?;
+        fs::write(&config, settings)?;
+        let mut command = virtual_chezmoi(&root, scope.path(), &config, profile, &home);
+        profiles::output(
+            command.args(["apply", "--force", "--include=remove"]),
+            "remove retired files",
+        )?;
+        assert!(!managed.exists());
+        assert_eq!(fs::read_to_string(private)?, "keep");
+    }
+    Ok(())
+}
+
+#[test]
 fn an_aliased_checkout_keeps_the_ignore_and_remove_verdicts() {
     let snapshot = source_snapshot();
     let scope = tempfile::tempdir().unwrap();
@@ -610,32 +636,6 @@ fn virtual_chezmoi(
         .arg("--override-data")
         .arg(virtual_host(root, profile, home).to_string());
     command
-}
-
-#[test]
-fn profiles_remove_only_managed_opencode_files() -> anyhow::Result<()> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for profile in Profile::ALL {
-        let scope = tempfile::tempdir()?;
-        let home = scope.path().join("home");
-        let directory = home.join(".config/opencode");
-        fs::create_dir_all(&directory)?;
-        let managed = directory.join("opencode.json");
-        let private = directory.join("unrelated.json");
-        fs::write(&managed, "{}")?;
-        fs::write(&private, "keep")?;
-        let config = scope.path().join("chezmoi.toml");
-        let settings = xtask::rehearsal::configuration(&root, profile, &home)?;
-        fs::write(&config, settings)?;
-        let mut command = virtual_chezmoi(&root, scope.path(), &config, profile, &home);
-        profiles::output(
-            command.args(["apply", "--force", "--include=remove"]),
-            "remove retired files",
-        )?;
-        assert!(!managed.exists());
-        assert_eq!(fs::read_to_string(private)?, "keep");
-    }
-    Ok(())
 }
 
 #[test]
@@ -1381,6 +1381,12 @@ fn initialization_keeps_the_selected_checkout_and_existing_prompt_answers() {
         assert_eq!(canonical(Path::new(working_tree)), canonical(&checkout));
         assert_eq!(canonical(Path::new(source_dir)), canonical(&source));
     }
+}
+
+#[test]
+fn the_retired_adapter_check_is_not_an_installation_entry_point() {
+    let recipes = include_str!("../../justfile");
+    assert!(!recipes.contains("check-adapters"));
 }
 
 #[test]
