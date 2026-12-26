@@ -94,7 +94,6 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
             "doppler.project",
             "doppler.secrets.claude",
             "doppler.secrets.codex",
-            "doppler.secrets.opencode",
             "git.email",
             "git.name",
             "herdr_agent.public_keys",
