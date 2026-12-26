@@ -10188,6 +10188,32 @@ fn stack_sync_accepts_different_descendants_at_each_push_destination() -> Result
 }
 
 #[test]
+fn stack_push_retries_the_destinations_that_lack_the_restack() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let scope = stack.fixture.directory.path();
+    let mirror = mirror_of(scope, &stack.checkout)?;
+    let source = stack.checkout.to_str().context("checkout path")?;
+    for (branch, _) in &stack.heads {
+        let spec = format!("+refs/heads/{branch}:refs/heads/{branch}");
+        scoped_git(&mirror, scope, &["fetch", "--quiet", source, &spec]);
+    }
+    let destinations = ["remote", "get-url", "--push", "--all", "origin"];
+    let before = scoped_git(&stack.checkout, scope, &destinations);
+    let output = stack.push()?;
+    assert!(output.status.success());
+    assert_eq!(scoped_git(&stack.checkout, scope, &destinations), before);
+    for (branch, head) in &stack.heads {
+        assert_eq!(remote_head(scope, branch), *head);
+        assert_eq!(scoped_git(&mirror, scope, &["rev-parse", branch]), *head);
+    }
+    assert_eq!(
+        stack.fixture.stack_log().matches("gh-stack push ").count(),
+        1
+    );
+    Ok(())
+}
+
+#[test]
 fn stack_push_checks_every_push_destination_before_changing_any_branch() -> Result<()> {
     let stack = unpublished_restack()?;
     let scope = stack.fixture.directory.path();

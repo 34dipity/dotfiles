@@ -156,17 +156,23 @@ fn require_none<S: AsRef<str>>(evidence: &[S], cause: &str, next: String) -> Res
     })
 }
 
-/// Refuses the pushed branches whose remote head `refused` selects.
+/// Check every destination before returning any that still need the stack.
 /// The next step merges the first foreign commit into its branch or repeats the push.
 fn refuse(
     target: &Target,
     mut members: Vec<Member>,
+    urls: &str,
     refused: fn(Option<RemoteHead>) -> bool,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     members.retain(|member| !member.is_queued);
     let mut branches = Vec::new();
-    for url in push_urls()?.lines() {
-        branches.extend(pushed_branches(&members, url)?);
+    let mut pending = Vec::new();
+    for url in urls.lines() {
+        let destination = pushed_branches(&members, url)?;
+        if destination.iter().any(|branch| unpublished(branch.remote)) {
+            branches.extend(destination);
+            pending.push(url.to_owned());
+        }
     }
     branches.retain(|branch| refused(branch.remote));
     let foreign = branches
@@ -184,13 +190,64 @@ fn refuse(
         (UNPUBLISHED, command(&push))
     };
     let heads = branches.iter().map(|branch| branch.heads.as_str());
-    require_none(&heads.collect::<Vec<_>>(), cause, next)
+    require_none(&heads.collect::<Vec<_>>(), cause, next)?;
+    Ok(pending)
 }
 
 /// Refuses a stack whose remote lacks the head of an active member.
 /// gh-stack reports a refused push of its `sync` as a warning and still exits 0.
 pub(super) fn require_published(target: &Target) -> Result<()> {
-    refuse(target, unmerged_members(target)?, unpublished)
+    refuse(
+        target,
+        unmerged_members(target)?,
+        &push_urls()?,
+        unpublished,
+    )
+    .map(drop)
+}
+
+/// Give gh-stack one origin for both its fetch and its leased push.
+/// Empty values reset Git's lists for the child process only.
+fn one_origin(process: &mut std::process::Command, url: &str) {
+    let settings = [
+        ("remote.origin.url", ""),
+        ("remote.origin.url", url),
+        ("remote.origin.pushurl", ""),
+        ("remote.origin.pushurl", url),
+    ];
+    process.env("GIT_CONFIG_COUNT", settings.len().to_string());
+    for (index, (key, value)) in settings.into_iter().enumerate() {
+        process.env(format!("GIT_CONFIG_KEY_{index}"), key);
+        process.env(format!("GIT_CONFIG_VALUE_{index}"), value);
+    }
+}
+
+fn push_one(target: &Target, lease: &Lease, url: &str) -> Result<()> {
+    for mode in [None, Some("--push")] {
+        let mut git = super::Tool::Git.command();
+        one_origin(&mut git, url);
+        let output = git
+            .args(["remote", "get-url", "--all"])
+            .args(mode)
+            .arg("origin")
+            .output()?;
+        let resolved = String::from_utf8(output.stdout).context("read the scoped origin")?;
+        ensure!(
+            output.status.success() && resolved.lines().eq([url]),
+            "Git couldn't isolate one push destination"
+        );
+    }
+    let mut process = stack_tool(target)?;
+    one_origin(&mut process, url);
+    let output = process
+        .env(super::STACK_TOKEN, &lease.token)
+        .args(["push", "--remote", "origin"])
+        .output()?;
+    ensure!(
+        output.status.success(),
+        "gh-stack push failed for a push destination"
+    );
+    Ok(())
 }
 
 /// Publishes the head of every active stack branch under the stack lease, without another restack.
@@ -203,10 +260,17 @@ pub(super) fn push(target: &Target) -> Result<()> {
     let members = unmerged_members(target)?;
     let lagging = |member: &Member| member.needs_rebase.then(|| member.name.clone());
     let unstacked: Vec<_> = members.iter().skip(1).filter_map(lagging).collect();
-    refuse(target, members, drops_foreign_commits)?;
+    let urls = push_urls()?;
+    let pending = refuse(target, members, &urls, drops_foreign_commits)?;
     let sync = ["pr-workflow", "stack", "sync", "--repo", &target.repo];
     require_none(&unstacked, UNSTACKED, command(&sync))?;
-    let pushed = gh_stack(target, Some(&lease), &["push", "--remote", "origin"]);
+    let pushed = if urls.lines().count() == 1 && !pending.is_empty() {
+        gh_stack(target, Some(&lease), &["push", "--remote", "origin"])
+    } else {
+        pending
+            .iter()
+            .try_for_each(|url| push_one(target, &lease, url))
+    };
     require_published(target)?;
     pushed
 }
