@@ -15,7 +15,6 @@ pub enum Step {
     Nix,
     Desktop,
     Tools,
-    Herdr,
     Integrations,
     PythonStub,
     Keyboard,
@@ -110,7 +109,7 @@ const EVERY: &[Profile] = &[Profile::Mac, Profile::Linux, Profile::Wsl, Profile:
 
 impl Step {
     /// Every step in declaration order, which breaks ties in the run order.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 27] = [
         Self::Mise,
         Self::Runtime,
         Self::Github,
@@ -119,7 +118,6 @@ impl Step {
         Self::Nix,
         Self::Desktop,
         Self::Tools,
-        Self::Herdr,
         Self::Integrations,
         Self::PythonStub,
         Self::Keyboard,
@@ -153,7 +151,6 @@ impl Step {
             Self::Nix => "nix",
             Self::Desktop => "desktop",
             Self::Tools => "tools",
-            Self::Herdr => "herdr",
             Self::Integrations => "integrations",
             Self::PythonStub => "python-stub",
             Self::Keyboard => "keyboard",
@@ -192,7 +189,6 @@ impl Step {
             | Self::Adapters => EVERY,
             Self::Scoop
             | Self::Winget
-            | Self::Herdr
             | Self::PythonStub
             | Self::Keyboard
             | Self::Sshd
@@ -223,10 +219,12 @@ impl Step {
             Self::Runtime | Self::Github => &[Self::Mise],
             Self::Desktop => &[Self::Nix],
             Self::Tools | Self::Upgrade => &[Self::Mise, Self::Nix, Self::Desktop, Self::Scoop],
-            Self::Integrations => &[Self::Tools, Self::Herdr],
-            Self::Ocomment | Self::Domyjob | Self::Fleet | Self::Ocaml | Self::Haskell => {
-                &[Self::Tools]
-            }
+            Self::Integrations
+            | Self::Ocomment
+            | Self::Domyjob
+            | Self::Fleet
+            | Self::Ocaml
+            | Self::Haskell => &[Self::Tools],
             Self::Racket => &[Self::Desktop],
             Self::Guard => &[Self::Runtime],
             Self::Adapters => &ALL_BUT_ADAPTERS,
@@ -234,7 +232,6 @@ impl Step {
             | Self::Scoop
             | Self::Winget
             | Self::Nix
-            | Self::Herdr
             | Self::PythonStub
             | Self::Keyboard
             | Self::Sshd
@@ -316,7 +313,6 @@ impl Step {
                 ".platforms.windows.scoop.apps",
             ],
             (Self::Scoop, _) => &[".platforms.windows.scoop"],
-            (Self::Herdr, _) => &[".platforms.windows.herdr"],
             (Self::Keyboard, _) => &[".platforms.windows.keyboard"],
             (Self::Sshd, _) => &[
                 ".platforms.windows.sshd",
@@ -461,6 +457,7 @@ mod tests {
             );
         }
         assert_eq!(Step::value_variants().len(), Step::ALL.len());
+        assert!(Step::from_str("herdr", false).is_err());
     }
 
     #[test]

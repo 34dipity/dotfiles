@@ -530,7 +530,6 @@ pub(crate) fn execute(context: &TemplateData, runner: &mut impl Runner, step: St
         Step::Scoop
         | Step::Winget
         | Step::PythonStub
-        | Step::Herdr
         | Step::Sshd
         | Step::Keyboard
         | Step::StorageScout => crate::windows::steps::run(context, step)?,
@@ -538,7 +537,6 @@ pub(crate) fn execute(context: &TemplateData, runner: &mut impl Runner, step: St
         Step::Scoop
         | Step::Winget
         | Step::PythonStub
-        | Step::Herdr
         | Step::Sshd
         | Step::Keyboard
         | Step::StorageScout => anyhow::bail!("the {} step runs only on Windows", step.name()),
