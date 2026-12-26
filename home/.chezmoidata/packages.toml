@@ -64,7 +64,6 @@ grpcurl = "grpcurl"
 grype = "grype"
 gum = "gum"
 hadolint = "hadolint"
-herdr = "herdr"
 hexyl = "hexyl"
 hurl = "hurl"
 hyperfine = "hyperfine"
@@ -227,7 +226,6 @@ formulae = [
   "atuin",
   "carapace",
   "gum",
-  "herdr",
   "just",
   "lefthook",
   "navi",
