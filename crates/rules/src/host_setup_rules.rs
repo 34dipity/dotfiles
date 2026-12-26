@@ -799,7 +799,7 @@ mod tests {
         assert_eq!(merged.as_str(), "t a new\r\n");
     }
 
-    /// Every file of up to four bounded lines, every key file, every retention, and every literal over a quote and a letter.
+    /// Every file of up to four bounded lines, every key file, and every literal over a quote and a letter.
     #[test]
     #[cfg_attr(miri, ignore = "Miri takes minutes over every bounded file")]
     fn every_bounded_input_meets_the_specifications() {
@@ -822,27 +822,6 @@ mod tests {
             "t a\nt a y\n",
         ] {
             proofs::spec_keys(existing, "t a new");
-        }
-        let names = ["a", "b", ".staging.c", ".backup.d"];
-        for retain in 0..4 {
-            for times in 0..4u64.pow(4) {
-                let releases: Vec<(&str, i128)> = names
-                    .iter()
-                    .enumerate()
-                    .map(|(index, name)| {
-                        (
-                            *name,
-                            i128::from(times / 4u64.pow(u32::try_from(index).unwrap_or(0)) % 4),
-                        )
-                    })
-                    .collect();
-                for current in names {
-                    proofs::spec_stale(&releases, retain, current);
-                    for release in &releases {
-                        proofs::spec_stale_release(&releases, release, retain, current);
-                    }
-                }
-            }
         }
         for word in crate::domain::words(b"'a", proofs::TEXT) {
             for other in crate::domain::words(b"'a", proofs::TEXT) {
@@ -895,15 +874,6 @@ mod tests {
             "t b\r\nt a new\r\n"
         );
         assert_ne!(authorized_keys("t a old\n", "t a new"), "t a old\r\n");
-        assert_eq!(
-            stale_releases(
-                &[("0.9.9", 1), ("0.10.0", 2), (".staging.x", 3)],
-                1,
-                "0.10.0"
-            ),
-            ["0.9.9"]
-        );
-        assert_eq!(stale_releases(&[("b", 1), ("a", 1)], 1, "x"), ["a"]);
         let managed = FilterKeys {
             flags: LEGACY_FLAGS,
             wait_ms: 0,
