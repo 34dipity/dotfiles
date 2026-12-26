@@ -83,7 +83,6 @@ use prose::prose_rules::standard_applies;
 use pulldown_cmark::{Event, Tag, TagEnd};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -1173,17 +1172,17 @@ fn failure(error: &anyhow::Error, name: &str, rerun: &str) -> Refusal {
     .evidence(format!("command: {rerun}"))
 }
 
-/// Keep line numbers stable and check ambiguous or incomplete delimiters as ordinary text.
-fn live_provenance_text(body: &str) -> Cow<'_, str> {
+/// Only two complete HTML blocks can delimit the notes.
+fn release_notes(body: &str) -> Option<std::ops::Range<usize>> {
     const OPEN: &str = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->";
     const CLOSE: &str = "<!-- end of auto-generated comment: release notes by coderabbit.ai -->";
     if !body.contains(OPEN) {
-        return body.into();
+        return None;
     }
     let mut markers = pulldown_cmark::Parser::new(body)
         .into_offset_iter()
         .filter_map(|(event, range)| {
-            if !matches!(event, Event::Html(_))
+            if !matches!(event, Event::Start(Tag::HtmlBlock))
                 || (range.start > 0 && !body[..range.start].ends_with('\n'))
             {
                 return None;
@@ -1194,26 +1193,50 @@ fn live_provenance_text(body: &str) -> Cow<'_, str> {
     let (Some((OPEN, start)), Some((CLOSE, end)), None) =
         (markers.next(), markers.next(), markers.next())
     else {
-        return body.into();
+        return None;
     };
-    let notes = start.start..end.end;
-    let mut text = body.to_owned();
-    text.replace_range(
-        notes.clone(),
-        &"\n".repeat(body[notes].matches('\n').count()),
-    );
-    text.into()
+    Some(start.start..end.end)
+}
+
+/// Match the description and its editor in one GitHub response.
+fn coderabbit_edited_body(github: &Github, repo: &str, pr: u64, body: &str) -> Result<bool> {
+    const QUERY: &str = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){body editor{__typename ... on Bot{id}}}}}";
+    const CODERABBIT_NODE: &str = "BOT_kgDOCCSy2w";
+    let (owner, name) = repo
+        .split_once('/')
+        .context("repository identity missing")?;
+    let variables = serde_json::json!({"owner":owner,"name":name,"number":pr});
+    let response: serde_json::Value = github.graphql(QUERY, &variables)?;
+    let current = &response["data"]["repository"]["pullRequest"];
+    Ok(response.get("errors").is_none()
+        && current["body"] == body
+        && current["editor"]["__typename"] == "Bot"
+        && current["editor"]["id"] == CODERABBIT_NODE)
+}
+
+/// Preserve line numbers and the fence transitions of the provenance scanner.
+fn provenance_fences(notes: &str) -> String {
+    let mut kept = String::new();
+    for line in notes.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            kept.push_str(line);
+        } else if line.ends_with('\n') {
+            kept.push('\n');
+        }
+    }
+    kept
 }
 
 pub(crate) fn validate(target: &Target, title: String, body: String) -> Result<ValidatedDocument> {
-    validate_pr(target, title, body, |text| Cow::Borrowed(text))
+    validate_pr(target, title, body, None)
 }
 
 fn validate_pr(
     target: &Target,
     title: String,
     body: String,
-    provenance_text: fn(&str) -> Cow<'_, str>,
+    published_pr: Option<(&Github, u64)>,
 ) -> Result<ValidatedDocument> {
     let required = target.conventional_required()?;
     let title_refusal = |cause: &str| {
@@ -1231,12 +1254,17 @@ fn validate_pr(
         )
     })?;
     refuse_attribution("title", &title, || recheck(target, None))?;
-    let projected = platform::contribution::project(Some(&target.repo), &body)?;
+    let mut projected = platform::contribution::project(Some(&target.repo), &body)?;
     refuse_attribution("body", &projected, || recheck(target, Some(&title)))?;
     refuse_provenance("title", &title, || recheck(target, None))?;
-    refuse_provenance("body", &provenance_text(&projected), || {
-        recheck(target, Some(&title))
-    })?;
+    if let Some((github, pr)) = published_pr
+        && let Some(notes) = release_notes(&projected)
+        && coderabbit_edited_body(github, &target.repo, pr, &body)?
+    {
+        let kept = provenance_fences(&projected[notes.clone()]);
+        projected.to_mut().replace_range(notes, &kept);
+    }
+    refuse_provenance("body", &projected, || recheck(target, Some(&title)))?;
     refuse_local_evidence(&body, || recheck(target, Some(&title)))?;
     let body_refusal = |cause: &str, evidence: String| {
         Refusal::new("pr.body", cause, recheck(target, Some(&title))).evidence(evidence)
@@ -2272,7 +2300,7 @@ fn check_live(target: &Target, pr: u64, r#final: bool, rerun: &str) -> Result<()
     let live = live_document(&github, target, pr)?;
     let checked = review_policy::live_binding(&github, target, pr, &live.body, &live)?;
     review_policy::remember(&checked, target, &github, pr)?;
-    let document = validate_pr(target, live.title, live.body, live_provenance_text)?;
+    let document = validate_pr(target, live.title, live.body, Some((&github, pr)))?;
     let destination = destination(&github, &target.repo)?;
     written_to_standard(destination, PULL_REQUEST, &document)?;
     require_issue(
@@ -2478,7 +2506,7 @@ fn make_ready(
     );
     let reviewed = review_policy::live_binding(github, target, pr, &body, &live)?;
     review_policy::admit_ready(&reviewed, target, github, pr)?;
-    let document = validate_pr(target, title, body, live_provenance_text)?;
+    let document = validate_pr(target, title, body, Some((github, pr)))?;
     let destination = destination(github, &target.repo)?;
     let issue = inspect_issue(
         github,

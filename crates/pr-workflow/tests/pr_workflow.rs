@@ -4298,6 +4298,14 @@ fn only_complete_release_notes_exempt_live_pr_text_from_the_provenance_check() -
     const OPEN: &str = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->";
     const MARK: &str = "<!-- coderabbit-ai-generated:v1 -->";
     const CLOSE: &str = "<!-- end of auto-generated comment: release notes by coderabbit.ai -->";
+    let bot = serde_json::json!({"__typename":"Bot","id":"BOT_kgDOCCSy2w"});
+    let edited = |head: &str, body: &str, editor: &serde_json::Value| {
+        serde_json::json!({"data":{"repository":{"pullRequest":{
+            "headRefOid":head, "body":body, "editor":editor,
+            "reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}
+        }}}})
+        .to_string()
+    };
     let notes = format!("{OPEN}\n\n{MARK}\n\n## Changes\n\nPreserve the edit.\n\n{CLOSE}");
     let body = format!("{BODY}\nCloses #23.\n\n{notes}\n");
     let fixture = Fixture::new(BODY)?;
@@ -4314,6 +4322,7 @@ fn only_complete_release_notes_exempt_live_pr_text_from_the_provenance_check() -
         .personal_command("merge")?
         .args(["--pr", "17", "--interval", "0"])
         .env("GH_FIXTURE_VIEWS", views)
+        .env("GH_FIXTURE_GRAPHQL", edited(&fixture.head, &body, &bot))
         .output()?;
     assert_eq!(
         output.status.code(),
@@ -4325,30 +4334,61 @@ fn only_complete_release_notes_exempt_live_pr_text_from_the_provenance_check() -
 
     let written = Fixture::new(&body)?.document("check", "fix: preserve edits")?;
     assert_eq!(refusal(&written)["rule"], "pr.provenance");
-    for (content, accepted) in [
+    let mixed = "```\n~~~\n```";
+    let mut unexpected = Vec::new();
+    let cases = [
         (notes.replace('\n', "\r\n"), true),
         (format!("AI-assisted.\n{notes}"), false),
         (format!("{notes}\nAI-assisted."), false),
         (format!("{OPEN}\n{MARK}"), false),
+        (format!("{notes}\n\n{notes}"), false),
         (format!("{OPEN}\n{MARK}\n{notes}"), false),
         (format!("> {OPEN}\n\nAI-assisted.\n\n{CLOSE}"), false),
         (format!("{OPEN}\n\nAI-assisted.\n\n- {CLOSE}"), false),
         (format!("```\n{OPEN}\n```\n{MARK}\n{CLOSE}"), false),
-    ] {
+        (
+            format!("<!-- Example:\n{OPEN}\nAI-assisted.\n{CLOSE}"),
+            false,
+        ),
+        (format!("{OPEN}\n{MARK}\n<!-- Example:\n{CLOSE}"), false),
+        (
+            format!("{mixed}\n\n{OPEN}\n{MARK}\n{mixed}\n{CLOSE}\n\nAI-assisted."),
+            false,
+        ),
+    ];
+    let edited_notes = cases
+        .into_iter()
+        .map(|(content, accepted)| (content, &bot, None, accepted));
+    let user = serde_json::json!({"__typename":"User","id":"person"});
+    let other = serde_json::json!({"__typename":"Bot","id":"another-bot"});
+    let missing = serde_json::Value::Null;
+    for (content, editor, saved, accepted) in edited_notes.chain([
+        (notes.clone(), &user, None, false),
+        (notes.clone(), &other, None, false),
+        (notes.clone(), &missing, None, false),
+        (notes, &bot, Some("Earlier description."), false),
+    ]) {
         let fixture = Fixture::new(BODY)?;
+        let current = format!("{BODY}\n{content}\n");
         let view = serde_json::json!({
-            "title":"fix: preserve edits","body":format!("{BODY}\n{content}\n"),"state":"OPEN","isDraft":false
+            "title":"fix: preserve edits","body":current,"state":"OPEN","isDraft":false
         });
         let check = fixture
             .command("check")?
             .args(["--pr", "17"])
             .env("GH_FIXTURE_VIEW", view.to_string())
+            .env(
+                "GH_FIXTURE_GRAPHQL",
+                edited(&fixture.head, saved.unwrap_or(&current), editor),
+            )
             .output()?;
-        assert_eq!(check.status.success(), accepted, "{content}");
-        if !accepted {
+        if check.status.success() != accepted {
+            unexpected.push((content, editor, saved));
+        } else if !accepted {
             assert_eq!(refusal(&check)["rule"], "pr.provenance");
         }
     }
+    assert_eq!(unexpected.len(), 0, "{unexpected:#?}");
     Ok(())
 }
 
