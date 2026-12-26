@@ -10353,6 +10353,23 @@ fn a_second_sync_names_every_unpublished_branch_and_fetches_the_foreign_commit()
 }
 
 #[test]
+fn stack_push_skips_a_queued_branch_without_a_local_ref() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let scope = stack.fixture.directory.path();
+    let output = stack
+        .fixture
+        .stack_command(&stack.checkout, &stack.lease, &["push"])?
+        .env(
+            "GH_STACK_FIXTURE_MEMBERS",
+            "parent=merged\nqueued-elsewhere=queued\ntopic",
+        )
+        .output()?;
+    assert!(output.status.success());
+    assert_eq!(remote_head(scope, "topic"), stack.heads[2].1);
+    Ok(())
+}
+
+#[test]
 fn stack_push_leaves_out_merged_and_queued_members() -> Result<()> {
     let stack = unpublished_restack()?;
     let scope = stack.fixture.directory.path();

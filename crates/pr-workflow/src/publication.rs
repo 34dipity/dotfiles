@@ -35,7 +35,7 @@ struct Member {
     needs_rebase: bool,
 }
 
-fn unmerged_members(target: &Target) -> Result<Vec<Member>> {
+fn active_members(target: &Target) -> Result<Vec<Member>> {
     let output = stack_tool(target)?.args(["view", "--json"]).output()?;
     ensure!(
         output.status.success(),
@@ -47,6 +47,10 @@ fn unmerged_members(target: &Target) -> Result<Vec<Member>> {
         serde_json::from_slice(&output.stdout).context("read the stack that gh-stack prints")?;
     let mut members = stack.branches;
     members.retain(|member| !member.is_merged);
+    if let Some(bottom) = members.first_mut() {
+        bottom.needs_rebase = false;
+    }
+    members.retain(|member| !member.is_queued);
     for member in &mut members {
         member.head = commit_of(&format!("refs/heads/{}", member.name))?;
     }
@@ -56,7 +60,6 @@ fn unmerged_members(target: &Target) -> Result<Vec<Member>> {
 fn expected_heads(members: &[Member]) -> Vec<String> {
     members
         .iter()
-        .filter(|member| !member.is_queued)
         .map(|member| format!("{}:{}", member.name, member.head))
         .collect()
 }
@@ -174,15 +177,14 @@ fn require_none<S: AsRef<str>>(evidence: &[S], cause: &str, next: String) -> Res
 /// The next step merges the first foreign commit into its branch or repeats the push.
 fn refuse(
     target: &Target,
-    mut members: Vec<Member>,
+    members: &[Member],
     urls: &str,
     refused: fn(Option<RemoteHead>) -> bool,
 ) -> Result<Vec<String>> {
-    members.retain(|member| !member.is_queued);
     let mut branches = Vec::new();
     let mut pending = Vec::new();
     for url in urls.lines() {
-        let destination = pushed_branches(&members, url)?;
+        let destination = pushed_branches(members, url)?;
         if destination.iter().any(|branch| unpublished(branch.remote)) {
             branches.extend(destination);
             pending.push(url.to_owned());
@@ -201,7 +203,7 @@ fn refuse(
         (FOREIGN, format!("{switch} && git merge --no-edit {head}"))
     } else {
         let mut push = vec!["pr-workflow", "stack", "push", "--repo", &target.repo];
-        let expected = expected_heads(&members);
+        let expected = expected_heads(members);
         for head in &expected {
             push.extend(["--expect-head", head]);
         }
@@ -219,13 +221,7 @@ fn refuse(
 /// Refuses a stack whose remote lacks the head of an active member.
 /// gh-stack reports a refused push of its `sync` as a warning and still exits 0.
 pub(super) fn require_published(target: &Target) -> Result<()> {
-    refuse(
-        target,
-        unmerged_members(target)?,
-        &push_urls()?,
-        unpublished,
-    )
-    .map(drop)
+    refuse(target, &active_members(target)?, &push_urls()?, unpublished).map(drop)
 }
 
 /// Give gh-stack one origin for both its fetch and its leased push.
@@ -286,7 +282,7 @@ fn push_one(target: &Target, lease: &Lease, url: &str) -> Result<()> {
 pub(super) fn push(target: &Target, expected: &[String]) -> Result<()> {
     require_checkout(target)?;
     let lease = Lease::acquire()?;
-    let members = unmerged_members(target)?;
+    let members = active_members(target)?;
     ensure!(
         expected.is_empty() || expected == expected_heads(&members),
         "the stack heads changed since the refused push; inspect the current stack before publishing it"
@@ -297,7 +293,7 @@ pub(super) fn push(target: &Target, expected: &[String]) -> Result<()> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
-    let result = push_locked(target, &lease, members, &mut transaction);
+    let result = push_locked(target, &lease, &members, &mut transaction);
     let status = transaction.wait()?;
     ensure!(
         status.success(),
@@ -311,12 +307,12 @@ pub(super) fn push(target: &Target, expected: &[String]) -> Result<()> {
 fn push_locked(
     target: &Target,
     lease: &Lease,
-    members: Vec<Member>,
+    members: &[Member],
     transaction: &mut Child,
 ) -> Result<()> {
     let input = transaction.stdin.as_mut().context("open Git transaction")?;
     input.write_all(b"start\0")?;
-    for member in &members {
+    for member in members {
         let reference = format!("refs/heads/{}", member.name);
         write!(input, "verify {reference}\0{}\0", member.head)?;
     }
@@ -334,11 +330,11 @@ fn push_locked(
         );
     }
     ensure!(
-        members == unmerged_members(target)?,
+        members == active_members(target)?,
         "the stack changed before Git locked its branches"
     );
     let lagging = |member: &Member| member.needs_rebase.then(|| member.name.clone());
-    let unstacked: Vec<_> = members.iter().skip(1).filter_map(lagging).collect();
+    let unstacked: Vec<_> = members.iter().filter_map(lagging).collect();
     let urls = push_urls()?;
     let pending = refuse(target, members, &urls, drops_foreign_commits)?;
     let sync = ["pr-workflow", "stack", "sync", "--repo", &target.repo];
