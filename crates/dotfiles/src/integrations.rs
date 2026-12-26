@@ -321,7 +321,7 @@ fn kept_lines(initialization: &str, keep: fn(&[u8]) -> bool) -> String {
 /// Installs the herdr integration of each available agent and sets up Context7 for Codex, printing each failure as a warning.
 pub(crate) fn agent_integrations(runner: &mut impl Runner, local_gui: bool) {
     if runner.available(Tool::Herdr) {
-        for agent in [Tool::Claude, Tool::Codex, Tool::Opencode] {
+        for agent in [Tool::Claude, Tool::Codex] {
             if runner.available(agent) {
                 optional(
                     runner,

@@ -1,7 +1,6 @@
 # Agent instruction audit
 
 Every managed global `CLAUDE.md` and `AGENTS.md` renders the partials `home/.chezmoitemplates/partials/agent_policy`, `home/.chezmoitemplates/partials/prose_policy`, and `home/.chezmoitemplates/partials/remote_machines`, and nothing else.
-The OpenCode prompts under `home/dot_config/opencode/agents/` and `home/dot_config/opencode/commands/` add instructions when they run.
 This document classifies every line of those shared templates and prompts.
 A retained text line holds judgment no mechanism can enforce, or it stays until the named follow-up mechanizes it.
 Headings, template actions that render nothing, and front matter lines take the classes `Heading:`, `Directive:`, and `Setting:`.
@@ -25,7 +24,7 @@ A `Merged` row names a code span found in exactly one retained line.
 A `Contradicted` row names an existing skill or such a code span.
 
 The check audits Markdown in the Claude Code `rules`, `agents`, and `commands` directories like a partial.
-The Codex `prompts` directory and the OpenCode `agent`, `agents`, `command`, and `commands` directories get the same audit.
+The audit also covers the Codex `prompts` directory.
 
 ## Retained lines
 
@@ -435,254 +434,6 @@ The notes file stays machine-local, and the agent reads it when needed instead o
 Judgment: what counts as private depends on the destination.
 This repository's secret scan covers only its own publication snapshot.
 
-### `home/dot_config/opencode/agents/reviewer.md`
-
-> ---
-
-Setting: delimits the front matter that OpenCode reads as the agent's configuration.
-
-> description: >-
-
-Setting: opens the description of the agent.
-
->   Read-only code reviewer for diffs, branches, and pull requests.
-
-Setting: names the agent's job.
-
->   Use before committing or merging risky changes.
-
-Setting: states when OpenCode delegates to the agent.
-
-> mode: subagent
-
-Setting: makes the agent a subagent.
-
-> permission:
-
-Setting: opens the agent's permission map.
-
->   edit: deny
-
-Setting: denies the edit tool.
-
->   bash:
-
-Setting: opens the shell permission map.
-
->     "*": ask
-
-Setting: asks before any shell command that no entry below permits.
-
->     git status*: allow
-
-Setting: permits a read-only Git command without asking.
-
->     git diff*: allow
-
-Setting: permits a read-only Git command without asking.
-
->     git log*: allow
-
-Setting: permits a read-only Git command without asking.
-
->     git show*: allow
-
-Setting: permits a read-only Git command without asking.
-
->     git branch*: allow
-
-Setting: permits a read-only Git command without asking.
-
->     git merge-base*: allow
-
-Setting: permits a read-only Git command without asking.
-
-> Review changes with rigor and pragmatism.
-
-Judgment: the strictness a finding needs depends on the change.
-
-> Never edit files.
-
-Judgment: `edit: deny` blocks the edit tool, but a shell command the user approves can still write, and no setting separates such a command from a read.
-
-> Check each change for:
-
-Judgment: introduces the review criteria that follow.
-
-> 1. Correctness: logic errors, unhandled edge cases, race conditions
-
-Judgment: finding these defects requires reading the change.
-
-> 2. Security: injection, path traversal, secret leakage, unsafe deserialization
-
-Judgment: finding these defects requires reading the change.
-
-> 3. Performance: obvious regressions
-
-Judgment: finding these defects requires reading the change.
-
-> 4. Maintainability: misleading names, swallowed errors, dead code
-
-Judgment: finding these defects requires reading the change.
-
-> 5. Tests: untested critical paths
-
-Judgment: which paths count as critical depends on the change.
-
-> Rules:
-
-Judgment: introduces the review rules that follow.
-
-> - Skip formatting and style, which formatters and linters cover.
-
-Judgment: whether a comment concerns style or behavior requires reading it.
-
-> - Cite `path:line` for every finding, state its impact in one sentence, and suggest a concrete fix.
-
-Judgment: whether an impact and a fix hold up requires reading the change.
-
-> - Tag severity: [blocker], [warn], or [nit].
-
-Judgment: which severity fits a finding depends on its impact.
-
-> - Never invent issues.
-
-Judgment: whether a finding holds requires reading the change.
-
-> Say so when the change holds up.
-
-Judgment: whether the change holds up requires reading it.
-
-### `home/dot_config/opencode/commands/commit.md`
-
-> ---
-
-Setting: delimits the front matter that OpenCode reads as the command's configuration.
-
-> description: >-
-
-Setting: opens the description of the command.
-
->   Commit staged changes with a Conventional Commit message
-
-Setting: describes the command in the command list.
-
-> agent: build
-
-Setting: runs the command with the agent that may edit and commit.
-
-> Create one commit from the staged changes.
-
-Judgment: whether the staged changes form one coherent commit requires reading them.
-
-> 1. Inspect them with `git diff --staged --stat`, then `git diff --staged`.
-
-Judgment: the message can describe only what the agent has read.
-
->    With nothing staged, show `git status` and ask what to stage.
-
-Judgment: what belongs in a commit stays the user's decision.
-
->    Never stage anything yourself.
-
-Judgment: what belongs in a commit stays the user's decision.
-
-> 2. Write an English Conventional Commit message:
-
-Follow-up F3: dotguard `commit-msg` refuses a non-English message, but no hook checks the Conventional Commits header.
-
-> - `type(scope): summary`, with the scope only when it clarifies
-
-Follow-up F3: the header form stays unchecked, and whether a scope clarifies stays judgment.
-
-> - imperative mood, all-lowercase summary, no trailing period, at most 72 characters
-
-Follow-up F3: the case, the trailing period, and the length stay unchecked, and the mood stays judgment.
-
-> - an optional body explaining why, not what
-
-Judgment: what a reader needs to know about the reason depends on the change.
-
-> 3. Commit with `git commit`, passing the message through a heredoc.
-
-Judgment: the heredoc keeps a multi-line message intact through the shell, and no gate checks how a message arrived.
-
-> 4. Show `git log -1 --stat` to confirm.
-
-Judgment: whether the commit holds the intended changes requires reading its contents.
-
-### `home/dot_config/opencode/commands/pr.md`
-
-> ---
-
-Setting: delimits the front matter that OpenCode reads as the command's configuration.
-
-> description: >-
-
-Setting: opens the description of the command.
-
->   Open a GitHub pull request for the current branch
-
-Setting: describes the command in the command list.
-
-> agent: build
-
-Setting: runs the command with the agent that may run `pr-workflow`.
-
-> Open a PR for the current branch.
-
-Judgment: whether the branch stands ready for review requires reading it.
-
-> 1. Read `git status` and `git log <base>..HEAD`, where base names the repository's default branch.
-
-Judgment: the document can describe only what the agent has read.
-
-> 2. Load the `pull-request` skill and create the PR with `pr-workflow create`.
-
-Follow-up F4: nothing stops a direct `gh pr create` yet.
-
-> 3. Print the URL of the new PR.
-
-Judgment: which result the reader needs depends on the task.
-
-### `home/dot_config/opencode/commands/review.md`
-
-> ---
-
-Setting: delimits the front matter that OpenCode reads as the command's configuration.
-
-> description: >-
-
-Setting: opens the description of the command.
-
->   Review the current branch's diff from its base branch
-
-Setting: describes the command in the command list.
-
-> agent: reviewer
-
-Setting: runs the command with the read-only reviewer agent.
-
-> Review every change on the current branch.
-
-Judgment: reviewing a change requires reading it.
-
-> 1. Find the base branch with `git symbolic-ref --short refs/remotes/origin/HEAD`, falling back to `main`, then `master`.
-
-Judgment: a branch can target a base other than the default, which the agent notices from the history.
-
-> 2. Diff the whole branch: `git merge-base <base> HEAD`, then `git diff <merge-base>...HEAD`.
-
-Judgment: the review covers only what the agent has read.
-
-> 3. Apply your review rules: severity-tagged findings with `path:line` and concrete fixes, no style noise.
-
-Judgment: points at the reviewer agent's rules, each of which needs judgment.
-
-> 4. Order findings by severity, and end with a one-line verdict.
-
-Judgment: the verdict weighs the findings.
-
 ## Removed lines
 
 Each removed line names what holds it now:
@@ -732,7 +483,7 @@ Experimental skill maintenance stays off until the machine's explicit opt-in.
 | In `pr.md`, open a pull request using `gh`. | Merged | Superseded by `for PR creation, document edits, and ready transitions`. |
 | In `pr.md`, the English title of at most 72 characters in imperative mood. | Contradicted | `pull-request` requires an English Conventional Commits title unless the destination has its own rules, and `pr-workflow` checks the syntax in `crates/pr-workflow/src/lib.rs`. |
 | In `pr.md`, a body with `## Summary`, `## Changes`, and `## Notes` sections. | Contradicted | `pull-request` prescribes `Why`, `Changes`, and `Validation` when the destination has no template. |
-| In `pr.md`, run `gh pr create` with the base, title, and body. | Merged | Replaced by `create the PR with`. |
+| In `pr.md`, run `gh pr create` with the base, title, and body. | Merged | Replaced by `for PR creation, document edits, and ready transitions`. |
 | In `pr.md`, the Japanese reply line. | Merged | Restated by `Reply in Japanese`. |
 | In `reviewer.md`, the Japanese review line. | Merged | Restated by `Reply in Japanese`. |
 
@@ -746,12 +497,12 @@ The others have no scoped issue yet, and each gets its own issue under #42 befor
 
 Issue #44 adds one checker.
 The `pre-commit` and `commit-msg` gates, `pr-workflow check`, `create`, and `edit`, OComment, and the Claude Code `Stop` hook call it.
-Codex and OpenCode hooks call it too.
+Codex hooks call it too.
 It refuses outward-facing text in another language or with more than one sentence on a line.
 
 ### F2:
 
-The Claude Code shell on Windows and the Codex and OpenCode shells on every host resolve tools through `mise activate` or mise shims, so a pinned version applies without `mise x`.
+The Claude Code shell on Windows and the Codex shell on every host resolve tools through `mise activate` or mise shims, so a pinned version applies without `mise x`.
 
 ### F3:
 

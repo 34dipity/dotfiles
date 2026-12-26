@@ -104,9 +104,6 @@ skills: trust
 inventory: trust
     mise x -- cargo xtask inventory
 
-adapters: trust
-    mise x -- cargo xtask check-adapters
-
 secrets: trust
     mise x -- cargo xtask check-secrets
 

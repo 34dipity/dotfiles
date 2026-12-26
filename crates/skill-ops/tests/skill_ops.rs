@@ -73,6 +73,7 @@ fn catalog_changes_follow_all_resources_and_nested_broken_links_fail() -> Result
 fn native_observation_signals_are_distinct_and_private_payloads_are_not_retained() -> Result<()> {
     let (root, catalog, _) = fixture()?;
     let mut input = json!({"hook_event_name":"PostToolUse","session_id":"private-session","tool_use_id":"private-call","tool_name":"Read","tool_input":{"file_path":root.path().join("alpha/SKILL.md"),"private":"secret-marker"},"tool_response":{}});
+    assert!(observations("opencode", &input, &catalog, root.path()).is_err());
     let events = observations("claude", &input, &catalog, root.path())?;
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].signal, Signal::FileRead);
@@ -1269,7 +1270,7 @@ fn expected_failures_record_no_incident() -> Result<()> {
 #[test]
 fn native_failures_record_automatically_and_expected_signals_do_not() -> Result<()> {
     let state = tempfile::tempdir()?;
-    for client in ["claude", "codex", "opencode"] {
+    for client in ["claude", "codex"] {
         assert!(skill_ops::record_native_failure(
             state.path(),
             client,
@@ -1289,19 +1290,17 @@ fn native_failures_record_automatically_and_expected_signals_do_not() -> Result<
     let refusal =
         platform::refusal::Refusal::new("hook.shell-write", "a write was refused", "use Edit")
             .evidence("fixture");
-    for client in ["claude", "opencode"] {
-        assert!(skill_ops::record_native_failure(
-            state.path(),
-            client,
-            &serde_json::json!({"session_id": client, "tool_response": {"output": refusal.line()}})
-        )?);
-    }
+    assert!(skill_ops::record_native_failure(
+        state.path(),
+        "claude",
+        &serde_json::json!({"session_id": "claude", "tool_response": {"output": refusal.line()}})
+    )?);
     assert!(skill_ops::record_native_failure(
         state.path(),
         "claude",
         &serde_json::json!({"session_id": "child-status", "tool_response": {"exit_code": 2, "stderr": "failed child"}})
     )?);
-    assert_eq!(incidents(state.path())?.len(), 7);
+    assert_eq!(incidents(state.path())?.len(), 5);
     Ok(())
 }
 
@@ -1366,9 +1365,7 @@ fn native_output_only_delivery_is_limited_to_the_official_codex_shape() -> Resul
     let mut output_only = native_refusal_event();
     output_only["tool_response"] = output_only["tool_response"]["output"].clone();
     assert_native_source("codex", &output_only, None)?;
-    for client in ["claude", "opencode"] {
-        assert_native_source(client, &output_only, Some(Source::GateRefusal))?;
-    }
+    assert_native_source("claude", &output_only, Some(Source::GateRefusal))?;
     for (field, value) in [
         ("tool_name", serde_json::json!("Read")),
         ("hook_event_name", serde_json::Value::Null),

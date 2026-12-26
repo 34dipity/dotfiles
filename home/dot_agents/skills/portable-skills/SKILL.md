@@ -1,14 +1,14 @@
 ---
 name: portable-skills
 description: >-
-  Create or maintain shared agent skills and their dotfiles installation for Claude Code, Codex, OpenCode, and other capable clients.
+  Create or maintain shared agent skills and their dotfiles installation for Claude Code, Codex, and other capable clients.
   Use for skill portability and multi-machine distribution, not ordinary app deployment.
 ---
 
 # Portable shared skills
 
 Keep one canonical skill under the dotfiles-managed `~/.agents/skills/NAME` tree, with a meaningful name and a short discriminating description in `SKILL.md`.
-Codex and OpenCode discover this tree directly.
+Codex discovers the shared tree directly.
 For Claude Code, link `~/.claude/skills/NAME` to the same directory with a relative path.
 After changing a client integration, verify discovery with the installed clients and their current official documentation.
 Never make a copy that can drift, point a permanent link into a temporary checkout, or overwrite unrelated client settings or login state.

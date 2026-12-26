@@ -1153,7 +1153,7 @@ pub(crate) fn scripts(scripts: &[crate::legacy::InspectedScript]) -> Vec<String>
     findings
 }
 
-/// Answer a Claude Code or Codex `PostToolUse` event, or an `OpenCode` bridge event.
+/// Answer a Claude Code or Codex `PostToolUse` event.
 ///
 /// # Errors
 /// Returns an error when reading the hook payload or serializing its response fails.

@@ -45,7 +45,7 @@ project = {{ promptStringOnce . "doppler.project" "Doppler project (optional)" "
 config = {{ promptStringOnce . "doppler.config" "Doppler config (optional)" "" | quote }}
 
 [data.doppler.secrets]
-{{- range (list "claude" "codex" "opencode") }}
+{{- range (list "claude" "codex") }}
 {{ . }} = {{ dig "doppler" "secrets" . (list) $ | toJson }}
 {{- end }}
 

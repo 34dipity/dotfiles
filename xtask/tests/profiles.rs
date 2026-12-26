@@ -94,7 +94,6 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
             "doppler.project",
             "doppler.secrets.claude",
             "doppler.secrets.codex",
-            "doppler.secrets.opencode",
             "git.email",
             "git.name",
             "herdr_agent.public_keys",
@@ -230,6 +229,17 @@ fn an_ignore_pattern_that_matches_nothing_is_refused() {
 }
 
 #[test]
+fn retired_targets_link_to_the_removal_conditions() {
+    let text = profiles::targets_reference(&serde_json::json!({
+        "profiles": {"every": ["mac"]},
+        "retired": {".config/opencode/opencode.json": "every"},
+    }));
+    let (_, retired) = text.split_once("## Retired targets").unwrap();
+    assert!(retired.contains("(../../home/.chezmoiremove)"));
+    assert!(retired.contains("| `.config/opencode/opencode.json` | every | mac |"));
+}
+
+#[test]
 fn a_retired_target_that_an_ignore_pattern_hides_is_refused() {
     let snapshot = source_snapshot();
     let retired = snapshot.path().join("home/.chezmoidata/retired.toml");
@@ -245,6 +255,55 @@ fn a_retired_target_that_an_ignore_pattern_hides_is_refused() {
         ))
     });
     assert_eq!(refused, Profile::ALL.map(|_| true), "{error}");
+}
+
+#[test]
+fn profiles_remove_only_managed_opencode_files() -> anyhow::Result<()> {
+    use sha2::Digest as _;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for profile in Profile::ALL {
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        let directory = home.join(".config/opencode");
+        fs::create_dir_all(&directory)?;
+        let managed = directory.join("opencode.json");
+        let private = directory.join("unrelated.json");
+        fs::write(&managed, "{}")?;
+        fs::write(&private, "keep")?;
+        let config = scope.path().join("chezmoi.toml");
+        let settings = xtask::rehearsal::configuration(&root, profile, &home)?;
+        fs::write(&config, settings)?;
+        let personal = directory.join("AGENTS.md");
+        fs::write(&personal, "personal")?;
+        let mut command = virtual_chezmoi(&root, scope.path(), &config, profile, &home);
+        profiles::output(
+            command.args(["apply", "--force", "--include=remove"]),
+            "preserve files without an installation record",
+        )?;
+        assert!(personal.is_file());
+        assert_eq!(fs::read_to_string(&managed)?, "{}");
+        let mut overrides = virtual_host(&root, profile, &home);
+        overrides["lastWrittenHashes"] = serde_json::json!({
+            ".config/opencode/opencode.json": xtask::build_inputs::hex(&sha2::Sha256::digest(b"{}")),
+            ".config/opencode/AGENTS.md": xtask::build_inputs::hex(&sha2::Sha256::digest(b"previous")),
+        });
+        profiles::output(
+            profiles::chezmoi(&root, scope.path(), &config, &home)
+                .arg("--override-data")
+                .arg(overrides.to_string())
+                .args(["apply", "--force", "--include=remove"]),
+            "remove unchanged files",
+        )?;
+        assert!(!managed.exists());
+        assert_eq!(fs::read_to_string(&personal)?, "personal");
+        assert_eq!(fs::read_to_string(private)?, "keep");
+        let listing = profiles::output(
+            virtual_chezmoi(&root, scope.path(), &config, profile, &home).arg("managed"),
+            "list active targets",
+        )?;
+        assert!(!std::str::from_utf8(&listing.stdout)?.contains("opencode"));
+    }
+    Ok(())
 }
 
 #[cfg(unix)]
@@ -1392,6 +1451,12 @@ fn initialization_keeps_the_selected_checkout_and_existing_prompt_answers() {
 }
 
 #[test]
+fn the_retired_adapter_check_is_not_an_installation_entry_point() {
+    let recipes = include_str!("../../justfile");
+    assert!(!recipes.contains("check-adapters"));
+}
+
+#[test]
 fn recipe_references_are_commands_rather_than_prose() {
     let found = |text: &str, markdown: bool| -> Vec<String> {
         quality::recipe_references(text, markdown)
@@ -1424,7 +1489,7 @@ fn agent_launchers_require_doppler_wherever_they_render() {
     use xtask::tool::Tool;
     assert_eq!(
         entry_requirements(
-            r#"  ^dotfiles --root "/source" agent opencode --config "/config" -- ...$args"#
+            r#"  ^dotfiles --root "/source" agent claude --config "/config" -- ...$args"#
         ),
         [Tool::Doppler]
     );
@@ -1455,7 +1520,7 @@ fn agent_launchers_require_doppler_wherever_they_render() {
 
 #[test]
 fn a_profile_without_the_package_an_entry_point_needs_is_unprovisioned() {
-    let launcher = "^dotfiles agent opencode";
+    let launcher = "^dotfiles agent claude";
     let without = serde_json::json!({"tools": {"common": ["jq"]}});
     assert_eq!(
         profiles::unprovisioned(Profile::Mac, &without, "", launcher),

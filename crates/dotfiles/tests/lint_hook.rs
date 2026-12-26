@@ -909,30 +909,6 @@ fn malformed_git_markers_cannot_select_repository_configuration() {
     assert!(blocked.contains("invalid gitfile format"), "{blocked}");
 }
 
-#[test]
-fn opencode_blocks_a_shell_finding_and_admits_its_fix() {
-    let root = tempfile::tempdir().unwrap();
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lint-adapter.ts");
-    for (source, expected) in [
-        ("#!/bin/sh\necho $undefined\n", "blocked"),
-        ("#!/bin/sh\nprintf '%s\\n' 'clean'\n", "clean"),
-    ] {
-        std::fs::write(root.path().join("probe.sh"), source).unwrap();
-        let output = fixture_command(platform::tool::Tool::Bun.executable(), root.path())
-            .arg(&fixture)
-            .arg(root.path())
-            .arg(env!("CARGO_BIN_EXE_dotfiles"))
-            .arg(expected)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-}
-
 #[cfg(target_os = "macos")]
 #[test]
 fn the_system_bash_reports_bash4_features_with_a_hook_reproducer() {

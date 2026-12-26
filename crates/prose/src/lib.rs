@@ -1895,7 +1895,6 @@ pub fn commit_gate(
 }
 
 const CLIENT_SETTINGS: [&str; 2] = [".codex/hooks.json", ".claude/settings.json"];
-pub const REPLY_PLUGIN: &str = ".config/opencode/plugins/prose.ts";
 
 /// Removes retired reply handlers from Stop groups and keeps every other setting.
 ///
@@ -1938,11 +1937,11 @@ pub fn remove_reply_hooks(mut value: Value) -> Result<Value> {
     Ok(value)
 }
 
-/// Removes installed reply hooks and the retired `OpenCode` plugin.
+/// Removes retired reply hooks from Claude Code and Codex settings.
 ///
 /// # Errors
 ///
-/// Returns an error when reading, validating, or writing client settings fails, or removing the plugin fails.
+/// Returns an error when reading, validating, or writing client settings fails.
 pub fn remove_reply_checks(user_directory: &Path) -> Result<()> {
     for relative in CLIENT_SETTINGS {
         let path = user_directory.join(relative);
@@ -1955,9 +1954,7 @@ pub fn remove_reply_checks(user_directory: &Path) -> Result<()> {
             skill_ops::write_json(&path, &next, true)?;
         }
     }
-    let plugin = user_directory.join(REPLY_PLUGIN);
-    platform::cleanup::absent_ok(fs::remove_file(&plugin))
-        .with_context(|| format!("remove the retired reply plugin {}", plugin.display()))
+    Ok(())
 }
 
 /// Locates a tool the source checkout pins, for the installed checker to run outside that checkout.

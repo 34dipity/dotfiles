@@ -494,6 +494,14 @@ fn check_snapshots_preserve_sources_and_exclude_builds_and_unrelated_state() -> 
         b"pub fn guard() {}\n"
     );
     assert!(!output.join("unrelated-state").try_exists()?);
+    for path in [
+        "package.json",
+        "bun.lock",
+        "tsconfig.json",
+        "home/dot_config/opencode",
+    ] {
+        assert!(!output.join(path).try_exists()?);
+    }
     assert_eq!(
         fs::read(output.join("docs/skills/decisions/alpha.json"))?,
         fs::read(root.path().join("docs/skills/decisions/alpha.json"))?

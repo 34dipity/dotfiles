@@ -141,7 +141,7 @@ const PROMPT_AUDIT: &str = "# Audit
 
 ## Retained lines
 
-### `home/dot_config/opencode/agents/reviewer.md`
+### `home/dot_claude/agents/reviewer.md`
 
 > ---
 
@@ -165,8 +165,8 @@ Judgment: what a review finds is judgment.
 
 #[test]
 fn front_matter_lines_are_settings_and_body_lines_are_not() {
-    let prompts = [("home/dot_config/opencode/agents/reviewer.md", PROMPT)];
-    let exists = |path: &str| path == "home/dot_config/opencode/agents/reviewer.md";
+    let prompts = [("home/dot_claude/agents/reviewer.md", PROMPT)];
+    let exists = |path: &str| path == "home/dot_claude/agents/reviewer.md";
     assert_eq!(
         findings(&prompts, PROMPT_AUDIT, &exists, &SKILLS),
         Vec::<String>::new()
@@ -188,7 +188,7 @@ fn front_matter_lines_are_settings_and_body_lines_are_not() {
 "
     );
     let reported = findings(
-        &[("home/dot_config/opencode/agents/reviewer.md", &body)],
+        &[("home/dot_claude/agents/reviewer.md", &body)],
         PROMPT_AUDIT,
         &exists,
         &SKILLS,
@@ -597,10 +597,6 @@ fn every_file_a_client_loads_as_instructions_is_found() {
         "home/dot_claude/agents/pusher.md",
         "home/dot_claude/commands/push.md",
         "home/dot_codex/prompts/push.md",
-        "home/dot_config/opencode/agents/pusher.md",
-        "home/dot_config/opencode/agent/pusher.md",
-        "home/dot_config/opencode/commands/push.md",
-        "home/dot_config/opencode/command/push.md",
     ] {
         let root = repository();
         write(
@@ -629,7 +625,7 @@ fn every_file_a_client_loads_as_instructions_is_found() {
 #[test]
 fn a_prompt_file_is_audited_line_by_line() -> anyhow::Result<()> {
     let root = repository();
-    let path = "home/dot_config/opencode/agents/reviewer.md";
+    let path = "home/dot_claude/agents/reviewer.md";
     write(root.path(), path, PROMPT);
     let message = refusal(root.path());
     assert!(message.contains(&format!("{path}:5")), "{message}");
@@ -692,5 +688,9 @@ fn an_unreadable_partial_names_the_file_and_the_next_action() {
 
 #[test]
 fn the_repository_instruction_files_are_fully_audited() -> anyhow::Result<()> {
+    assert_eq!(
+        xtask::instruction_audit::PROFILE_FILES.as_slice(),
+        ["dot_claude/CLAUDE.md.tmpl", "dot_codex/AGENTS.md.tmpl"]
+    );
     check(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."))
 }

@@ -1,7 +1,7 @@
 {
-  "revision": "c11b87d0280d35d94efd4190dbd17d923844d4608fa56e367b8aca991456cc9c",
+  "revision": "49fe3e7ff4cbdb81cee9d85ec80ae2a8d33f7de46040a295571a8fbe83ce3dcb",
   "outcome": "implemented",
-  "reason": "Keep catalog discovery, dependency loading, observations, and evidence-backed maintenance separate from native installation.\nThe tool bindings are part of the catalog revision, and inventory tests reject missing coverage, changed pins, and incompatible profiles.",
+  "reason": "The native hooks in Claude Code and Codex record observations and request maintenance.\nThe installation no longer needs a separate plugin or its JavaScript dependencies.",
   "evidence": [
     "home/dot_agents/skills/skill-operations/SKILL.md",
     "home/dot_agents/skills/skill-operations/references/operations.md",

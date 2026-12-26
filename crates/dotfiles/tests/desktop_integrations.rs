@@ -1,9 +1,15 @@
+#[cfg(target_os = "linux")]
 use anyhow::{Context, Result, ensure};
+#[cfg(target_os = "linux")]
 use serde_json::Value;
+#[cfg(target_os = "linux")]
 use std::fs;
+#[cfg(target_os = "linux")]
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
 use std::process::{Command, Output};
 
+#[cfg(target_os = "linux")]
 fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
@@ -11,11 +17,7 @@ fn root() -> &'static Path {
         .unwrap()
 }
 
-/// The chezmoi source state of the checkout.
-fn source() -> PathBuf {
-    dotfiles::source_state(root())
-}
-
+#[cfg(target_os = "linux")]
 fn successful(command: &mut Command) -> Result<Output> {
     let output = command.output().context("start native verification tool")?;
     ensure!(
@@ -27,6 +29,7 @@ fn successful(command: &mut Command) -> Result<Output> {
     Ok(output)
 }
 
+#[cfg(target_os = "linux")]
 fn pinned_tool(name: &str) -> Result<PathBuf> {
     let output = successful(platform::process::command("mise").args(["which", name]))?;
     let path = PathBuf::from(String::from_utf8(output.stdout)?.trim());
@@ -35,191 +38,6 @@ fn pinned_tool(name: &str) -> Result<PathBuf> {
         "missing pinned {name}"
     );
     Ok(path)
-}
-
-fn copy_opencode_templates(destination: &Path) -> Result<()> {
-    for directory in [".chezmoidata"] {
-        let target = destination.join(directory);
-        fs::create_dir_all(&target)?;
-        for entry in fs::read_dir(source().join(directory))? {
-            let entry = entry?;
-            fs::copy(entry.path(), target.join(entry.file_name()))?;
-        }
-    }
-    let relative = Path::new(".chezmoitemplates/partials/onepassword_mcp_command");
-    let target = destination.join(relative);
-    fs::create_dir_all(target.parent().context("partial parent is missing")?)?;
-    fs::copy(source().join(relative), target)?;
-    fs::write(destination.join("chezmoi.toml"), "")?;
-    Ok(())
-}
-
-fn opencode_command(chezmoi: &Path, fixture: &Path, home: &Path, profile: &str) -> Result<Command> {
-    let os = if profile == "mac" {
-        "darwin"
-    } else if profile == "wsl" {
-        "linux"
-    } else {
-        profile
-    };
-    let overrides = serde_json::to_string(&serde_json::json!({
-        "profile": profile,
-        "chezmoi": {"os": os, "homeDir": home},
-    }))?;
-    let template = fs::read_to_string(source().join("dot_config/opencode/opencode.json.tmpl"))?;
-    let mut command = platform::process::command(chezmoi);
-    command
-        .arg("--config")
-        .arg(fixture.join("chezmoi.toml"))
-        .arg("--source")
-        .arg(fixture)
-        .arg("--cache")
-        .arg(fixture.join("cache"))
-        .arg("--persistent-state")
-        .arg(fixture.join("state.boltdb"))
-        .arg("--override-data")
-        .arg(overrides)
-        .args(["execute-template", &template])
-        .env("HOME", home)
-        .env("USERPROFILE", home)
-        .env("DOTFILES_ONEPASSWORD_APP", home.join("absent-app"))
-        .env("PATH", home);
-    for name in ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"] {
-        command.env_remove(name);
-    }
-    Ok(command)
-}
-
-#[test]
-fn opencode_registers_only_configured_services_when_tools_are_installed() -> Result<()> {
-    const BUILD: &str = "0123456789abcdef";
-    let chezmoi = pinned_tool("chezmoi")?;
-    let temporary = tempfile::tempdir()?;
-    copy_opencode_templates(temporary.path())?;
-    for profile in ["mac", "linux", "windows", "wsl"] {
-        let home = temporary
-            .path()
-            .join(format!("{profile} home & ' quote 🦀"));
-        let versions = home.join(".cargo/domyjob/versions");
-        let executable = if profile == "windows" {
-            "domyjob.exe"
-        } else {
-            "domyjob"
-        };
-        let program = versions.join(BUILD).join("bin").join(executable);
-        fs::create_dir_all(program.parent().context("program parent is missing")?)?;
-        fs::write(&program, "owned executable fixture")?;
-        fs::write(versions.join("pinned"), BUILD)?;
-        let output = successful(&mut opencode_command(
-            &chezmoi,
-            temporary.path(),
-            &home,
-            profile,
-        )?)?;
-        let document: Value = serde_json::from_slice(&output.stdout)?;
-        let servers = document["mcp"]
-            .as_object()
-            .context("MCP servers must be a map")?;
-        assert_eq!(servers.len(), 2, "{profile}: {servers:?}");
-        for name in ["github", "playwright"] {
-            assert!(servers.contains_key(name), "{profile}: missing {name}");
-        }
-    }
-    Ok(())
-}
-
-#[test]
-fn opencode_context7_requires_a_local_linux_desktop() -> Result<()> {
-    let chezmoi = pinned_tool("chezmoi")?;
-    let template = fs::read_to_string(source().join("dot_config/opencode/opencode.json.tmpl"))?;
-    let temporary = tempfile::tempdir()?;
-    let config = temporary.path().join("chezmoi.toml");
-    fs::write(&config, "")?;
-    copy_opencode_templates(temporary.path())?;
-    let home = temporary.path().join("home");
-    fs::create_dir(&home)?;
-    let bin = temporary.path().join("bin");
-    fs::create_dir(&bin)?;
-    let desktop = bin.join(if cfg!(windows) {
-        "1password.exe"
-    } else {
-        "1password"
-    });
-    let server = bin.join(if cfg!(windows) {
-        "1password-mcp.exe"
-    } else {
-        "1password-mcp"
-    });
-    let app = temporary.path().join("1Password.app");
-    let ssh = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"];
-    for native in [false, true] {
-        if native {
-            fs::create_dir(&app)?;
-            for program in [&desktop, &server] {
-                fs::write(program, "")?;
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    fs::set_permissions(program, fs::Permissions::from_mode(0o755))?;
-                }
-            }
-        }
-        for os in ["linux", "darwin", "windows"] {
-            let profile = if os == "darwin" { "mac" } else { os };
-            let override_data = serde_json::to_string(
-                &serde_json::json!({"profile": profile, "chezmoi": {"os": os, "homeDir": home}}),
-            )?;
-            for mask in 0..=8 {
-                let mut command = platform::process::command(&chezmoi);
-                command
-                    .arg("--config")
-                    .arg(&config)
-                    .arg("--source")
-                    .arg(temporary.path())
-                    .arg("--cache")
-                    .arg(temporary.path().join("cache"))
-                    .arg("--persistent-state")
-                    .arg(temporary.path().join("state.boltdb"))
-                    .arg("--override-data")
-                    .arg(&override_data)
-                    .args(["execute-template", &template])
-                    .env("DOTFILES_ONEPASSWORD_APP", &app)
-                    .env("PATH", &bin);
-                for (index, name) in ssh.iter().enumerate() {
-                    command.env_remove(name);
-                    if mask == 8 {
-                        command.env(name, "");
-                    } else if mask & (1 << index) != 0 {
-                        command.env(name, "remote");
-                    }
-                }
-                let output = successful(&mut command)?;
-                let document: Value = serde_json::from_slice(&output.stdout)?;
-                let expected = os == "windows"
-                    || (matches!(os, "linux" | "darwin") && native && matches!(mask, 0 | 8));
-                assert_eq!(
-                    document.get("plugin"),
-                    expected
-                        .then(|| serde_json::json!(["@upstash/context7-opencode"]))
-                        .as_ref(),
-                    "os={os}, native={native}, ssh={mask}"
-                );
-                let mcp_available =
-                    matches!(os, "linux" | "darwin") && native && matches!(mask, 0 | 8);
-                assert_eq!(
-                    document.pointer("/mcp/1password"),
-                    mcp_available
-                        .then(|| serde_json::json!({
-                            "type": "local", "command": [server], "enabled": true,
-                        }))
-                        .as_ref(),
-                    "os={os}, native={native}, ssh={mask}"
-                );
-                assert_eq!(document["autoupdate"], false);
-            }
-        }
-    }
-    Ok(())
 }
 
 #[cfg(target_os = "linux")]
@@ -428,11 +246,11 @@ mod debsig {
 }
 
 #[test]
-fn bundle_launchers_written_by_earlier_repositories_are_taken_over() {
+fn bundle_launchers_replace_only_known_legacy_scripts() {
     let scope = tempfile::tempdir().unwrap();
-    let binary = std::path::Path::new("/Applications/Ghostty.app/Contents/MacOS/ghostty");
+    let binary = std::path::Path::new("/Applications/Fixture.app/Contents/MacOS/fixture");
     for earlier in dotfiles::desktop::earlier_bundle_launchers(binary) {
-        let target = scope.path().join("ghostty");
+        let target = scope.path().join("fixture");
         std::fs::write(&target, &earlier).unwrap();
         dotfiles::desktop::bundle_shim(&target, binary).unwrap();
         assert!(
@@ -441,7 +259,15 @@ fn bundle_launchers_written_by_earlier_repositories_are_taken_over() {
                 .contains("# dotfiles bundle launcher")
         );
     }
+}
+
+#[test]
+fn bundle_launchers_preserve_foreign_files() {
+    let scope = tempfile::tempdir().unwrap();
+    let binary = std::path::Path::new("/Applications/Fixture.app/Contents/MacOS/fixture");
     let foreign = scope.path().join("foreign");
     std::fs::write(&foreign, "#!/bin/sh\nexec /opt/other \"$@\"\n").unwrap();
+    let original = std::fs::read(&foreign).unwrap();
     assert!(dotfiles::desktop::bundle_shim(&foreign, binary).is_err());
+    assert_eq!(std::fs::read(&foreign).unwrap(), original);
 }

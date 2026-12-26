@@ -88,14 +88,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "opencode_permissions"
-required-features = ["xtask-parsers"]
-path = "fuzz_targets/opencode_permissions.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "refusal_line"
 path = "fuzz_targets/refusal_line.rs"
 test = false

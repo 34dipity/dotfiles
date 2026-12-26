@@ -18,11 +18,7 @@ pub const PARTIALS: [&str; 3] = ["agent_policy", "prose_policy", "remote_machine
 pub const AUDIT: &str = "docs/agent-instruction-audit.md";
 
 /// The managed instruction files, each a root dispatcher over the native instruction bodies.
-pub const PROFILE_FILES: [&str; 3] = [
-    "dot_claude/CLAUDE.md.tmpl",
-    "dot_codex/AGENTS.md.tmpl",
-    "dot_config/opencode/AGENTS.md.tmpl",
-];
+pub const PROFILE_FILES: [&str; 2] = ["dot_claude/CLAUDE.md.tmpl", "dot_codex/AGENTS.md.tmpl"];
 
 /// File names that agent clients load as instructions.
 const INSTRUCTION_NAMES: [&str; 6] = [
@@ -35,15 +31,11 @@ const INSTRUCTION_NAMES: [&str; 6] = [
 ];
 
 /// Target directories whose Markdown files agent clients load as rules, agents, or commands.
-const PROMPT_DIRECTORIES: [[&str; 2]; 8] = [
+const PROMPT_DIRECTORIES: [[&str; 2]; 4] = [
     [".claude", "rules"],
     [".claude", "agents"],
     [".claude", "commands"],
     [".codex", "prompts"],
-    ["opencode", "agent"],
-    ["opencode", "agents"],
-    ["opencode", "command"],
-    ["opencode", "commands"],
 ];
 
 /// chezmoi source attributes that precede a target name.

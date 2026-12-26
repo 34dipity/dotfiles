@@ -154,7 +154,6 @@ common = [
   "cargo:tokei",
   "github:crate-ci/typos",
   "aqua:openai/codex",
-  "aqua:anomalyco/opencode",
 ]
 personal = []
 work = []

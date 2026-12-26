@@ -1,5 +1,4 @@
 # Targets these dotfiles no longer manage, each mapped to the set in profiles.toml whose hosts may still hold it.
-# .chezmoiremove removes each one on every profile inside its set.
 
 [retired]
 ".config/aerospace" = "mac"
@@ -17,8 +16,23 @@
 ".config/nushell/autoload/starship.nu" = "mac"
 ".config/nushell/autoload/zoxide.nu" = "mac"
 ".config/nushell/mise.nu" = "desktop"
+".config/opencode/AGENTS.md" = "every"
+".config/opencode/adapters/native-runtime.ts" = "every"
+".config/opencode/adapters/native-verification.ts" = "every"
+".config/opencode/agents/reviewer.md" = "every"
+".config/opencode/commands/commit.md" = "every"
+".config/opencode/commands/pr.md" = "every"
+".config/opencode/commands/review.md" = "every"
+".config/opencode/opencode.json" = "every"
+".config/opencode/plugins/line-endings.ts" = "every"
+".config/opencode/plugins/lint.ts" = "every"
 ".config/opencode/plugins/notifications.ts" = "every"
 ".config/opencode/plugins/prose.ts" = "unix"
+".config/opencode/plugins/shell-guard.ts" = "every"
+".config/opencode/plugins/skill-ops.ts" = "every"
+".config/opencode/plugins/verification.ts" = "every"
+".config/opencode/themes/tokyonight.json" = "every"
+".config/opencode/tui.json" = "every"
 ".config/shell/github-token.sh" = "unix"
 ".config/sketchybar" = "mac"
 ".config/systemd/user/docker-prune.service" = "linux"

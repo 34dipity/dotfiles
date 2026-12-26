@@ -28,7 +28,6 @@ enum Action {
     DopplerOrganize(xtask::doppler_migration::organization::Request),
     DopplerSync(xtask::doppler_migration::native_sync::Request),
     CheckSecrets,
-    CheckAdapters,
     /// Checks portable uv locks for every tool, regardless of its OS filter.
     ToolLocks,
     AnsibleSyntaxCheck,
@@ -344,7 +343,6 @@ fn check(
             );
             Ok(())
         });
-        checks.run("skills.adapters", || xtask::quality::adapters(root));
     }
     if gates.contains(Gate::Rust) {
         checks.run("rust.data-schema", || {
@@ -517,7 +515,6 @@ fn run() -> Result<()> {
         Action::Campaign => verify_native_run(&cli.root, Coverage::Campaign)?,
         Action::CheckSecrets => xtask::quality::secrets(&cli.root)?,
         Action::ToolLocks => xtask::tool_locks::check(&cli.root)?,
-        Action::CheckAdapters => xtask::quality::adapters(&cli.root)?,
         Action::AnsibleSyntaxCheck => {
             ensure!(
                 cfg!(target_os = "linux"),
@@ -766,12 +763,8 @@ fn install_pr_workflow(root: &Path) -> Result<()> {
     let user_directory = user_directory()?;
     install_attachment_cli(root, &user_directory)?;
     pr_workflow::deploy_workflow(root, &binary, &user_directory, |paths| {
-        let instructions = [
-            "home/dot_codex/AGENTS.md.tmpl",
-            "home/dot_claude/CLAUDE.md.tmpl",
-            "home/dot_config/opencode/AGENTS.md.tmpl",
-        ]
-        .map(|path| root.join(path));
+        let instructions =
+            xtask::instruction_audit::PROFILE_FILES.map(|file| root.join("home").join(file));
         apply_sources(
             root,
             "dirs,files,symlinks",
