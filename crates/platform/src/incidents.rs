@@ -82,14 +82,10 @@ pub fn record(refusal: &Refusal, source: Source) {
     let Some(state) = state else {
         return;
     };
-    let session = [
-        "CODEX_THREAD_ID",
-        "CLAUDE_SESSION_ID",
-        "OPENCODE_SESSION_ID",
-    ]
-    .into_iter()
-    .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
-    .unwrap_or_else(|| format!("process-{}", std::process::id()));
+    let session = ["CODEX_THREAD_ID", "CLAUDE_SESSION_ID"]
+        .into_iter()
+        .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+        .unwrap_or_else(|| format!("process-{}", std::process::id()));
     crate::cleanup::report(
         write(&state, &session, refusal, source),
         "record the failure observation",
