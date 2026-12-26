@@ -17,6 +17,10 @@ A project's own instructions take precedence when they conflict.
 
 - Use `mise x -- <command>` when a project pins a specific tool version.
 - Use `gh` for GitHub operations.
+- Prefer a CLI, an MCP tool, an API, or another method that preserves the user's desktop focus.
+  Keep background work out of the user's active terminal.
+  For example, `rex run --focus=false` opens a background tab in a Rex session.
+  Use the GUI only for steps that require it or when the user asks.
 - Follow Conventional Commits.
 
 ## Workflow
