@@ -229,6 +229,17 @@ fn an_ignore_pattern_that_matches_nothing_is_refused() {
 }
 
 #[test]
+fn retired_targets_link_to_the_removal_conditions() {
+    let text = profiles::targets_reference(&serde_json::json!({
+        "profiles": {"every": ["mac"]},
+        "retired": {".config/opencode/opencode.json": "every"},
+    }));
+    let (_, retired) = text.split_once("## Retired targets").unwrap();
+    assert!(retired.contains("(../../home/.chezmoiremove)"));
+    assert!(retired.contains("| `.config/opencode/opencode.json` | every | mac |"));
+}
+
+#[test]
 fn a_retired_target_that_an_ignore_pattern_hides_is_refused() {
     let snapshot = source_snapshot();
     let retired = snapshot.path().join("home/.chezmoidata/retired.toml");
