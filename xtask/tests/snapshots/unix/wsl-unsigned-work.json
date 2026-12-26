@@ -206,7 +206,7 @@
     {"mode":"0755","path":".agents/skills/pull-request/references","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/pull-request/references/attachments.md","sha256":"116e6aecee74240b3841b4dfada1557d60ed15d03f33ab530fee85a27cd5498c","type":"file"},
     {"mode":"0644","path":".agents/skills/pull-request/references/importance.md","sha256":"73273b6bbcc960477805493b67e2b28e7b53b1573b7a7f8cf05ac4b1d18d2860","type":"file"},
-    {"mode":"0644","path":".agents/skills/pull-request/references/workflow.md","sha256":"f733ee4ba9c1f6d55b19f66823dcb2ba7dfcaf8ecb9a80eac63c06a35b504dda","type":"file"},
+    {"mode":"0644","path":".agents/skills/pull-request/references/workflow.md","sha256":"cfa2baaba3c6fbc4b2478493daa00b677771b8e98f686e3a294a554ad192f7a6","type":"file"},
     {"mode":"0644","path":".agents/skills/pull-request/tools.toml","sha256":"877351bf3fc63f7607db04ba90fc3a4514e1fbb1c149c7f31fa7eb170688dc87","type":"file"},
     {"mode":"0755","path":".agents/skills/registry-publishing","sha256":null,"type":"dir"},
     {"mode":"0644","path":".agents/skills/registry-publishing/SKILL.md","sha256":"b298032b647bbe0bb1a1ba48efa28050d9d613545b4b57728d3028944dbf25db","type":"file"},

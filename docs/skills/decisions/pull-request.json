@@ -1,7 +1,7 @@
 {
-  "revision": "0fbadfa77368d6b2721467e73e261a2ba4bba0e93c2c2b7070261ba63bd7a190",
+  "revision": "def094ceeac9782dfa73658f36bc1cca7ae676a6c69244403c3fd63651b2a5a2",
   "outcome": "implemented",
-  "reason": "Describe how stack publication checks each push destination.\nExplain when the command fetches a missing head, how to merge it, and which destinations need a retry.\nThe publication tests exercise partial success and divergent histories without changing the configured remotes.",
+  "reason": "Explain why each push destination needs read access and how to recover when a comparison fails.\nThe printed retry binds the branch names and commits to the refused push.\nGit locks the active branches during verification and publication.\nTests cover changed heads, competing writers, missing queued branches, and hook diagnostics.",
   "evidence": [
     "crates/pr-workflow/src/publication.rs",
     "crates/rules/src/restack_rules.rs",

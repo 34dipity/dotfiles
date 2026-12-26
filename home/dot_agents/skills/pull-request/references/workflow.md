@@ -133,9 +133,14 @@ After the push, they check whether each push destination contains every active b
 They leave out merged and queued members.
 `stack merge` makes the same comparison after a restack.
 A head that the remote lacks fails the command, which names each unpublished branch.
-When a hook or the remote refuses the push of a finished restack, fix the cause and run `stack push`.
+Git needs read access to list the remote branches and fetch the commits each destination advertises.
+Restore read access before retrying a failed comparison, even if the push succeeded.
+When a hook or the remote refuses a finished restack, fix the cause and run the printed `stack push` command.
+Its `--expect-head` arguments bind the retry to the listed branch names and commits.
+If the heads changed, inspect the stack before running `stack push` without those arguments to publish the current heads.
+Git locks the active branches during the restack check, push, and readback.
+The command fetches missing commits from the destination that advertised them.
 It retries only the destinations that lack a head, with a separate lease for each destination.
-It first fetches missing commits from the destination that advertised them.
 It refuses to drop commits that the local branch never held.
 Follow the printed command to merge the fetched commit into its branch, then run `stack push` again.
 It also refuses a branch that lacks commits of the branch below it, and `stack sync` restacks and publishes that stack.
