@@ -17,7 +17,8 @@ use crate::locate;
 use crate::real_git;
 use crate::refusal::Refusal;
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Read;
+use std::fmt::Write as _;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
 
@@ -731,10 +732,7 @@ fn renovate_report(offered: Option<&str>) -> Result<Vec<u8>, String> {
 
 /// Run the container and return the report it wrote to `file`.
 fn run_for_report(cfg: &mut RunConfig, file: &Path) -> Result<Vec<u8>, String> {
-    let status = run_prepared(cfg, true)?;
-    if !status.success() {
-        return Err(format!("the Renovate container failed ({status})"));
-    }
+    run_prepared(cfg, true)?;
     match std::fs::read(file) {
         Ok(report) if !report.is_empty() => Ok(report),
         _ => Err(
@@ -1193,26 +1191,89 @@ pub fn run_local(passthrough: &[String]) -> i32 {
     }
 }
 
-/// Spawn docker per the plan.
-fn run_prepared(cfg: &mut RunConfig, quiet_stdout: bool) -> Result<ExitStatus, String> {
+/// Read only the error messages and system error codes from Renovate's JSON logs.
+fn logged_errors(output: impl Read, token: Option<&str>) -> std::io::Result<String> {
+    const RECORD_BYTES: u64 = 64 * 1024;
+    const MESSAGE_CHARS: usize = 240;
+    const ERROR_COUNT: usize = 4;
+    let mut output = BufReader::new(output);
+    let mut errors = Vec::new();
+    let mut line = Vec::new();
+    while !output.fill_buf()?.is_empty() {
+        line.clear();
+        output
+            .by_ref()
+            .take(RECORD_BYTES)
+            .read_until(b'\n', &mut line)?;
+        if !line.ends_with(b"\n") && !output.fill_buf()?.is_empty() {
+            output.skip_until(b'\n')?;
+            continue;
+        }
+        let Ok(record) = serde_json::from_slice::<serde_json::Value>(&line) else {
+            continue;
+        };
+        if errors.len() == ERROR_COUNT || !matches!(record["level"].as_u64(), Some(50 | 60)) {
+            continue;
+        }
+        let Some(message) = record["msg"].as_str() else {
+            continue;
+        };
+        let redacted = token.map(|value| message.replace(value, "[redacted]"));
+        let text = redacted.as_deref().unwrap_or(message);
+        let printable = text.replace(|c: char| c.is_control() || c.is_whitespace(), " ");
+        let mut message: String = printable.chars().take(MESSAGE_CHARS).collect();
+        if let Some(code) = record["err"]["code"].as_str()
+            && !code.is_empty()
+            && code.len() <= 32
+            && code
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+        {
+            let _ = write!(message, " ({code})");
+        }
+        errors.push(message);
+    }
+    Ok(errors.join(", "))
+}
+
+/// A gate reads structured errors from stdout, while a manual run inherits both streams.
+fn run_prepared(cfg: &mut RunConfig, gate: bool) -> Result<ExitStatus, String> {
     let lease = cfg.cache.as_deref().and_then(lease_cache);
     if lease.is_none() {
         cfg.cache = None;
     }
     let (args, removed) = docker_plan(cfg);
     let mut cmd = locate::child("docker");
-    cmd.args(&args);
+    cmd.arg(&args[0]);
+    if gate {
+        cmd.args(["--env", "LOG_FORMAT=json"])
+            .stdout(Stdio::piped());
+    }
+    cmd.args(&args[1..]);
     for r in removed {
         cmd.env_remove(r);
     }
     if let Some(token) = &cfg.dedicated_token {
         cmd.env("GITHUB_COM_TOKEN", token);
     }
-    if quiet_stdout {
-        cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
+    let mut child = cmd
+        .spawn()
+        .map_err(|error| format!("the Renovate container could not start: {error}"))?;
+    let read = |pipe| logged_errors(pipe, cfg.dedicated_token.as_deref());
+    let logged = child.stdout.take().map(read);
+    let status = child
+        .wait()
+        .map_err(|error| format!("waiting for Renovate failed: {error}"))?;
+    if gate && !status.success() {
+        let mut cause = format!("the Renovate container failed ({status})");
+        if let Some(Ok(errors)) = logged
+            && !errors.is_empty()
+        {
+            let _ = write!(cause, ": {errors}");
+        }
+        return Err(cause);
     }
-    cmd.status()
-        .map_err(|error| format!("the Renovate container could not start: {error}"))
+    Ok(status)
 }
 
 #[cfg(test)]

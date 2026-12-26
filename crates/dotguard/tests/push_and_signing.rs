@@ -416,6 +416,28 @@ fn renovate_refusals_name_the_lookup_step_that_failed() {
 }
 
 #[test]
+fn a_failed_lookup_quotes_only_renovate_errors_and_their_codes() {
+    let (repository, base, offered) = renovate_fixture("renovate-log-errors");
+    let variables = renovate_variables(&repository);
+    let values: Vec<_> = variables
+        .iter()
+        .map(|(key, value)| (*key, value.as_str()))
+        .chain([("RENOVATE_FIXTURE_FAIL", "1")])
+        .collect();
+    let refused = repository.dotguard_with(
+        &["renovate-gate", "origin", RENOVATE_REMOTE],
+        &format!("refs/heads/main {offered} refs/heads/main {base}\n"),
+        &[],
+        &values,
+    );
+    let record = refusal(&refused);
+    assert!(record.cause.contains("unhandledRejection (ENOENT)"));
+    assert!(record.cause.contains("Lookup failed"));
+    assert!(!String::from_utf8_lossy(&refused.stderr).contains("private"));
+    assert!(!record.cause.contains('\n'));
+}
+
+#[test]
 fn renovate_names_a_failed_snapshot_in_the_gate_and_in_a_manual_run() {
     let (repository, base, _) = renovate_fixture("renovate-failed-snapshot");
     let absent = format!("100644,{ABSENT_BLOB},absent.txt");

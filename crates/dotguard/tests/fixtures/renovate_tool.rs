@@ -147,6 +147,17 @@ fn docker(args: &[String]) {
         std::env::var("RENOVATE_FIXTURE_MANIFEST").unwrap(),
     );
     if std::env::var_os("RENOVATE_FIXTURE_FAIL").is_some() {
+        if args.iter().any(|arg| arg == "LOG_FORMAT=json") {
+            println!("{}", r#"{"level":40,"msg":"private warning"}"#);
+            println!(
+                "{}",
+                r#"{"level":50,"msg":"unhandledRejection","err":{"code":"ENOENT","stack":"private trace"}}"#
+            );
+            println!(
+                "{}",
+                r#"{"level":60,"msg":"Lookup\nfailed","headers":"private header"}"#
+            );
+        }
         eprintln!("fixture: Renovate failed before producing a report");
         std::process::exit(1);
     }
