@@ -194,6 +194,7 @@ mod inventory {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let policy = xtask::inventory::policy(&root).unwrap();
         assert!(!policy.steps.contains_key("herdr"));
+        assert!(!include_str!("../../policy/obligations.toml").contains("stale_releases"));
         let tools = xtask::inventory::inventory(&root, &policy).unwrap();
         assert_eq!(
             tools.get("rex-app").map(|tool| &tool.profiles),
