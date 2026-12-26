@@ -9,7 +9,9 @@ use platform::refusal::{Refusal, command};
 use rules::restack_rules::{RemoteHead, drops_foreign_commits, unpublished};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
+use std::process::{Child, Stdio};
 
 const UNPUBLISHED: &str = "the remote lacks the local head of each listed stack branch; fix what refused the push, then publish the same heads";
 const UNSTACKED: &str = "each listed stack branch lacks commits of the branch below it; sync the stack, which restacks and publishes it";
@@ -21,7 +23,7 @@ struct Stack {
     branches: Vec<Member>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct Member {
     name: String,
@@ -269,6 +271,53 @@ pub(super) fn push(target: &Target) -> Result<()> {
     require_checkout(target)?;
     let lease = Lease::acquire()?;
     let members = unmerged_members(target)?;
+    let mut transaction = super::Tool::Git
+        .command()
+        .args(["update-ref", "--stdin", "--no-deref", "-z"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let result = push_locked(target, &lease, members, &mut transaction);
+    let status = transaction.wait()?;
+    ensure!(
+        status.success(),
+        "couldn't hold the stack branches for publication"
+    );
+    result
+}
+
+/// gh-stack pushes names, so hold their Git locks from the restack check through readback.
+/// Waiting for Git closes its input and aborts the transaction without updating any reference.
+fn push_locked(
+    target: &Target,
+    lease: &Lease,
+    members: Vec<Member>,
+    transaction: &mut Child,
+) -> Result<()> {
+    let input = transaction.stdin.as_mut().context("open Git transaction")?;
+    input.write_all(b"start\0")?;
+    for member in &members {
+        let reference = format!("refs/heads/{}", member.name);
+        let head = commit_of(&reference)?;
+        write!(input, "verify {reference}\0{head}\0")?;
+    }
+    input.write_all(b"prepare\0")?;
+    let output = transaction
+        .stdout
+        .as_mut()
+        .context("read Git transaction")?;
+    let mut replies = BufReader::new(output).lines();
+    for expected in ["start: ok", "prepare: ok"] {
+        let reply = replies.next().transpose()?;
+        ensure!(
+            reply.as_deref() == Some(expected),
+            "Git couldn't lock the stack"
+        );
+    }
+    ensure!(
+        members == unmerged_members(target)?,
+        "the stack changed before Git locked its branches"
+    );
     let lagging = |member: &Member| member.needs_rebase.then(|| member.name.clone());
     let unstacked: Vec<_> = members.iter().skip(1).filter_map(lagging).collect();
     let urls = push_urls()?;
@@ -276,11 +325,11 @@ pub(super) fn push(target: &Target) -> Result<()> {
     let sync = ["pr-workflow", "stack", "sync", "--repo", &target.repo];
     require_none(&unstacked, UNSTACKED, command(&sync))?;
     let pushed = if urls.lines().count() == 1 && !pending.is_empty() {
-        gh_stack(target, Some(&lease), &["push", "--remote", "origin"])
+        gh_stack(target, Some(lease), &["push", "--remote", "origin"])
     } else {
         pending
             .iter()
-            .try_for_each(|url| push_one(target, &lease, url))
+            .try_for_each(|url| push_one(target, lease, url))
     };
     require_published(target)?;
     pushed

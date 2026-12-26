@@ -103,6 +103,12 @@ fn sync() -> Result<(), Failure> {
 
 /// Leases every push, and fails with gh-stack's silent error after a refused one.
 fn push() -> Result<(), Failure> {
+    if std::env::var_os("GH_STACK_FIXTURE_MOVE_PARENT").is_some() {
+        let attempt = run(&["update-ref", "refs/heads/parent", "refs/heads/topic"])?;
+        if !attempt.status.success() {
+            eprintln!("Concurrent update refused");
+        }
+    }
     fetch()?;
     if let Err(error) = publish(true) {
         eprintln!("failed to push: {error}");

@@ -10080,6 +10080,28 @@ fn commit_on(stack: &Restacked, branch: &str) {
 }
 
 #[test]
+fn stack_push_publishes_only_the_parent_that_passed_the_restack_check() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let scope = stack.fixture.directory.path();
+    let output = stack
+        .fixture
+        .stack_command(&stack.checkout, &stack.lease, &["push"])?
+        .env("GH_STACK_FIXTURE_MOVE_PARENT", "1")
+        .output()?;
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    for (branch, head) in &stack.heads {
+        assert_eq!(remote_head(scope, branch), *head);
+    }
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Concurrent update refused"));
+    commit_on(&stack, "parent");
+    Ok(())
+}
+
+#[test]
 fn stack_push_refuses_a_member_that_lacks_commits_of_its_parent() -> Result<()> {
     let stack = unpublished_restack()?;
     let published = remote_head(stack.fixture.directory.path(), "topic");
