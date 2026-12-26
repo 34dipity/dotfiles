@@ -9394,6 +9394,12 @@ fn an_independent_creation_requires_a_reason() -> Result<()> {
     Ok(())
 }
 
+/// The binary in Git's own exec path, so a run never meets whichever guard the host installed.
+fn native_git(checkout: &std::path::Path) -> Result<PathBuf> {
+    Ok(PathBuf::from(git(checkout, &["--exec-path"])?)
+        .join(format!("git{}", std::env::consts::EXE_SUFFIX)))
+}
+
 impl Fixture {
     fn stack_log(&self) -> String {
         fs::read_to_string(self.directory.path().join("gh-stack.log")).unwrap_or_default()
@@ -9466,6 +9472,7 @@ impl Fixture {
             .current_dir(checkout)
             .env("GIT_CONFIG_GLOBAL", self.directory.path().join("gitconfig"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("PWF_FIXTURE_REAL_GIT", native_git(checkout)?)
             .env("GH_STACK_FIXTURE_LEASE", lease)
             .args(&arguments[1..]);
         if arguments[0] == "create" || arguments[0] == "merge" {
@@ -9585,9 +9592,7 @@ fn prune_merged_deletes_only_branches_that_merged() -> Result<()> {
     );
     let prior = git(&checkout, &["rev-parse", "prior-topic"])?;
     let parent = git(&checkout, &["rev-parse", "parent"])?;
-    // The fixture's Git forwards to the binary in Git's own exec path, so the run never meets whichever guard the host installed.
-    let real = PathBuf::from(git(&checkout, &["--exec-path"])?)
-        .join(format!("git{}", std::env::consts::EXE_SUFFIX));
+    let real = native_git(&checkout)?;
     let pulls = serde_json::json!([
         {"merged_at":"2026-10-20T00:00:00Z","head":{"ref":"prior-topic","sha":prior}},
         {"merged_at":null,"head":{"ref":"parent","sha":parent}}

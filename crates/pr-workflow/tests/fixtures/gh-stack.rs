@@ -1,7 +1,11 @@
+use std::ffi::OsStr;
 use std::io::Write;
+use std::process::{Command, Output};
+
+type Failure = Box<dyn std::error::Error>;
 
 /// Records each gh-stack invocation with the repository it targets and whether it ran under the stack lease.
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args == ["--version"] {
         println!(
@@ -28,26 +32,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Ok(code) = std::env::var("GH_STACK_FIXTURE_EXIT") {
         std::process::exit(code.parse()?);
     }
-    // A restack rewrites each listed branch to its rebased commit, as `branch=commit` lines name them.
-    if args.first().is_some_and(|arg| arg == "sync")
-        && let Ok(rewrites) = std::env::var("GH_STACK_FIXTURE_REWRITE")
-    {
-        let git = std::env::var_os("PWF_FIXTURE_REAL_GIT").ok_or("real Git missing")?;
-        for line in rewrites.lines() {
-            let (branch, commit) = line.split_once('=').ok_or("malformed rewrite")?;
-            let status = std::process::Command::new(&git)
-                .args(["update-ref", &format!("refs/heads/{branch}"), commit])
-                .status()?;
-            if !status.success() {
-                return Err("fixture rewrite failed".into());
-            }
-        }
-        let status = std::process::Command::new(&git)
-            .args(["reset", "--quiet", "--hard", "HEAD"])
-            .status()?;
-        if !status.success() {
-            return Err("fixture checkout refresh failed".into());
+    match args.first().map(String::as_str) {
+        Some("rebase" | "sync") => restack().map(drop),
+        _ => Ok(()),
+    }
+}
+
+fn run<S: AsRef<OsStr>>(arguments: &[S]) -> Result<Output, Failure> {
+    let git = std::env::var_os("PWF_FIXTURE_REAL_GIT").ok_or("real Git missing")?;
+    Ok(Command::new(git).args(arguments).output()?)
+}
+
+fn git<S: AsRef<OsStr>>(arguments: &[S]) -> Result<String, Failure> {
+    let output = run(arguments)?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().into());
+    }
+    Ok(String::from_utf8(output.stdout)?.trim().to_owned())
+}
+
+/// Moves each branch to its rebased commit, as `branch=commit` lines name them, and returns whether any moved.
+fn restack() -> Result<bool, Failure> {
+    let rewrites = std::env::var("GH_STACK_FIXTURE_REWRITE").unwrap_or_default();
+    let mut rebased = false;
+    for line in rewrites.lines() {
+        let (branch, commit) = line.split_once('=').ok_or("malformed rewrite")?;
+        let reference = format!("refs/heads/{branch}");
+        if git(&["rev-parse", &reference])? != commit {
+            git(&["update-ref", &reference, commit])?;
+            rebased = true;
         }
     }
-    Ok(())
+    if rebased {
+        git(&["reset", "--quiet", "--hard", "HEAD"])?;
+    }
+    Ok(rebased)
 }
