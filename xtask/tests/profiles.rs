@@ -89,6 +89,7 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
             }
         }
         keys.sort();
+        assert!(data.get("herdr_agent").is_none());
         let mut expected = vec![
             "doppler.config",
             "doppler.project",
@@ -96,7 +97,6 @@ fn the_configuration_template_writes_exactly_the_keys_its_consumers_read() {
             "doppler.secrets.codex",
             "git.email",
             "git.name",
-            "herdr_agent.public_keys",
             "paths.projects",
             "profile",
             "reply_language",
@@ -159,8 +159,8 @@ fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::
         let scope = tempfile::tempdir()?;
         let home = scope.path().join("home");
         let files = [
-            (".config/ghostty/config", profile == Profile::Mac),
-            (".config/ghostty/custom", false),
+            (".config/fixture/config", profile == Profile::Mac),
+            (".config/fixture/custom", false),
             (".local/bin/kitty-herdr", profile == Profile::Linux),
             (".local/bin/kitty-nu", false),
             (
@@ -206,9 +206,9 @@ fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::
 fn a_manifest_target_without_a_source_is_found() {
     let data = serde_json::json!({
         "profiles": {"mac": ["mac"]},
-        "targets": {".zshrc": "mac", ".config/ghostty": "mac", ".chezmoiscripts/unix/**": "mac", ".gone": "mac"},
+        "targets": {".zshrc": "mac", ".config/fixture": "mac", ".chezmoiscripts/unix/**": "mac", ".gone": "mac"},
     });
-    let dump = serde_json::json!({".zshrc": {}, ".config/ghostty/config": {}});
+    let dump = serde_json::json!({".zshrc": {}, ".config/fixture/config": {}});
     assert_eq!(
         profiles::absent_targets(&data, Profile::Mac, &dump),
         [".gone"]
@@ -1809,7 +1809,7 @@ y = 2
 }
 
 #[test]
-fn herdr_ssh_merging_preserves_host_directives_and_order() -> anyhow::Result<()> {
+fn ssh_merging_preserves_host_directives_and_order() -> anyhow::Result<()> {
     let current = "Include ~/.orbstack/ssh/config\nHost fixture\n  HostName fixture.invalid\nHost *\n  IdentityAgent /old/agent.sock\n";
     let include =
         "Include ~/.local/state/hosts/ssh_config\nInclude ~/.config/dotfiles/ssh-agent.conf\n";
