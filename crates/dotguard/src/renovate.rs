@@ -721,8 +721,7 @@ fn display_new(c: &Update) -> String {
 /// `offered` names the first commit the push offers and binds the report to that content.
 /// `None` reads the index.
 fn renovate_report(offered: Option<&str>) -> Option<PathBuf> {
-    let dir = std::env::temp_dir().join(format!("renovate-gate.{}", std::process::id()));
-    std::fs::create_dir_all(&dir).ok()?;
+    let dir = lookup_directory("renovate-gate")?;
     let report = dir.join("report.json");
 
     let mut cfg = prepare(offered, &[])?;
@@ -738,6 +737,21 @@ fn renovate_report(offered: Option<&str>) -> Option<PathBuf> {
         platform::cleanup::remove_dir_all(&dir);
         None
     }
+}
+
+/// Creates a temporary directory at a path that no other lookup uses.
+/// `OrbStack` can show a container the deleted directory of a repeated path, and the host then never gets the container's files.
+fn lookup_directory(purpose: &str) -> Option<PathBuf> {
+    let started = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    let directory = std::env::temp_dir().join(format!(
+        "{purpose}.{}.{}",
+        std::process::id(),
+        started.as_nanos()
+    ));
+    std::fs::create_dir(&directory).ok()?;
+    Some(directory)
 }
 
 /// Reports whether Renovate manages this path.
@@ -1069,14 +1083,7 @@ fn doppler_scope(text: &str) -> Option<(&str, &str)> {
 
 fn checkout_snapshot(root: &str, offered: Option<&str>) -> Option<PathBuf> {
     // A snapshot of the offered commit, or of the index for a manual run, keeps the original .git, ignored files, untracked files and the original worktree outside the container boundary.
-    let snapshot = std::env::temp_dir().join(format!(
-        "renovate-local.{}.{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos())
-    ));
-    std::fs::create_dir_all(&snapshot).ok()?;
+    let snapshot = lookup_directory("renovate-local")?;
     let prefix = format!("{}/", snapshot.display());
     // The offered commit reaches checkout-index through a temporary index, so the repository's own index stays untouched.
     let offered_index = snapshot.with_extension("index");

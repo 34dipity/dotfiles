@@ -232,6 +232,14 @@ fn renovate_variables(repository: &Repository) -> Vec<(&'static str, String)> {
         ),
         ("RENOVATE_FIXTURE_MANIFEST", RENOVATE_MANIFEST.to_owned()),
         (
+            "RENOVATE_FIXTURE_REPORT_MOUNTS",
+            repository
+                .scope
+                .join("report-mounts")
+                .to_string_lossy()
+                .into_owned(),
+        ),
+        (
             "RENOVATE_LOCAL_REPORT_FILE",
             repository
                 .scope
@@ -391,6 +399,42 @@ fn renovate_preserves_manual_arguments_and_keeps_hook_arguments_out_of_the_conta
     assert_eq!(rejected.rule, "push.evidence");
     assert!(rejected.cause.contains("did not produce verified evidence"));
     eprintln!("{}", rejected.line());
+}
+
+#[test]
+fn renovate_mounts_a_separate_report_directory_for_each_lookup_of_a_push() {
+    let (repository, base, first) = renovate_fixture("renovate-report-directories");
+    let second = changed_file(
+        &repository,
+        "mise.toml",
+        &RENOVATE_MISE_MANIFEST.replace("0.116.0", "0.117.0"),
+        &first,
+    );
+    let variables = renovate_variables(&repository);
+    let values: Vec<_> = variables
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let gate = repository.dotguard_with(
+        &["renovate-gate", "origin", RENOVATE_REMOTE],
+        &format!(
+            "refs/heads/first {first} refs/heads/first {base}\n\
+             refs/heads/second {second} refs/heads/second {base}\n"
+        ),
+        &[],
+        &values,
+    );
+    let stderr = String::from_utf8_lossy(&gate.stderr);
+    assert_eq!(gate.status.code(), Some(0), "{stderr}");
+    let mounts = std::fs::read_to_string(repository.scope.join("report-mounts")).unwrap();
+    let mounts: Vec<_> = mounts.lines().collect();
+    let [first_mount, second_mount] = mounts[..] else {
+        panic!("each lookup mounts one report directory: {mounts:?}")
+    };
+    assert_ne!(first_mount, second_mount);
+    for mount in mounts {
+        assert!(!Path::new(mount).exists(), "{mount}");
+    }
 }
 
 #[test]
