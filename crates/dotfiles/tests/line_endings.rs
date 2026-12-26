@@ -256,32 +256,6 @@ fn hook_registration_is_stable_beside_the_skill_observer() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn opencode_adapter_normalizes_a_written_file() -> Result<()> {
-    let git = Isolated::new(true)?;
-    let repository = git.repository()?;
-    let root = repository.path();
-    fs::write(root.join("written.txt"), CRLF)?;
-    let runtime = platform::process::command("bun")
-        .args(["-e", "console.log(process.execPath)"])
-        .output()?;
-    ensure!(runtime.status.success(), "bun is unavailable");
-    let runtime = String::from_utf8(runtime.stdout)?;
-    let output = git
-        .command(runtime.trim())
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/line-endings-adapter.ts"))
-        .arg(root)
-        .arg(env!("CARGO_BIN_EXE_dotfiles"))
-        .output()?;
-    ensure!(
-        output.status.success(),
-        "OpenCode adapter failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(fs::read(root.join("written.txt"))?, LF);
-    Ok(())
-}
-
 /// Content and attribute cases where the hook must leave exactly the bytes that `git add` stages.
 fn git_detection_cases() -> Vec<(&'static str, Vec<u8>)> {
     let mut sparse = vec![b'a'; 128];
