@@ -147,8 +147,23 @@ Each profile in the set removes the target when it applies.
 | `.config/nushell/autoload/starship.nu` | mac | mac |
 | `.config/nushell/autoload/zoxide.nu` | mac | mac |
 | `.config/nushell/mise.nu` | desktop | mac, linux |
+| `.config/opencode/AGENTS.md` | every | mac, linux, windows, wsl |
+| `.config/opencode/adapters/native-runtime.ts` | every | mac, linux, windows, wsl |
+| `.config/opencode/adapters/native-verification.ts` | every | mac, linux, windows, wsl |
+| `.config/opencode/agents/reviewer.md` | every | mac, linux, windows, wsl |
+| `.config/opencode/commands/commit.md` | every | mac, linux, windows, wsl |
+| `.config/opencode/commands/pr.md` | every | mac, linux, windows, wsl |
+| `.config/opencode/commands/review.md` | every | mac, linux, windows, wsl |
+| `.config/opencode/opencode.json` | every | mac, linux, windows, wsl |
+| `.config/opencode/plugins/line-endings.ts` | every | mac, linux, windows, wsl |
+| `.config/opencode/plugins/lint.ts` | every | mac, linux, windows, wsl |
 | `.config/opencode/plugins/notifications.ts` | every | mac, linux, windows, wsl |
 | `.config/opencode/plugins/prose.ts` | unix | mac, linux, wsl |
+| `.config/opencode/plugins/shell-guard.ts` | every | mac, linux, windows, wsl |
+| `.config/opencode/plugins/skill-ops.ts` | every | mac, linux, windows, wsl |
+| `.config/opencode/plugins/verification.ts` | every | mac, linux, windows, wsl |
+| `.config/opencode/themes/tokyonight.json` | every | mac, linux, windows, wsl |
+| `.config/opencode/tui.json` | every | mac, linux, windows, wsl |
 | `.config/shell/github-token.sh` | unix | mac, linux, wsl |
 | `.config/sketchybar` | mac | mac |
 | `.config/systemd/user/docker-prune.service` | linux | linux |

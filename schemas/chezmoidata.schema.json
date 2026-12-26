@@ -910,16 +910,6 @@
             }
           ]
         },
-        "bg_panel": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Hex"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "black": {
           "anyOf": [
             {
@@ -1061,16 +1051,6 @@
           ]
         },
         "orange": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Hex"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "purple": {
           "anyOf": [
             {
               "$ref": "#/$defs/Hex"
