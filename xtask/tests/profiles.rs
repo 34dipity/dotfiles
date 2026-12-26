@@ -1390,7 +1390,7 @@ fn agent_launchers_require_doppler_wherever_they_render() {
     use xtask::tool::Tool;
     assert_eq!(
         entry_requirements(
-            r#"  ^dotfiles --root "/source" agent opencode --config "/config" -- ...$args"#
+            r#"  ^dotfiles --root "/source" agent claude --config "/config" -- ...$args"#
         ),
         [Tool::Doppler]
     );
@@ -1421,7 +1421,7 @@ fn agent_launchers_require_doppler_wherever_they_render() {
 
 #[test]
 fn a_profile_without_the_package_an_entry_point_needs_is_unprovisioned() {
-    let launcher = "^dotfiles agent opencode";
+    let launcher = "^dotfiles agent claude";
     let without = serde_json::json!({"tools": {"common": ["jq"]}});
     assert_eq!(
         profiles::unprovisioned(Profile::Mac, &without, "", launcher),

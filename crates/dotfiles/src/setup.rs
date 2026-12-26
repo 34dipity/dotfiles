@@ -1454,18 +1454,14 @@ mod tests {
             .collect();
         let wsl = listed(&tools["platforms"]["wsl"]["tools"]["common"]);
         let windows = listed(&platforms["windows"]["scoop"]["apps"]);
-        for client in ["codex", "opencode"] {
-            assert!(mac.iter().any(|item| item == client), "mac {client}");
-            assert!(linux.iter().any(|item| item == client), "linux {client}");
-            assert!(
-                wsl.iter()
-                    .any(|item| item.rsplit('/').next() == Some(client)),
-                "wsl {client}"
-            );
-            assert!(
-                windows.iter().any(|item| item == client),
-                "windows {client}"
-            );
+        for clients in [&mac, &linux, &wsl, &windows] {
+            let installed = |name: &str| {
+                clients
+                    .iter()
+                    .any(|item| item.rsplit('/').next() == Some(name))
+            };
+            assert!(installed("codex"));
+            assert!(!installed("opencode"));
         }
         for profile in Profile::ALL {
             assert!(Step::Claude.runs_on(profile), "claude {profile:?}");

@@ -261,38 +261,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opencode_sessions_run_their_own_server_so_they_see_the_credentials() {
-        let shaped = |arguments: &[&str]| -> Vec<String> {
-            opencode_arguments(&arguments.iter().map(OsString::from).collect::<Vec<_>>())
-                .into_iter()
-                .map(|argument| argument.to_string_lossy().into_owned())
-                .collect()
-        };
-        assert_eq!(shaped(&[]), ["--standalone"]);
-        assert_eq!(shaped(&["--continue"]), ["--standalone", "--continue"]);
-        assert_eq!(
-            shaped(&["--log-level", "info"]),
-            ["--standalone", "--log-level", "info"]
-        );
-        let directory = std::env::temp_dir().to_string_lossy().into_owned();
-        assert_eq!(shaped(&[&directory]), ["--standalone", directory.as_str()]);
-        assert_eq!(shaped(&["run", "hello"]), ["run", "--standalone", "hello"]);
-        assert_eq!(shaped(&["mcp", "list"]), ["mcp", "list"]);
-        assert_eq!(
-            shaped(&["--server", "http://127.0.0.1:1"]),
-            ["--server", "http://127.0.0.1:1"]
-        );
-        assert_eq!(shaped(&["--standalone"]), ["--standalone"]);
-    }
-
-    #[test]
-    fn the_github_mcp_token_has_one_origin() {
-        assert!(conflicting_origin(Agent::Opencode, &["GH_MCP_TOKEN"]));
-        assert!(!conflicting_origin(Agent::Opencode, &["OTHER_KEY"]));
-        assert!(!conflicting_origin(Agent::Codex, &["GH_MCP_TOKEN"]));
-    }
-
-    #[test]
     fn only_selected_resolved_nonempty_values_are_admitted() {
         assert!(validate("API_KEY", |_| Some("fixture".into())).is_ok());
         for value in [
