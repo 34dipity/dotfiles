@@ -1,5 +1,20 @@
+{{- $hashes := dig "lastWrittenHashes" (dict) . }}
 {{- range $target, $set := .retired }}
 {{- if has $.profile (index $.profiles $set) }}
+{{- $remove := not (hasPrefix ".config/opencode/" $target) }}
+{{- if and (not $remove) (hasKey $hashes $target) }}
+{{- $path := $.chezmoi.destDir }}
+{{- $safe := true }}
+{{- range $part := splitList "/" $target }}
+{{- $parent := lstat $path }}
+{{- $safe = and $safe $parent (eq $parent.type "dir") }}
+{{- $path = joinPath $path $part }}
+{{- end }}
+{{- $file := lstat $path }}
+{{- $remove = and $safe $file (eq $file.type "file") (eq (sha256sum (include $path)) (get $hashes $target)) }}
+{{- end }}
+{{- if $remove }}
 {{ $target }}
+{{- end }}
 {{- end }}
 {{- end }}
