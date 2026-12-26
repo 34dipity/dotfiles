@@ -17,7 +17,6 @@ use crate::locate;
 use crate::real_git;
 use crate::refusal::Refusal;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
@@ -1196,6 +1195,9 @@ fn logged_errors(output: impl Read, token: Option<&str>) -> std::io::Result<Stri
     const RECORD_BYTES: u64 = 64 * 1024;
     const MESSAGE_CHARS: usize = 240;
     const ERROR_COUNT: usize = 4;
+    const ERROR: u64 = 50;
+    const FATAL: u64 = 60;
+    const CODE_BYTES: usize = 32;
     let mut output = BufReader::new(output);
     let mut errors = Vec::new();
     let mut line = Vec::new();
@@ -1212,7 +1214,7 @@ fn logged_errors(output: impl Read, token: Option<&str>) -> std::io::Result<Stri
         let Ok(record) = serde_json::from_slice::<serde_json::Value>(&line) else {
             continue;
         };
-        if errors.len() == ERROR_COUNT || !matches!(record["level"].as_u64(), Some(50 | 60)) {
+        if errors.len() == ERROR_COUNT || !matches!(record["level"].as_u64(), Some(ERROR | FATAL)) {
             continue;
         }
         let Some(message) = record["msg"].as_str() else {
@@ -1224,12 +1226,15 @@ fn logged_errors(output: impl Read, token: Option<&str>) -> std::io::Result<Stri
         let mut message: String = printable.chars().take(MESSAGE_CHARS).collect();
         if let Some(code) = record["err"]["code"].as_str()
             && !code.is_empty()
-            && code.len() <= 32
+            && code.len() <= CODE_BYTES
+            && !token.is_some_and(|secret| code.contains(secret))
             && code
                 .bytes()
                 .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
         {
-            let _ = write!(message, " ({code})");
+            message.push_str(" (");
+            message.push_str(code);
+            message.push(')');
         }
         errors.push(message);
     }
@@ -1265,11 +1270,11 @@ fn run_prepared(cfg: &mut RunConfig, gate: bool) -> Result<ExitStatus, String> {
         .wait()
         .map_err(|error| format!("waiting for Renovate failed: {error}"))?;
     if gate && !status.success() {
-        let mut cause = format!("the Renovate container failed ({status})");
+        let cause = format!("the Renovate container failed ({status})");
         if let Some(Ok(errors)) = logged
             && !errors.is_empty()
         {
-            let _ = write!(cause, ": {errors}");
+            return Err(format!("{cause}: {errors}"));
         }
         return Err(cause);
     }
@@ -1283,6 +1288,13 @@ mod run_tests {
         lookup_cache_at,
     };
     use std::path::PathBuf;
+
+    #[test]
+    fn a_logged_error_does_not_expose_the_lookup_token() {
+        let log = br#"{"level":50,"msg":"Denied SAMPLE_KEY","err":{"code":"AUTH_SAMPLE_KEY"}}"#;
+        let errors = super::logged_errors(log.as_slice(), Some("SAMPLE_KEY")).unwrap();
+        assert_eq!(errors, "Denied [redacted]");
+    }
 
     #[test]
     fn the_doppler_scope_names_both_a_project_and_a_config() {
