@@ -3217,6 +3217,11 @@ fn only_the_leased_stack_tooling_pushes_a_rewrite() {
     let refused = repository.dotguard_with(&["pre-push", "origin"], &raced, &[], &token);
     assert!(!refused.status.success());
     assert_eq!(refusal(&refused).rule, "push.history");
+    let substitute = repository.commit("replacement", &[&foreign]);
+    repository.git(&["replace", &local, &substitute]);
+    let replaced = repository.dotguard_with(&["pre-push", "origin"], &raced, &[], &token);
+    assert!(!replaced.status.success());
+    assert_eq!(refusal(&replaced).rule, "push.history");
     let deletion = format!("(delete) {ZERO} refs/heads/topic {base}\n");
     let deleted = repository.dotguard_with(&["pre-push", "origin"], &deletion, &[], &token);
     assert_eq!(refusal(&deleted).rule, "push.history");

@@ -30,9 +30,20 @@ fn classify(local_sha: &str, remote_sha: &str) -> Verdict {
     if unresolved != Verdict::Undecidable {
         return unresolved;
     }
-    let known = real_git::succeeds(&["cat-file", "-e", &format!("{remote_sha}^{{commit}}")]);
-    let descends =
-        known && real_git::succeeds(&["merge-base", "--is-ancestor", remote_sha, local_sha]);
+    let known = real_git::succeeds(&[
+        "--no-replace-objects",
+        "cat-file",
+        "-e",
+        &format!("{remote_sha}^{{commit}}"),
+    ]);
+    let descends = known
+        && real_git::succeeds(&[
+            "--no-replace-objects",
+            "merge-base",
+            "--is-ancestor",
+            remote_sha,
+            local_sha,
+        ]);
     crate::guard_rules::push(
         local_sha.as_bytes(),
         remote_sha.as_bytes(),
@@ -314,14 +325,12 @@ fn judge(remote: &str, input: &str) -> i32 {
             leased = verdict == Verdict::Rewrite
                 && local_ref == remote_ref
                 && local_ref.starts_with("refs/heads/")
-                && platform::signed_git::branch_held(
-                    std::path::Path::new("."),
-                    local_ref,
-                    remote_sha,
-                )
-                .unwrap_or_else(|error| {
-                    eprintln!("could not check the history of {local_ref}: {error}");
-                    false
+                && real_git::find().is_some_and(|git| {
+                    platform::process::branch_held(|| real_git::at(&git), local_ref, remote_sha)
+                        .unwrap_or_else(|error| {
+                            eprintln!("could not check the history of {local_ref}: {error}");
+                            false
+                        })
                 });
         }
         let detail = match verdict {

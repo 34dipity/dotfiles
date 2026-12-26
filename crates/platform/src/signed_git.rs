@@ -33,11 +33,12 @@ pub fn git(root: &Path, arguments: &[&str], input: Option<&[u8]>) -> Result<Stri
 /// # Errors
 /// Returns an error if Git can't read the local history or compare the commits.
 pub fn branch_held(root: &Path, local: &str, commit: &str) -> Result<bool> {
-    let former = git(root, &["rev-list", "--walk-reflogs", local], None)?;
-    let heads: Vec<_> = std::iter::once(local).chain(former.lines()).collect();
-    let excluded = format!("^{}\n", heads.join("\n^"));
-    let arguments = ["rev-list", "--max-count=1", "--stdin", commit];
-    Ok(git(root, &arguments, Some(excluded.as_bytes()))?.is_empty())
+    let command = || {
+        let mut git = Tool::Git.command();
+        git.current_dir(root);
+        git
+    };
+    Ok(crate::process::branch_held(command, local, commit)?)
 }
 
 /// Whether `descendant` contains `ancestor`.
