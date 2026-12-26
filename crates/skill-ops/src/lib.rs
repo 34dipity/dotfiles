@@ -779,13 +779,9 @@ pub fn engine_hash() -> Result<String> {
         include_str!("../../../xtask/src/skill_proofs.rs"),
         include_str!("../../../policy/obligations.toml"),
         include_str!("../../../xtask/proofs/Dockerfile"),
-        include_str!("../../../home/dot_config/opencode/plugins/skill-ops.ts"),
         include_str!("../Cargo.toml"),
         include_str!("../../../Cargo.toml"),
         include_str!("../../../Cargo.lock"),
-        include_str!("../../../package.json"),
-        include_str!("../../../bun.lock"),
-        include_str!("../../../tsconfig.json"),
         (
             include_str!("../../../mise.toml"),
             include_str!("../../../home/.chezmoiignore"),
