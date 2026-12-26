@@ -31,3 +31,23 @@ fn session_reminders_ignore_retired_terminal_markers() -> Result<()> {
     assert!(!String::from_utf8(output.stdout)?.contains("Herdr"));
     Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn child_launch_consumes_only_the_launcher_marker() -> Result<()> {
+    let home = tempfile::tempdir()?;
+    let bin = home.path().join(".local/bin");
+    std::fs::create_dir_all(&bin)?;
+    std::os::unix::fs::symlink("/bin/echo", bin.join("nu"))?;
+    for prefix in [["--child", "--"], ["--", "--child"]] {
+        let output = platform::process::command(DOTFILES)
+            .args(["terminal", "kitty", "nu"])
+            .args(prefix)
+            .args(["--child", "arg"])
+            .env("HOME", home.path())
+            .output()?;
+        assert!(output.status.success());
+        assert_eq!(String::from_utf8(output.stdout)?.trim(), "--child arg");
+    }
+    Ok(())
+}

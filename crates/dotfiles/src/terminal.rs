@@ -1,10 +1,12 @@
 use crate::runtime::{Real, Runner, args};
 use crate::tool::Tool;
 use anyhow::{Context, Result, ensure};
+pub use rules::terminal_rules;
 use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
+use terminal_rules::{Shell, Window};
 
 /// The local sudo authentication file macOS reads beside its own, and the fingerprint module it names.
 const SUDO_LOCAL: &str = "/etc/pam.d/sudo_local";
@@ -60,25 +62,24 @@ pub fn run(
     child: bool,
     arguments: &[OsString],
 ) -> Result<ExitStatus> {
-    let (child, arguments) = match arguments {
-        [first, remaining @ ..] if first == "--child" => (true, remaining),
-        _ => (child, arguments),
-    };
+    let (child, arguments) = terminal_rules::child_arguments(child, arguments);
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .context("native home is unavailable")?;
     let native = Real::new(Path::new(&home))?;
     if child {
-        let program = if native.available(Tool::Nu) {
-            Tool::Nu
-        } else if cfg!(target_os = "macos") {
-            Tool::Zsh
-        } else {
-            Tool::Bash
-        };
+        let program =
+            match terminal_rules::shell(native.available(Tool::Nu), cfg!(target_os = "macos")) {
+                Shell::Nu => Tool::Nu,
+                Shell::Bash => Tool::Bash,
+                Shell::Zsh => Tool::Zsh,
+            };
         return execute(child_command(&native, program, arguments));
     }
     let bridge = Path::new(&home).join(".local/bin/kitty-nu");
-    let mut command = if native.available(Tool::Kitty) {
+    let kitty = native.available(Tool::Kitty);
+    let window = terminal_rules::window(kitty, !kitty && native.available(Tool::GnomeTerminal))
+        .context("neither Kitty nor GNOME Terminal is installed")?;
+    let mut command = if window == Window::Kitty {
         let mut command = native.command(Tool::Kitty);
         command
             .args(["--class", "dotfiles-nu", "--title", "Nushell"])
@@ -90,10 +91,6 @@ pub fn run(
         }
         command
     } else {
-        ensure!(
-            native.available(Tool::GnomeTerminal),
-            "neither Kitty nor GNOME Terminal is installed"
-        );
         let mut command = native.command(Tool::GnomeTerminal);
         command
             .arg("--title=Nushell")
