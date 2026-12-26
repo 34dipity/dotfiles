@@ -243,6 +243,16 @@ verifier = "kani"
 source = "crates/rules/src/ssh_rules.rs"
 probes = '''
 #[kani::proof]
+#[kani::unwind(64)]
+fn reject_inspecting_other_commands() {
+    assert!(production::app_server("12 other app-server").is_some());
+}
+#[kani::proof]
+#[kani::unwind(32)]
+fn reject_warning_about_an_explicitly_disabled_socket() {
+    assert!(production::socket_target(Some("/stale"), Some("none")).is_some());
+}
+#[kani::proof]
 fn reject_reporting_an_expired_probe() {
     assert!(production::agent_check(Some(true), false) == production::AgentCheck::Report);
 }
