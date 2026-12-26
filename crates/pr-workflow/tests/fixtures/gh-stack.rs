@@ -35,6 +35,7 @@ fn main() -> Result<(), Failure> {
     match args.first().map(String::as_str) {
         Some("rebase") => restack().map(drop),
         Some("sync") => sync(),
+        Some("view") => view(),
         _ => Ok(()),
     }
 }
@@ -96,6 +97,25 @@ fn sync() -> Result<(), Failure> {
         eprintln!("Push failed: {error}");
     }
     eprintln!("Stack synced");
+    Ok(())
+}
+
+/// Prints the members like `gh-stack view --json`, which marks a member whose parent holds commits that it lacks.
+fn view() -> Result<(), Failure> {
+    let mut parent = "main".to_owned();
+    let mut branches = Vec::new();
+    for (branch, state) in members() {
+        let (merged, queued) = (state == "merged", state == "queued");
+        let stacked = run(&["merge-base", "--is-ancestor", &parent, &branch])?;
+        let stale = !merged && stacked.status.code() == Some(1);
+        branches.push(format!(
+            r#"{{"name":"{branch}","isMerged":{merged},"isQueued":{queued},"needsRebase":{stale}}}"#
+        ));
+        if !merged {
+            parent = branch;
+        }
+    }
+    println!(r#"{{"trunk":"main","branches":[{}]}}"#, branches.join(","));
     Ok(())
 }
 

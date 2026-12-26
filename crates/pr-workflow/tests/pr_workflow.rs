@@ -9904,6 +9904,82 @@ fn a_stack_sync_publishes_a_later_commit() -> Result<()> {
     Ok(())
 }
 
+/// Rebases a copy of each stack branch onto an updated trunk, and returns the branches with their rebased heads, bottom first.
+fn rebased_heads(
+    checkout: &std::path::Path,
+    scope: &std::path::Path,
+) -> Result<Vec<(&'static str, String)>> {
+    let trunk = &["switch", "--quiet", "--detach", "origin/main"];
+    scoped_git(checkout, scope, trunk);
+    fs::write(checkout.join("trunk.txt"), "Updated trunk.\n")?;
+    scoped_git(checkout, scope, &["add", "trunk.txt"]);
+    scoped_git(checkout, scope, &["commit", "-q", "-m", "updated trunk"]);
+    let mut base = scoped_git(checkout, scope, &["rev-parse", "HEAD"]);
+    let mut heads = Vec::new();
+    for branch in ["parent", "prior-topic", "topic"] {
+        base = replay(checkout, scope, branch, &base);
+        heads.push((branch, base.clone()));
+    }
+    Ok(heads)
+}
+
+/// Refuses every push from `checkout` until the caller removes the returned pre-push hook.
+fn refuse_pushes(checkout: &std::path::Path) -> Result<PathBuf> {
+    let hook = checkout.join(".git/hooks/pre-push");
+    fs::create_dir_all(checkout.join(".git/hooks"))?;
+    fs::write(&hook, "#!/bin/sh\necho 'the hook refuses' >&2\nexit 1\n")?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(hook)
+}
+
+/// A stack that `stack sync` restacked while a pre-push hook refused its push.
+struct Unpublished {
+    fixture: Fixture,
+    checkout: PathBuf,
+    heads: Vec<(&'static str, String)>,
+    output: Output,
+}
+
+fn unpublished_restack() -> Result<Unpublished> {
+    let fixture = Fixture::new(BODY)?;
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
+    let heads = rebased_heads(&checkout, fixture.directory.path())?;
+    let rewrites: Vec<_> = heads
+        .iter()
+        .map(|(name, to)| format!("{name}={to}"))
+        .collect();
+    let hook = refuse_pushes(&checkout)?;
+    let output = fixture
+        .stack_command(&checkout, &lease, &["sync"])?
+        .env("GH_STACK_FIXTURE_REWRITE", rewrites.join("\n"))
+        .output()?;
+    fs::remove_file(hook)?;
+    Ok(Unpublished {
+        fixture,
+        checkout,
+        heads,
+        output,
+    })
+}
+
+#[test]
+fn a_refused_push_keeps_the_restack_local() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let scope = stack.fixture.directory.path();
+    let stderr = String::from_utf8_lossy(&stack.output.stderr);
+    assert!(stderr.contains("Push failed: the hook refuses"), "{stderr}");
+    for (branch, head) in &stack.heads {
+        let local = scoped_git(&stack.checkout, scope, &["rev-parse", branch]);
+        assert_eq!(local, *head);
+        assert_ne!(remote_head(scope, branch), *head);
+    }
+    Ok(())
+}
+
 #[test]
 fn stack_resolves_the_owner_installation_and_refuses_an_unexpected_version() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
