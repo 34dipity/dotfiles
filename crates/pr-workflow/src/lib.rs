@@ -10,6 +10,7 @@ mod link_issue;
 mod local;
 mod merge;
 mod merge_tree;
+mod publication;
 mod review_policy;
 mod screenshot;
 mod work;
@@ -310,7 +311,15 @@ pub enum StackAction {
         #[command(flatten)]
         target: Target,
     },
-    /// Rebase the stack in the current checkout to resolve a conflict, then continue or stop that rebase.
+    /// Publish a finished restack whose push failed, with explicit leases on the same heads.
+    Push {
+        #[command(flatten)]
+        target: Target,
+        /// Require the ordered branch names and commits from the refused push.
+        #[arg(long = "expect-head", value_name = "BRANCH:COMMIT")]
+        expected: Vec<String>,
+    },
+    /// Rebase the stack in the current checkout to resolve a conflict and publish it, or continue or stop that rebase.
     Rebase {
         #[command(flatten)]
         target: Target,
@@ -3006,16 +3015,22 @@ mod checkout_origin {
     }
 }
 
-/// Runs the pinned gh-stack on the target repository and takes the lease when it rewrites or pushes branches.
-fn gh_stack(target: &Target, lease: Option<&Lease>, args: &[&str]) -> Result<()> {
+/// The pinned gh-stack on the target repository, without the lease.
+fn stack_tool(target: &Target) -> Result<std::process::Command> {
     let mut process = tool::owner_gh_stack()?;
     process
-        .args(args)
         .env("GH_HOST", "github.com")
         .env("GH_REPO", &target.repo)
         .env("GH_STACK_NO_UPDATE_NOTIFIER", "1")
         .env_remove(STACK_TOKEN)
         .stdin(Stdio::null());
+    Ok(process)
+}
+
+/// Runs the pinned gh-stack on the target repository and takes the lease when it rewrites or pushes branches.
+fn gh_stack(target: &Target, lease: Option<&Lease>, args: &[&str]) -> Result<()> {
+    let mut process = stack_tool(target)?;
+    process.args(args);
     if let Some(lease) = lease {
         process.env(STACK_TOKEN, &lease.token);
     }
@@ -3232,6 +3247,34 @@ fn check_stack_issue(
     })
 }
 
+fn carry_unpublished(
+    github: &Github,
+    target: &Target,
+    trunk: &str,
+    open: &[OpenPr],
+    observed: Vec<(u64, MergeView, Step)>,
+    assessments: &BTreeMap<u64, review_policy::Checked>,
+) -> Result<()> {
+    let root = std::env::current_dir()?;
+    for (pr, mut view, _) in observed {
+        let Some(prior) = assessments.get(&pr) else {
+            continue;
+        };
+        let Some(member) = open.iter().find(|member| member.number == pr) else {
+            continue;
+        };
+        let Some(head) = context::branch_head(&root, &member.head_ref_name) else {
+            continue;
+        };
+        view.head_ref_oid = head;
+        view.base_ref_oid = Some(context::base_head(&root, &view.base_ref_name, trunk)?);
+        if let Err(error) = review_policy::carry_forward(github, target, &view, prior) {
+            eprintln!("Could not carry the assessment for #{pr}: {error}");
+        }
+    }
+    Ok(())
+}
+
 fn merge_stack(
     github: &Github,
     target: &Target,
@@ -3284,6 +3327,13 @@ fn merge_stack(
                 }
             }
             sync_stack_at(target, &format!("{GITHUB}/{}/pull/{top}", target.repo))?;
+            publication::require_published(target).inspect_err(|_| {
+                let result =
+                    carry_unpublished(github, target, &trunk, &open, observed, &assessments);
+                if let Err(error) = result {
+                    eprintln!("Could not carry the stack assessments: {error}");
+                }
+            })?;
             carry = assessments;
             wait(target, top, polling, started)?;
             continue;
@@ -3625,6 +3675,11 @@ fn stack(action: StackAction, rerun: &str) -> Result<()> {
         StackAction::Sync { target } => {
             target.conventional_required()?;
             restack(&target, || sync_stack(&target))?;
+            publication::require_published(&target)?;
+        }
+        StackAction::Push { target, expected } => {
+            target.conventional_required()?;
+            publication::push(&target, &expected)?;
         }
         StackAction::Rebase {
             target,
@@ -3642,17 +3697,15 @@ fn stack(action: StackAction, rerun: &str) -> Result<()> {
                 if abort {
                     args.push("--abort");
                 }
-                gh_stack(&target, Some(&lease), &args)?;
-                if !abort {
-                    drop(lease);
-                    sync_stack(&target)?;
-                }
-                Ok(())
+                gh_stack(&target, Some(&lease), &args)
             };
             if abort {
                 rebase()?;
             } else {
                 restack(&target, rebase)?;
+                publication::push(&target, &[])?;
+                restack(&target, || sync_stack(&target))?;
+                publication::require_published(&target)?;
             }
         }
         StackAction::Merge {
