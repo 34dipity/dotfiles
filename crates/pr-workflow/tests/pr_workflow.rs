@@ -10148,10 +10148,7 @@ fn foreign_commit(scope: &std::path::Path, branch: &str) -> String {
     commit
 }
 
-#[test]
-fn stack_push_checks_every_push_destination_before_changing_any_branch() -> Result<()> {
-    let stack = unpublished_restack()?;
-    let scope = stack.fixture.directory.path();
+fn mirror_of(scope: &std::path::Path, checkout: &std::path::Path) -> Result<PathBuf> {
     scoped_git(
         scope,
         scope,
@@ -10159,19 +10156,44 @@ fn stack_push_checks_every_push_destination_before_changing_any_branch() -> Resu
     );
     let original = scope.join("origin.git");
     let mirror = scope.join("mirror.git");
-    let topic = remote_head(scope, "topic");
-    let foreign = foreign_commit(scope, "topic");
     let set_url = |path: &std::path::Path, add: bool| -> Result<()> {
         let mut args = vec!["remote", "set-url", "--push"];
         if add {
             args.push("--add");
         }
         args.extend(["origin", path.to_str().context("fixture remote path")?]);
-        scoped_git(&stack.checkout, scope, &args);
+        scoped_git(checkout, scope, &args);
         Ok(())
     };
     set_url(&mirror, false)?;
     set_url(&original, true)?;
+    Ok(mirror)
+}
+
+#[test]
+fn stack_sync_accepts_different_descendants_at_each_push_destination() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let scope = fixture.directory.path();
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
+    let mirror = mirror_of(scope, &checkout)?;
+    let topic = remote_head(scope, "topic");
+    let foreign = foreign_commit(scope, "topic");
+    let output = fixture
+        .stack_command(&checkout, &lease, &["sync"])?
+        .output()?;
+    assert!(output.status.success());
+    assert_eq!(scoped_git(&mirror, scope, &["rev-parse", "topic"]), topic);
+    assert_eq!(remote_head(scope, "topic"), foreign);
+    Ok(())
+}
+
+#[test]
+fn stack_push_checks_every_push_destination_before_changing_any_branch() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let scope = stack.fixture.directory.path();
+    let mirror = mirror_of(scope, &stack.checkout)?;
+    let topic = remote_head(scope, "topic");
+    let foreign = foreign_commit(scope, "topic");
     let output = stack.push()?;
     assert_eq!(scoped_git(&mirror, scope, &["rev-parse", "topic"]), topic);
     assert_eq!(remote_head(scope, "topic"), foreign);

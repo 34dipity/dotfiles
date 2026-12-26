@@ -110,37 +110,21 @@ fn fetch_missing(url: &str, commit: &str) -> Result<()> {
     Ok(())
 }
 
-/// gh-stack expects the same commit per branch at each push destination.
-fn expected_heads(references: &[String]) -> Result<BTreeMap<String, String>> {
+fn push_urls() -> Result<String> {
     let urls = git_output(&["remote", "get-url", "--push", "--all", "origin"])?;
-    let mut destinations = urls.lines();
-    let first = destinations.next().context("origin has no push URL")?;
-    let heads = listed_heads(first, references)?;
-    for url in destinations {
-        let other = listed_heads(url, references)?;
-        let differences: Vec<_> = references
-            .iter()
-            .filter(|name| heads.get(*name) != other.get(*name))
-            .collect();
-        require_none(
-            &differences,
-            "origin's push destinations disagree on the listed branches; reconcile them before pushing",
-            command(&["git", "remote", "get-url", "--push", "--all", "origin"]),
-        )?;
-    }
-    Ok(heads)
+    ensure!(!urls.trim().is_empty(), "origin has no push URL");
+    Ok(urls)
 }
 
-/// Compares the members that gh-stack pushes, which leave out queued ones.
-fn pushed_branches(mut members: Vec<Member>) -> Result<Vec<Branch>> {
+/// Compare each branch with the commit at one push destination.
+fn pushed_branches(members: &[Member], url: &str) -> Result<Vec<Branch>> {
     let root = checkout(&std::env::current_dir()?)?;
-    members.retain(|member| !member.is_queued);
     let references: Vec<_> = members
         .iter()
         .map(|member| format!("refs/heads/{}", member.name))
         .collect();
-    let remote_heads = expected_heads(&references)?;
-    let compare = |(Member { name, .. }, reference): (Member, &String)| {
+    let remote_heads = listed_heads(url, &references)?;
+    let compare = |(Member { name, .. }, reference): (&Member, &String)| {
         let local = commit_of(reference)?;
         let remote = remote_heads.get(reference).map(String::as_str);
         let shown = remote.unwrap_or("no commit");
@@ -150,10 +134,10 @@ fn pushed_branches(mut members: Vec<Member>) -> Result<Vec<Branch>> {
             remote: remote
                 .map(|remote| shared(&root, reference, remote))
                 .transpose()?,
-            name,
+            name: name.clone(),
         })
     };
-    members.into_iter().zip(&references).map(compare).collect()
+    members.iter().zip(&references).map(compare).collect()
 }
 
 /// Compare the fetched commit with the local branch and its history.
@@ -176,10 +160,14 @@ fn require_none<S: AsRef<str>>(evidence: &[S], cause: &str, next: String) -> Res
 /// The next step merges the first foreign commit into its branch or repeats the push.
 fn refuse(
     target: &Target,
-    members: Vec<Member>,
+    mut members: Vec<Member>,
     refused: fn(Option<RemoteHead>) -> bool,
 ) -> Result<()> {
-    let mut branches = pushed_branches(members)?;
+    members.retain(|member| !member.is_queued);
+    let mut branches = Vec::new();
+    for url in push_urls()?.lines() {
+        branches.extend(pushed_branches(&members, url)?);
+    }
     branches.retain(|branch| refused(branch.remote));
     let foreign = branches
         .iter()
