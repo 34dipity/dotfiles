@@ -246,7 +246,6 @@ fn a_retired_target_that_an_ignore_pattern_hides_is_refused() {
     assert_eq!(refused, Profile::ALL.map(|_| true), "{error}");
 }
 
-#[cfg(unix)]
 #[test]
 fn profiles_remove_only_managed_opencode_files() -> anyhow::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -269,10 +268,16 @@ fn profiles_remove_only_managed_opencode_files() -> anyhow::Result<()> {
         )?;
         assert!(!managed.exists());
         assert_eq!(fs::read_to_string(private)?, "keep");
+        let listing = profiles::output(
+            virtual_chezmoi(&root, scope.path(), &config, profile, &home).arg("managed"),
+            "list active targets",
+        )?;
+        assert!(!std::str::from_utf8(&listing.stdout)?.contains("opencode"));
     }
     Ok(())
 }
 
+#[cfg(unix)]
 #[test]
 fn an_aliased_checkout_keeps_the_ignore_and_remove_verdicts() {
     let snapshot = source_snapshot();
