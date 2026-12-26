@@ -145,7 +145,7 @@ pub(super) fn push(target: &Target) -> Result<()> {
     refuse(target, members, drops_foreign_commits)?;
     let sync = ["pr-workflow", "stack", "sync", "--repo", &target.repo];
     require_none(&unstacked, UNSTACKED, &sync)?;
-    let pushed = gh_stack(target, Some(&lease), &["push"]);
+    let pushed = gh_stack(target, Some(&lease), &["push", "--remote", "origin"]);
     require_published(target)?;
     pushed
 }

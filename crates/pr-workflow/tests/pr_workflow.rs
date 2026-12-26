@@ -10013,8 +10013,9 @@ fn stack_push_publishes_a_finished_restack_under_the_lease() -> Result<()> {
     }
     let log = stack.fixture.stack_log();
     assert!(
-        log.contains("gh-stack push repo=34dipity/project leased=true notifier=1\n"),
-        "{log}"
+        log.contains(
+            "gh-stack push --remote origin repo=34dipity/project leased=true notifier=1\n"
+        )
     );
     assert_eq!(log.matches("gh-stack sync ").count(), 1, "{log}");
     assert!(!stack.lease.exists());
