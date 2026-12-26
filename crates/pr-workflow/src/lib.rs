@@ -316,7 +316,7 @@ pub enum StackAction {
         #[command(flatten)]
         target: Target,
     },
-    /// Rebase the stack in the current checkout to resolve a conflict, then continue or stop that rebase.
+    /// Rebase the stack in the current checkout to resolve a conflict and publish it, or continue or stop that rebase.
     Rebase {
         #[command(flatten)]
         target: Target,
@@ -3659,17 +3659,15 @@ fn stack(action: StackAction, rerun: &str) -> Result<()> {
                 if abort {
                     args.push("--abort");
                 }
-                gh_stack(&target, Some(&lease), &args)?;
-                if !abort {
-                    drop(lease);
-                    sync_stack(&target)?;
-                }
-                Ok(())
+                gh_stack(&target, Some(&lease), &args)
             };
             if abort {
                 rebase()?;
             } else {
                 restack(&target, rebase)?;
+                publication::push(&target)?;
+                restack(&target, || sync_stack(&target))?;
+                publication::require_published(&target)?;
             }
         }
         StackAction::Merge {

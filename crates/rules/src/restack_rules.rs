@@ -93,6 +93,17 @@ mod proofs {
         let replaceable = remote.is_none_or(|head| head.held_locally);
         assert_eq!(drops_foreign_commits(remote), !replaceable);
     }
+
+    #[cfg(kani)]
+    #[kani::proof]
+    fn a_remote_head_decides_what_it_publishes_and_what_a_push_drops() {
+        let remote: Option<RemoteHead> = kani::any();
+        spec_publication(remote);
+        kani::cover!(unpublished(remote));
+        kani::cover!(!unpublished(remote));
+        kani::cover!(drops_foreign_commits(remote));
+        kani::cover!(!drops_foreign_commits(remote));
+    }
 }
 
 #[cfg(test)]

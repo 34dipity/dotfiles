@@ -9728,7 +9728,12 @@ fn start_in_stack(
 
 #[test]
 fn a_leased_restack_carries_the_issue_context_of_an_unchanged_branch() -> Result<()> {
-    for (action, keeps_change) in [("sync", true), ("rebase", true), ("sync", false)] {
+    for (action, keeps_change, refused) in [
+        ("sync", true, false),
+        ("sync", false, false),
+        ("sync", true, true),
+        ("rebase", true, true),
+    ] {
         let fixture = Fixture::new(BODY)?;
         let scope = fixture.directory.path();
         let (checkout, lease) =
@@ -9770,6 +9775,9 @@ fn a_leased_restack_carries_the_issue_context_of_an_unchanged_branch() -> Result
             scoped_git(&checkout, scope, &["switch", "--quiet", "topic"]);
             changed
         };
+        if refused {
+            refuse_pushes(&checkout)?;
+        }
         let output = fixture
             .stack_command(&checkout, &lease, &[action])?
             .env("HOME", fixture.context_home.path())
@@ -9780,8 +9788,9 @@ fn a_leased_restack_carries_the_issue_context_of_an_unchanged_branch() -> Result
                 format!("parent={new_parent}\nprior-topic={new_prior}\ntopic={new_topic}"),
             )
             .output()?;
-        assert!(
+        assert_eq!(
             output.status.success(),
+            !refused,
             "{action}, keeps change {keeps_change}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
@@ -9937,8 +9946,8 @@ fn refuse_pushes(checkout: &std::path::Path) -> Result<PathBuf> {
     Ok(hook)
 }
 
-/// A stack that `stack sync` restacked while a pre-push hook refused its push.
-struct Unpublished {
+/// A stack after a command that rebased every branch.
+struct Restacked {
     fixture: Fixture,
     checkout: PathBuf,
     lease: PathBuf,
@@ -9946,7 +9955,7 @@ struct Unpublished {
     output: Output,
 }
 
-impl Unpublished {
+impl Restacked {
     fn push(&self) -> Result<Output> {
         Ok(self
             .fixture
@@ -9955,7 +9964,12 @@ impl Unpublished {
     }
 }
 
-fn unpublished_restack() -> Result<Unpublished> {
+fn unpublished_restack() -> Result<Restacked> {
+    restacked("sync", true)
+}
+
+/// Runs `stack <action>` over rebased branches, while a pre-push hook refuses every push if `refused` holds.
+fn restacked(action: &str, refused: bool) -> Result<Restacked> {
     let fixture = Fixture::new(BODY)?;
     let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
     let heads = rebased_heads(&checkout, fixture.directory.path())?;
@@ -9963,13 +9977,13 @@ fn unpublished_restack() -> Result<Unpublished> {
         .iter()
         .map(|(name, to)| format!("{name}={to}"))
         .collect();
-    let hook = refuse_pushes(&checkout)?;
+    let hook = refused.then(|| refuse_pushes(&checkout)).transpose()?;
     let output = fixture
-        .stack_command(&checkout, &lease, &["sync"])?
+        .stack_command(&checkout, &lease, &[action])?
         .env("GH_STACK_FIXTURE_REWRITE", rewrites.join("\n"))
         .output()?;
-    fs::remove_file(hook)?;
-    Ok(Unpublished {
+    hook.map(fs::remove_file).transpose()?;
+    Ok(Restacked {
         fixture,
         checkout,
         lease,
@@ -10002,6 +10016,17 @@ fn stack_push_publishes_a_finished_restack_under_the_lease() -> Result<()> {
     Ok(())
 }
 
+/// gh-stack's `rebase` pushes nothing, and its next `sync` finds nothing to rebase and pushes without a lease.
+#[test]
+fn a_stack_rebase_publishes_its_restack() -> Result<()> {
+    let stack = restacked("rebase", false)?;
+    for (branch, head) in &stack.heads {
+        assert_eq!(remote_head(stack.fixture.directory.path(), branch), *head);
+    }
+    assert!(stack.output.status.success());
+    Ok(())
+}
+
 #[test]
 fn a_second_refused_push_names_the_unpublished_branches_again() -> Result<()> {
     let stack = unpublished_restack()?;
@@ -10015,7 +10040,7 @@ fn a_second_refused_push_names_the_unpublished_branches_again() -> Result<()> {
 }
 
 /// Adds an empty commit to the local `branch` and returns to `topic`.
-fn commit_on(stack: &Unpublished, branch: &str) {
+fn commit_on(stack: &Restacked, branch: &str) {
     for arguments in [
         &["switch", "--quiet", branch][..],
         &["commit", "--quiet", "--allow-empty", "-m", "later"],
