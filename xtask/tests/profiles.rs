@@ -202,6 +202,7 @@ fn the_target_manifest_refuses_unknown_profiles_and_sets() {
 
 #[test]
 fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::Result<()> {
+    use sha2::Digest as _;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     for profile in Profile::ALL {
         let scope = tempfile::tempdir()?;
@@ -230,6 +231,16 @@ fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::
                 "Documents/PowerShell/modules/20-herdr.ps1",
                 profile == Profile::Windows,
             ),
+            (".local/bin/ghostty-nu", profile == Profile::Mac),
+            (".local/bin/ghostty-herdr", profile == Profile::Mac),
+            (
+                ".local/bin/herdr-agent",
+                matches!(profile, Profile::Mac | Profile::Linux),
+            ),
+            (
+                ".local/share/applications/kitty-herdr.desktop",
+                profile == Profile::Linux,
+            ),
             (".local/bin/kitty-herdr", profile == Profile::Linux),
             (".local/bin/kitty-nu", false),
             (
@@ -252,14 +263,30 @@ fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::
             &config,
             xtask::rehearsal::configuration(&root, profile, &home)?,
         )?;
+        let remove = ["apply", "--force", "--include=remove"];
         profiles::output(
-            virtual_chezmoi(&root, scope.path(), &config, profile, &home).args([
-                "apply",
-                "--force",
-                "--include=remove",
-            ]),
-            "remove retired desktop files",
+            virtual_chezmoi(&root, scope.path(), &config, profile, &home).args(remove),
+            "preserve unrecorded desktop files",
         )?;
+        let mut overrides = virtual_host(&root, profile, &home);
+        let hash = xtask::build_inputs::hex(&sha2::Sha256::digest(b"keep"));
+        for (path, _) in files {
+            assert_eq!(
+                fs::read_to_string(home.join(path)).ok().as_deref(),
+                Some("keep"),
+                "{profile:?} {path}"
+            );
+            overrides["lastWrittenHashes"][path] = serde_json::json!(hash);
+        }
+        let apply = || {
+            let mut command = profiles::chezmoi(&root, scope.path(), &config, &home);
+            command
+                .arg("--override-data")
+                .arg(overrides.to_string())
+                .args(remove);
+            command
+        };
+        profiles::output(&mut apply(), "remove retired desktop files")?;
         for (path, retired) in files {
             let file = home.join(path);
             assert_eq!(file.exists(), !retired, "{profile:?} {path}");
@@ -267,6 +294,10 @@ fn desktop_retirement_removes_only_managed_files_on_their_profiles() -> anyhow::
                 assert_eq!(fs::read_to_string(file)?, "keep");
             }
         }
+        let edited = home.join(".local/bin/ghostty-nu");
+        fs::write(&edited, "personal")?;
+        profiles::output(&mut apply(), "preserve edited desktop files")?;
+        assert_eq!(fs::read_to_string(edited)?, "personal");
     }
     Ok(())
 }
