@@ -127,6 +127,3 @@ source ($generated | path join atuin.nu)
 source ($generated | path join zoxide.nu)
 source ($generated | path join ls-colors.nu)
 {{ includeTemplate "partials/interactive_nu" . }}
-def --wrapped opencode [...args] {
-  ^dotfiles --root {{ .chezmoi.workingTree | toJson }} agent opencode --config {{ .chezmoi.configFile | toJson }} -- ...$args
-}

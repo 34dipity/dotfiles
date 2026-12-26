@@ -41,5 +41,3 @@ if ($explicit_agent | is-not-empty) and ($explicit_agent | path exists) {
 } else if (not $is_remote_ssh) {
   $env.SSH_AUTH_SOCK = $onepassword_agent
 }
-
-$env.OPENCODE_EXPERIMENTAL_PLAN_MODE = "true"
