@@ -7,27 +7,27 @@ date: 2026-12-26
 ## Context
 
 The [supported clients](https://github.com/34dipity/dotfiles/issues/904) are Claude Code and Codex.
-OpenCode still needs a package, plugins, and a [launcher that reads the GitHub CLI token](github-mcp-uses-the-github-cli-login.md).
+OpenCode still needs plugins and a [GitHub token](github-mcp-uses-the-github-cli-login.md).
 
 ## Decision
 
-Stop provisioning OpenCode and remove its integrations, dedicated dependencies, and checks.
-Retire only the files that dotfiles managed.
-Keep the shared instructions, native hooks, and secret selection for Claude Code and Codex.
+Remove OpenCode, its launcher, and its dependencies.
+Keep the native clients and their shared instructions.
+Before backup and application, supply [chezmoi’s recorded hashes](https://www.chezmoi.io/reference/commands/state/) to the [removal template](https://www.chezmoi.io/reference/special-files/chezmoiremove/).
+Remove only matching regular files.
 
 ## Alternatives
 
-An optional profile would still need the SDK, plugin checks, and token handling.
-No current profile needs OpenCode.
+An optional profile would still need plugin checks and token handling.
+Deletion by path risks personal files on fresh installations.
 
 ## Consequences
 
-The agent launcher no longer offers OpenCode or forwards the GitHub token.
-A profile update can remove local edits to managed files.
-It leaves unrelated files, credentials, and conversation history in place.
+OpenCode loses access to the launcher’s token.
+Direct chezmoi commands lack the supplied hashes and leave OpenCode files intact.
+The profile command preserves edits, links, untracked files, credentials, and history.
 
 ## Confirmation
 
-Render every profile and check its tools, shell commands, and paths.
-Apply a profile over a previous configuration and verify that unrelated files survive.
-Test the remaining clients and their hooks.
+Render every profile and test both clients.
+Check removal after installation and preservation of personal files at identical paths.
