@@ -126,6 +126,10 @@ fn docker(args: &[String]) {
         std::process::exit(1);
     }
     if let Some(directory) = args.iter().find_map(|arg| arg.strip_suffix(":/report:rw")) {
+        let lost = std::env::var_os("RENOVATE_FIXTURE_LOSE_REPORT").is_some();
+        if mounted_before(directory) || lost {
+            return;
+        }
         let name = args
             .iter()
             .find_map(|arg| arg.strip_prefix("RENOVATE_REPORT_PATH=/report/"))
@@ -136,4 +140,13 @@ fn docker(args: &[String]) {
         );
         std::fs::write(Path::new(directory).join(name), report).unwrap();
     }
+}
+
+/// Records the report directory and returns whether an earlier container mounted the same path.
+/// OrbStack can show a container the deleted directory of a repeated path, and the host then never gets the report.
+fn mounted_before(directory: &str) -> bool {
+    let ledger = std::env::var_os("RENOVATE_FIXTURE_REPORT_MOUNTS").unwrap();
+    let mounts = std::fs::read_to_string(&ledger).unwrap_or_default();
+    std::fs::write(&ledger, format!("{mounts}{directory}\n")).unwrap();
+    mounts.lines().any(|mount| mount == directory)
 }
