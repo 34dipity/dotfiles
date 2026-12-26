@@ -33,7 +33,8 @@ fn main() -> Result<(), Failure> {
         std::process::exit(code.parse()?);
     }
     match args.first().map(String::as_str) {
-        Some("rebase" | "sync") => restack().map(drop),
+        Some("rebase") => restack().map(drop),
+        Some("sync") => sync(),
         _ => Ok(()),
     }
 }
@@ -67,4 +68,58 @@ fn restack() -> Result<bool, Failure> {
         git(&["reset", "--quiet", "--hard", "HEAD"])?;
     }
     Ok(rebased)
+}
+
+/// The members from the bottom, as `branch` or `branch=state` lines name them.
+fn members() -> Vec<(String, String)> {
+    std::env::var("GH_STACK_FIXTURE_MEMBERS")
+        .unwrap_or_else(|_| "parent\nprior-topic\ntopic".into())
+        .lines()
+        .map(|line| line.split_once('=').unwrap_or((line, "open")))
+        .map(|(branch, state)| (branch.to_owned(), state.to_owned()))
+        .collect()
+}
+
+/// The branches gh-stack pushes, which leave out merged and queued members.
+fn active() -> Vec<String> {
+    members()
+        .into_iter()
+        .filter_map(|(branch, state)| (state == "open").then_some(branch))
+        .collect()
+}
+
+/// Like gh-stack v0.3.0, leases the push only in the run that rebased and reports a failed push as a warning.
+fn sync() -> Result<(), Failure> {
+    fetch()?;
+    let rebased = restack()?;
+    if let Err(error) = publish(rebased) {
+        eprintln!("Push failed: {error}");
+    }
+    eprintln!("Stack synced");
+    Ok(())
+}
+
+/// Updates the tracking reference of each active branch, and passes over a branch the remote lacks.
+fn fetch() -> Result<(), Failure> {
+    let remote = git(&["remote", "get-url", "--push", "origin"])?;
+    for branch in active() {
+        let refspec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
+        run(&["fetch", "--quiet", &remote, &refspec])?;
+    }
+    Ok(())
+}
+
+/// Pushes every active branch together, with an explicit lease on each tracking reference when `force` holds.
+fn publish(force: bool) -> Result<(), Failure> {
+    let active = active();
+    let mut arguments = vec!["push".to_owned(), "origin".to_owned(), "--atomic".to_owned()];
+    for branch in active.iter().filter(|_| force) {
+        let tracking = format!("refs/remotes/origin/{branch}");
+        let known = git(&["rev-parse", "--verify", "--quiet", &tracking]).unwrap_or_default();
+        arguments.push(format!("--force-with-lease=refs/heads/{branch}:{known}"));
+    }
+    for branch in &active {
+        arguments.push(format!("refs/heads/{branch}:refs/heads/{branch}"));
+    }
+    git(&arguments).map(drop)
 }

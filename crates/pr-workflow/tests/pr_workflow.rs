@@ -9453,6 +9453,23 @@ impl Fixture {
         fs::write(checkout.join("topic.txt"), "Topic change.\n")?;
         scoped_git(&checkout, scope, &["add", "topic.txt"]);
         scoped_git(&checkout, scope, &["commit", "-q", "-m", "stack topic"]);
+        let remote = scope.join("origin.git");
+        let remote = remote.to_str().context("fixture remote path")?;
+        scoped_git(scope, scope, &["init", "-q", "--bare", remote]);
+        for arguments in [
+            &["remote", "set-url", "--push", "origin", remote][..],
+            &[
+                "push",
+                "-q",
+                "origin",
+                "origin/main:refs/heads/main",
+                "parent",
+                "prior-topic",
+                "topic",
+            ],
+        ] {
+            scoped_git(&checkout, scope, arguments);
+        }
         Ok((checkout.clone(), checkout.join(".git/dotguard-stack.lease")))
     }
 
@@ -9852,6 +9869,38 @@ fn stack_sync_and_rebase_run_gh_stack_under_the_lease_and_release_it() -> Result
     );
     assert_eq!(record["rule"], "pr.stack");
     assert_eq!(other.stack_log(), "");
+    Ok(())
+}
+
+/// The commit that the stack's remote holds for `branch`.
+fn remote_head(scope: &std::path::Path, branch: &str) -> String {
+    let reference = format!("refs/heads/{branch}");
+    scoped_git(&scope.join("origin.git"), scope, &["rev-parse", &reference])
+}
+
+#[test]
+fn a_stack_sync_publishes_a_later_commit() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let scope = fixture.directory.path();
+    let (checkout, lease) = fixture.stack_checkout("https://github.com/34dipity/project.git")?;
+    fs::write(checkout.join("topic.txt"), "Later topic change.\n")?;
+    scoped_git(
+        &checkout,
+        scope,
+        &["commit", "-q", "-a", "-m", "later topic"],
+    );
+    let output = fixture
+        .stack_command(&checkout, &lease, &["sync"])?
+        .output()?;
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        remote_head(scope, "topic"),
+        scoped_git(&checkout, scope, &["rev-parse", "HEAD"])
+    );
     Ok(())
 }
 
