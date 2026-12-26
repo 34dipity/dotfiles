@@ -881,6 +881,83 @@ fn release_at_least(found: &str, required: &str) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn only_the_last_written_file_requires_retirement() -> anyhow::Result<()> {
+        use super::{NativeAction, chezmoi, operate, output};
+        use std::fs;
+
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        let config = scope.path().join("config.toml");
+        let source = scope.path().join("source");
+        let state = scope.path().join("state");
+        let old = source.join("dot_config/opencode");
+        let file = home.join(".config/opencode/opencode.json");
+        fs::create_dir_all(&old)?;
+        fs::create_dir_all(file.parent().unwrap())?;
+        fs::write(
+            &config,
+            "[data]\nprofile='mac'\n[data.profiles]\nevery=['mac']\n[data.retired]\n'.config/opencode/opencode.json'='every'\n",
+        )?;
+        fs::write(old.join("opencode.json"), "installed")?;
+        output(
+            chezmoi(&source, &state, &config, &home).args(["apply", "--force"]),
+            "install the previous file",
+        )?;
+        fs::remove_file(old.join("opencode.json"))?;
+        fs::remove_dir(old)?;
+        fs::remove_dir(source.join("dot_config"))?;
+        fs::copy(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../home/.chezmoiremove"),
+            source.join(".chezmoiremove"),
+        )?;
+        let verify = |state: &std::path::Path| {
+            operate(
+                &source,
+                NativeAction::Verify,
+                &config,
+                &home,
+                false,
+                Some(state),
+                None,
+            )
+        };
+        verify(&scope.path().join("fresh"))?;
+        assert!(verify(&state).is_err());
+        fs::write(&file, "edited")?;
+        verify(&state)?;
+        assert_eq!(fs::read_to_string(&file)?, "edited");
+        #[cfg(unix)]
+        {
+            let other = home.join("personal");
+            fs::write(&other, "installed")?;
+            fs::remove_file(&file)?;
+            std::os::unix::fs::symlink(&other, &file)?;
+            verify(&state)?;
+            assert!(file.is_symlink());
+            fs::remove_file(&file)?;
+        }
+        fs::write(&file, "installed")?;
+        let mut store = super::Store::scoped(&state);
+        let data = serde_json::json!({"retired": {".config/opencode/opencode.json": "every"}});
+        store.load_retirements(&source, &config, &home, &data)?;
+        let command = || super::chezmoi_with(&source, &store, &config, &home);
+        let listed = output(
+            command().args(["managed", "--include", "remove", "--nul-path-separator"]),
+            "list files for backup",
+        )?;
+        let paths = super::managed_paths(&listed.stdout)?;
+        assert_eq!(paths.len(), 1);
+        assert_eq!(home.join(paths.first().unwrap()), file);
+        output(
+            command().args(["apply", "--include", "remove", "--force"]),
+            "retire the file",
+        )?;
+        assert!(!file.exists());
+        verify(&state)?;
+        Ok(())
+    }
+
+    #[test]
     fn ssh_host_preservation_has_independent_proof_coverage() {
         let policy = include_str!("../../../policy/obligations.toml");
         let guard = policy
