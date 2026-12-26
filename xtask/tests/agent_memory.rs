@@ -30,7 +30,9 @@ fn a_profile_that_disables_both_clients_memory_switches_passes() {
 
 #[test]
 fn an_unmanaged_client_needs_no_settings() {
-    assert_eq!(violations(&json!({})).unwrap(), Vec::<String>::new());
+    for dump in [json!({}), json!({".config/opencode/AGENTS.md": {}})] {
+        assert_eq!(violations(&dump).unwrap(), Vec::<String>::new());
+    }
 }
 
 #[test]

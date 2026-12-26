@@ -6,20 +6,6 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::Value;
 
-/// Inputs that reach the file `OpenCode`'s prompt names for memories.
-/// One probe per tool that can read or write it.
-const OPENCODE_PROBES: [(&str, &str); 6] = [
-    ("read", ".github/instructions/memory.instruction.md"),
-    ("read", "src/.github/instructions/memory.instruction.md"),
-    ("edit", ".github/instructions/memory.instruction.md"),
-    ("edit", "src/.github/instructions/memory.instruction.md"),
-    ("bash", "cat .github/instructions/memory.instruction.md"),
-    (
-        "bash",
-        "echo x >> src/.github/instructions/memory.instruction.md",
-    ),
-];
-
 const CODEX_SWITCHES: [&str; 5] = [
     "features.memories",
     "features.external_agent_memory_import",
@@ -28,10 +14,7 @@ const CODEX_SWITCHES: [&str; 5] = [
     "memories.use_memories",
 ];
 
-const _: () = assert!(
-    CODEX_SWITCHES.len() <= MEMORY_SWITCHES_PROVED
-        && OPENCODE_PROBES.len() <= MEMORY_SWITCHES_PROVED
-);
+const _: () = assert!(CODEX_SWITCHES.len() <= MEMORY_SWITCHES_PROVED);
 
 /// One `OpenCode` permission entry: an action for every input, or patterns in the order the file lists them.
 #[derive(Deserialize)]
@@ -126,17 +109,15 @@ fn opencode_action<'a>(permission: &'a Ordered, tool: &str, input: &str) -> Opti
 enum Client {
     Claude,
     Codex,
-    OpenCode,
 }
 
 impl Client {
-    const ALL: [Self; 3] = [Self::Claude, Self::Codex, Self::OpenCode];
+    const ALL: [Self; 2] = [Self::Claude, Self::Codex];
 
     fn instructions(self) -> &'static str {
         match self {
             Self::Claude => ".claude/CLAUDE.md",
             Self::Codex => ".codex/AGENTS.md",
-            Self::OpenCode => ".config/opencode/AGENTS.md",
         }
     }
 
@@ -144,7 +125,6 @@ impl Client {
         match self {
             Self::Claude => ".claude/settings.json",
             Self::Codex => ".codex/config.toml",
-            Self::OpenCode => ".config/opencode/opencode.json",
         }
     }
 
@@ -168,24 +148,6 @@ impl Client {
                             .and_then(|table| table.get(key))
                             .and_then(toml::Value::as_bool);
                         ((*path).into(), flag(setting.map(Value::Bool).as_ref()))
-                    })
-                    .collect()
-            }
-            Self::OpenCode => {
-                let config: OpenCodeConfig = serde_json::from_str(contents)?;
-                let none = Ordered(Vec::new());
-                let permission = config.permission.as_ref().unwrap_or(&none);
-                OPENCODE_PROBES
-                    .iter()
-                    .map(|(tool, input)| {
-                        (
-                            format!("permission.{tool}({input:?})"),
-                            match opencode_action(permission, tool, input) {
-                                Some("deny") => Memory::Disabled,
-                                Some(_) => Memory::Enabled,
-                                None => Memory::Unset,
-                            },
-                        )
                     })
                     .collect()
             }
