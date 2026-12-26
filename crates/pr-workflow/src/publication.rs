@@ -13,7 +13,7 @@ use std::path::Path;
 
 const UNPUBLISHED: &str = "the remote lacks the local head of each listed stack branch; fix what refused the push, then publish the same heads";
 const UNSTACKED: &str = "each listed stack branch lacks commits of the branch below it; sync the stack, which restacks and publishes it";
-const FOREIGN: &str = "the remote holds commits that the local branch never held, and a push would drop them; fetch them, merge the ones to keep, and sync the stack";
+const FOREIGN: &str = "the remote holds commits that the local branch never held, and a push would drop them; fetch and merge them, then run pr-workflow stack push";
 
 /// The stack of the checked-out branch from the bottom, as `gh-stack view --json` prints it.
 #[derive(Deserialize)]
@@ -105,10 +105,11 @@ fn held(root: &Path, local: &str, commit: &str) -> Result<bool> {
     Ok(git(root, &arguments, Some(excluded.as_bytes()))?.is_empty())
 }
 
-fn require_none(evidence: &[&str], cause: &str, next: &[&str]) -> Result<()> {
+fn require_none<S: AsRef<str>>(evidence: &[S], cause: &str, next: &[&str]) -> Result<()> {
     require(evidence.is_empty(), || {
         let refusal = Refusal::new("pr.stack-publication", cause, command(next));
-        evidence.iter().copied().fold(refusal, Refusal::evidence)
+        let evidence = evidence.iter().map(S::as_ref);
+        evidence.fold(refusal, Refusal::evidence)
     })
 }
 
@@ -144,15 +145,16 @@ pub(super) fn require_published(target: &Target) -> Result<()> {
 /// Publishes the head of every active stack branch under the stack lease, without another restack.
 /// gh-stack's `sync` leases its push only in the run that rebased, so running it again can't publish the rewritten heads.
 /// The bottom branch may lack later trunk commits, because a moving trunk leaves the finished restack valid.
+/// A lagging member comes after foreign commits, because the sync that restacks it would push over them.
 pub(super) fn push(target: &Target) -> Result<()> {
     require_checkout(target)?;
     let lease = Lease::acquire()?;
     let members = unmerged_members(target)?;
-    let unstacked = members.iter().skip(1).filter(|member| member.needs_rebase);
-    let unstacked: Vec<_> = unstacked.map(|member| member.name.as_str()).collect();
+    let lagging = |member: &Member| member.needs_rebase.then(|| member.name.clone());
+    let unstacked: Vec<_> = members.iter().skip(1).filter_map(lagging).collect();
+    refuse(target, members, drops_foreign_commits)?;
     let sync = ["pr-workflow", "stack", "sync", "--repo", &target.repo];
     require_none(&unstacked, UNSTACKED, &sync)?;
-    refuse(target, members, drops_foreign_commits)?;
     let pushed = gh_stack(target, Some(&lease), &["push"]);
     require_published(target)?;
     pushed

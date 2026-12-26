@@ -10156,6 +10156,19 @@ fn stack_push_keeps_a_commit_that_only_the_remote_holds() -> Result<()> {
     Ok(())
 }
 
+/// The sync that a lagging member needs would push over the foreign commit.
+#[test]
+fn stack_push_names_a_foreign_commit_before_a_lagging_member() -> Result<()> {
+    let stack = unpublished_restack()?;
+    let scope = stack.fixture.directory.path();
+    let foreign = foreign_commit(scope, "topic");
+    commit_on(&stack, "parent");
+    let output = stack.push()?;
+    assert_eq!(refusal(&output)["next"], "git fetch origin topic");
+    assert_eq!(remote_head(scope, "topic"), foreign);
+    Ok(())
+}
+
 #[test]
 fn a_second_sync_names_every_unpublished_branch_and_fetches_the_foreign_commit() -> Result<()> {
     let stack = unpublished_restack()?;
