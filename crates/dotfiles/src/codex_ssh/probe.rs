@@ -1,5 +1,6 @@
 //! Time limits for the SSH diagnostics at session start.
 
+use crate::ssh_rules::{AgentCheck, agent_check, agent_unreachable};
 use std::io::{self, Read};
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
@@ -51,21 +52,29 @@ pub(super) fn capture(mut command: Command, limit: Duration) -> io::Result<(Exit
     }
 }
 
-/// Probe a daemon's socket without loading a key or waiting for approval.
-fn socket_responding(socket: &Path, limit: Duration) -> bool {
-    let mut command = dotguard::locate::child("ssh-add");
-    command.arg("-l").env("SSH_AUTH_SOCK", socket);
-    !limit.is_zero()
-        && capture(command, limit.min(PROBE_LIMIT))
-            .is_ok_and(|(status, _)| matches!(status.code(), Some(0 | 1)))
-}
-
-pub(super) fn socket_alive(home: &Path, value: &str, remaining: Duration) -> bool {
+pub(super) fn socket_stale(home: &Path, value: &str, remaining: Duration) -> bool {
     let value = value.trim_matches(['\'', '"']);
     let socket = value
         .strip_prefix("~/")
         .map_or_else(|| PathBuf::from(value), |path| home.join(path));
-    socket.is_absolute()
-        && std::fs::metadata(&socket).is_ok_and(|metadata| metadata.file_type().is_socket())
-        && socket_responding(&socket, remaining)
+    if !socket.is_absolute() {
+        return false;
+    }
+    let is_socket = match std::fs::metadata(&socket) {
+        Ok(metadata) => Some(metadata.file_type().is_socket()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Some(false),
+        Err(_) => None,
+    };
+    match agent_check(is_socket, !remaining.is_zero()) {
+        AgentCheck::Skip => false,
+        AgentCheck::Report => true,
+        AgentCheck::Probe => {
+            let mut command = dotguard::locate::child("ssh-add");
+            command.arg("-l").env("SSH_AUTH_SOCK", &socket);
+            let code = capture(command, remaining.min(PROBE_LIMIT))
+                .ok()
+                .and_then(|(status, _)| status.code());
+            agent_unreachable(code)
+        }
+    }
 }

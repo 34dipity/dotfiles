@@ -33,9 +33,53 @@ pub fn ssh_config_preserved(current: &str, rendered: &str) -> bool {
             .eq(lines(rendered).filter(host_line))
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AgentCheck {
+    Skip,
+    Report,
+    Probe,
+}
+
+/// Only a known missing or invalid socket justifies a warning without a probe.
+#[must_use]
+pub const fn agent_check(is_socket: Option<bool>, time_left: bool) -> AgentCheck {
+    match is_socket {
+        Some(false) => AgentCheck::Report,
+        Some(true) if time_left => AgentCheck::Probe,
+        None | Some(true) => AgentCheck::Skip,
+    }
+}
+
+/// Only exit status 2 of `ssh-add` means the agent was unreachable.
+#[must_use]
+pub const fn agent_unreachable(code: Option<i32>) -> bool {
+    const NO_CONTACT: i32 = 2;
+    matches!(code, Some(NO_CONTACT))
+}
+
 #[cfg(kani)]
 mod proofs {
     use super::*;
+
+    #[kani::proof]
+    fn a_timeout_or_unknown_socket_cannot_trigger_a_restart_warning() {
+        let socket: Option<bool> = kani::any();
+        let time = kani::any();
+        let action = agent_check(socket, time);
+        assert_eq!(action == AgentCheck::Report, socket == Some(false));
+        assert_eq!(action == AgentCheck::Probe, socket == Some(true) && time);
+        kani::cover!(action == AgentCheck::Skip);
+        kani::cover!(action == AgentCheck::Report);
+        kani::cover!(action == AgentCheck::Probe);
+    }
+
+    #[kani::proof]
+    fn only_failed_agent_contact_is_conclusive() {
+        let code: Option<i32> = kani::any();
+        assert_eq!(agent_unreachable(code), code == Some(2));
+        kani::cover!(agent_unreachable(code));
+        kani::cover!(!agent_unreachable(code));
+    }
 
     #[kani::proof]
     #[kani::unwind(160)]

@@ -53,7 +53,7 @@ fn stale(home: &Path, text: &str, deadline: Instant) -> bool {
         .map(|(_, path)| path.trim());
     agent.into_iter().chain(pinned).any(|socket| {
         socket != "none"
-            && !probe::socket_alive(
+            && probe::socket_stale(
                 home,
                 socket,
                 deadline.saturating_duration_since(Instant::now()),
@@ -144,7 +144,7 @@ mod tests {
         let path = home.path().join("unresponsive.sock");
         let listener = std::os::unix::net::UnixListener::bind(path)?;
         listener.set_nonblocking(true)?;
-        assert!(stale(
+        assert!(!stale(
             home.path(),
             "SSH_AUTH_SOCK=~/unresponsive.sock",
             expired
