@@ -32,27 +32,6 @@ The command writes `mcpServers.gcloud` with `command`, `args`, and `env` to `~/.
 Check `claude mcp get gcloud` or `/mcp` in a new session.
 Link `~/.claude/skills/gcp` to the shared skill directory when Claude Code lacks it.
 
-## OpenCode 1.x
-
-Add the server under `mcp.gcloud` in `~/.config/opencode/opencode.json`:
-
-```json
-{
-  "mcp": {
-    "gcloud": {
-      "type": "local",
-      "command": ["NODE_ABSOLUTE_PATH", "BUNDLE_ABSOLUTE_PATH"],
-      "environment": {"PATH": "SERVER_PATH", "CLOUDSDK_CORE_DISABLE_PROMPTS": "1"},
-      "enabled": true,
-      "timeout": 30000
-    }
-  }
-}
-```
-
-Check `opencode mcp list` and skill discovery with `opencode debug skill`.
-OpenCode 1.x reads the shared `~/.agents/skills` location.
-
 ## Verify transport and access
 
 Verify MCP initialization, `tools/list`, and one read-only call through `run_gcloud_command`.
@@ -60,4 +39,3 @@ A connected transport proves nothing about resource-creation permission, GPU cap
 
 - [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) and [skills](https://learn.chatgpt.com/docs/build-skills)
 - [Claude MCP](https://code.claude.com/docs/en/mcp) and [skills](https://code.claude.com/docs/en/skills)
-- [OpenCode MCP](https://opencode.ai/docs/mcp-servers/) and [skills](https://opencode.ai/docs/skills/)

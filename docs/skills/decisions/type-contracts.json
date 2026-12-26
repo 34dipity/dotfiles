@@ -1,13 +1,12 @@
 {
   "revision": "939182d0aaaaca073d98f01c1936e358b199f14811a16292bd0614261207db14",
   "outcome": "implemented",
-  "reason": "Prose cut to the minimum without changing the skill's instructions.",
+  "reason": "The Rust model rejects unknown profile settings and reports the source file for invalid input.",
   "evidence": [
     "home/dot_agents/skills/type-contracts/SKILL.md",
     "docs/adr/0003-local-skill-operations.md",
-    "tsconfig.json",
-    "package.json",
-    "home/dot_config/opencode/plugins/skill-ops.ts"
+    "crates/model/src/data.rs",
+    "xtask/tests/profiles.rs"
   ],
   "revisit": null
 }
