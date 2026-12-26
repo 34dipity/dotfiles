@@ -1,5 +1,4 @@
 mod download;
-pub mod herdr;
 pub mod keyboard;
 pub mod ocomment;
 use rules::ocomment_rules;

@@ -190,15 +190,18 @@ mod inventory {
     }
 
     #[test]
-    fn only_the_mac_profile_installs_rex_alongside_ghostty() {
+    fn only_the_mac_profile_installs_rex_and_no_profile_installs_retired_tools() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let policy = xtask::inventory::policy(&root).unwrap();
+        assert!(!policy.steps.contains_key("herdr"));
         let tools = xtask::inventory::inventory(&root, &policy).unwrap();
         assert_eq!(
             tools.get("rex-app").map(|tool| &tool.profiles),
             Some(&BTreeSet::from(["mac"]))
         );
-        assert!(tools["ghostty"].profiles.contains("mac"));
+        for retired in ["ghostty", "herdr", "herdr-agent", "zed"] {
+            assert!(!tools.contains_key(retired));
+        }
     }
 
     /// The Mac profile installs `OrbStack`, so its skill exists, binds the tool, and installs only there.
