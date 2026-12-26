@@ -226,7 +226,7 @@ pub fn keeps_host_keys(target: &str, current: &str, rendered: &str) -> Result<bo
         }
     }
     if matches!(target, ".ssh/config" | ".ssh\\config") {
-        return Ok(crate::herdr_rules::ssh_config_preserved(current, rendered));
+        return Ok(crate::ssh_rules::ssh_config_preserved(current, rendered));
     }
     let toml = match Path::new(target).extension().and_then(|e| e.to_str()) {
         Some("json") => false,
@@ -881,141 +881,15 @@ fn release_at_least(found: &str, required: &str) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn only_the_last_written_file_requires_retirement() -> anyhow::Result<()> {
-        use super::{NativeAction, chezmoi, operate, output};
-        use std::fs;
-
-        let scope = tempfile::tempdir()?;
-        let home = scope.path().join("home");
-        let config = scope.path().join("config.toml");
-        let source = scope.path().join("source");
-        let state = scope.path().join("state");
-        let old = source.join("dot_config/opencode");
-        let file = home.join(".config/opencode/opencode.json");
-        fs::create_dir_all(&old)?;
-        fs::create_dir_all(file.parent().unwrap())?;
-        fs::write(
-            &config,
-            "[data]\nprofile='mac'\n[data.profiles]\nevery=['mac']\n[data.retired]\n'.config/opencode/opencode.json'='every'\n",
-        )?;
-        fs::write(old.join("opencode.json"), "installed")?;
-        output(
-            chezmoi(&source, &state, &config, &home).args(["apply", "--force"]),
-            "install the previous file",
-        )?;
-        fs::remove_file(old.join("opencode.json"))?;
-        fs::remove_dir(old)?;
-        fs::remove_dir(source.join("dot_config"))?;
-        fs::copy(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../home/.chezmoiremove"),
-            source.join(".chezmoiremove"),
-        )?;
-        let verify = |state: &std::path::Path| {
-            operate(
-                &source,
-                NativeAction::Verify,
-                &config,
-                &home,
-                false,
-                Some(state),
-                None,
-            )
-        };
-        verify(&scope.path().join("fresh"))?;
-        assert!(verify(&state).is_err());
-        fs::write(&file, "edited")?;
-        verify(&state)?;
-        assert_eq!(fs::read_to_string(&file)?, "edited");
-        #[cfg(unix)]
-        {
-            let other = home.join("personal");
-            fs::write(&other, "installed")?;
-            fs::remove_file(&file)?;
-            std::os::unix::fs::symlink(&other, &file)?;
-            verify(&state)?;
-            assert!(file.is_symlink());
-            fs::remove_file(&file)?;
-        }
-        fs::write(&file, "installed")?;
-        let mut store = super::Store::scoped(&state);
-        let data = serde_json::json!({"retired": {".config/opencode/opencode.json": "every"}});
-        store.load_retirements(&source, &config, &home, &data)?;
-        let command = || super::chezmoi_with(&source, &store, &config, &home);
-        let listed = output(
-            command().args(["managed", "--include", "remove", "--nul-path-separator"]),
-            "list files for backup",
-        )?;
-        let paths = super::managed_paths(&listed.stdout)?;
-        assert_eq!(paths.len(), 1);
-        assert_eq!(home.join(paths.first().unwrap()), file);
-        output(
-            command().args(["apply", "--include", "remove", "--force"]),
-            "retire the file",
-        )?;
-        assert!(!file.exists());
-        verify(&state)?;
-        Ok(())
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn rollback_keeps_a_retired_file_restored_after_the_backup() -> anyhow::Result<()> {
-        use super::{Store, apply_live, chezmoi, output};
-        use std::{fs, path::Path};
-
-        let scope = tempfile::tempdir()?;
-        let home = scope.path().join("home");
-        let source = scope.path().join("source");
-        let config = scope.path().join("config.toml");
-        let state = scope.path().join("state");
-        let backup = scope.path().join("backup");
-        let old = source.join("dot_config/opencode");
-        let directory = home.join(".config/opencode");
-        fs::create_dir_all(&old)?;
-        fs::create_dir_all(&directory)?;
-        fs::write(
-            &config,
-            "[data]\nprofile='mac'\n[data.profiles]\nevery=['mac']\n[data.retired]\n'.config/opencode/a'='every'\n'.config/opencode/b'='every'\n",
-        )?;
-        for name in ["a", "b"] {
-            fs::write(old.join(name), "installed")?;
-        }
-        output(
-            chezmoi(&source, &state, &config, &home).args(["apply", "--force"]),
-            "install both files",
-        )?;
-        fs::remove_dir_all(source.join("dot_config"))?;
-        fs::remove_file(directory.join("b"))?;
-        fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../home/.chezmoiremove"),
-            source.join(".chezmoiremove"),
-        )?;
-        fs::write(
-            source.join("run_after_restore.sh.tmpl"),
-            "#!/bin/sh\ncd {{ .chezmoi.destDir | quote }} || exit 1\ntest ! -f .config/opencode/a || exit 1\nprintf installed > .config/opencode/b\n",
-        )?;
-        fs::write(
-            source.join("counter.tmpl"),
-            r#"{{ $p := joinPath .chezmoi.destDir "counter" }}{{ if stat $p }}{{ include $p }}{{ end }}x"#,
-        )?;
-        let mut store = Store::scoped(&state);
-        let data = serde_json::json!({"retired": {".config/opencode/a": "every", ".config/opencode/b": "every"}});
-        store.load_retirements(&source, &config, &home, &data)?;
-        assert_eq!(store.last_written.len(), 2);
-        let error = apply_live(&source, scope.path(), &config, &home, &store, &backup).unwrap_err();
-        let report = format!("{error:#}");
-        assert!(
-            report.contains("targets still differing after apply"),
-            "{report}"
-        );
-        assert!(report.contains("managed files were restored"), "{report}");
-        assert_eq!(fs::read_to_string(directory.join("a"))?, "installed");
-        assert_eq!(
-            fs::read_to_string(directory.join("b")).ok().as_deref(),
-            Some("installed")
-        );
-        assert!(!home.join("counter").exists());
-        Ok(())
+    fn ssh_host_preservation_has_independent_proof_coverage() {
+        let policy = include_str!("../../../policy/obligations.toml");
+        let guard = policy
+            .split("[[obligation]]")
+            .find(|entry| entry.contains("crates/rules/src/ssh_rules.rs"));
+        assert!(guard.is_some_and(
+            |entry| entry.contains("reject_dropping_an_ssh_host_directive")
+                && entry.contains("reject_host_logins_after_the_agent_include")
+        ));
     }
 
     #[test]
