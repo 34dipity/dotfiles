@@ -10630,6 +10630,18 @@ fn a_stack_merge_stops_at_a_restack_it_cannot_publish() -> Result<()> {
         .env("GH_FIXTURE_BEHIND", &top)
         .output()?;
     assert_eq!(refusal(&output)["rule"], "pr.stack-publication");
+    let topic = git(&checkout, &["rev-parse", "topic"])?;
+    assert_ne!(topic, top);
+    let records = fixture
+        .directory
+        .path()
+        .join(".local/state/pr-workflow/assessments/34dipity__project");
+    assert!(fs::read_dir(records)?.filter_map(Result::ok).any(|entry| {
+        entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(&format!("{topic}-"))
+    }));
     Ok(())
 }
 

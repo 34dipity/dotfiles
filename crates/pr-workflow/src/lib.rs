@@ -3244,6 +3244,34 @@ fn check_stack_issue(
     })
 }
 
+fn carry_unpublished(
+    github: &Github,
+    target: &Target,
+    trunk: &str,
+    open: &[OpenPr],
+    observed: Vec<(u64, MergeView, Step)>,
+    assessments: &BTreeMap<u64, review_policy::Checked>,
+) -> Result<()> {
+    let root = std::env::current_dir()?;
+    for (pr, mut view, _) in observed {
+        let Some(prior) = assessments.get(&pr) else {
+            continue;
+        };
+        let Some(member) = open.iter().find(|member| member.number == pr) else {
+            continue;
+        };
+        let Some(head) = context::branch_head(&root, &member.head_ref_name) else {
+            continue;
+        };
+        view.head_ref_oid = head;
+        view.base_ref_oid = Some(context::base_head(&root, &view.base_ref_name, trunk)?);
+        if let Err(error) = review_policy::carry_forward(github, target, &view, prior) {
+            eprintln!("Could not carry the assessment for #{pr}: {error}");
+        }
+    }
+    Ok(())
+}
+
 fn merge_stack(
     github: &Github,
     target: &Target,
@@ -3296,7 +3324,13 @@ fn merge_stack(
                 }
             }
             sync_stack_at(target, &format!("{GITHUB}/{}/pull/{top}", target.repo))?;
-            publication::require_published(target)?;
+            publication::require_published(target).inspect_err(|_| {
+                let result =
+                    carry_unpublished(github, target, &trunk, &open, observed, &assessments);
+                if let Err(error) = result {
+                    eprintln!("Could not carry the stack assessments: {error}");
+                }
+            })?;
             carry = assessments;
             wait(target, top, polling, started)?;
             continue;
