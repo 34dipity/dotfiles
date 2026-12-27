@@ -1415,12 +1415,56 @@ fn forgetting_script_runs_reruns_every_onchange_script() {
 }
 
 #[test]
-fn hosts_may_differ_only_in_declared_git_settings() {
-    let mac = "core.pager=delta\ncore.fsmonitor=true\ncore.hookspath=~/.config/git/hooks\n";
+fn hosts_may_differ_only_in_declared_git_settings() -> anyhow::Result<()> {
+    let mac =
+        "core.pager=delta\ncore.sshcommand=/usr/bin/ssh\ncore.hookspath=~/.config/git/hooks\n";
     let wsl = "core.pager=delta\ncore.sshcommand=ssh.exe\ncore.hookspath=~/.config/git/hooks\n";
     assert_eq!(profiles::policy(mac), profiles::policy(wsl));
     let drifted = "core.pager=less\ncore.hookspath=~/.config/git/hooks\n";
     assert_ne!(profiles::policy(mac), profiles::policy(drifted));
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for profile in Profile::ALL {
+        let scope = tempfile::tempdir()?;
+        let home = scope.path().join("home");
+        fs::create_dir(&home)?;
+        let config = scope.path().join("chezmoi.toml");
+        fs::write(
+            &config,
+            xtask::rehearsal::configuration(&root, profile, &home)?,
+        )?;
+        let rendered = profiles::output(
+            virtual_chezmoi(&root, scope.path(), &config, profile, &home)
+                .arg("cat")
+                .arg(home.join(".config/git/config")),
+            "render Git configuration",
+        )?;
+        let global = scope.path().join("gitconfig");
+        fs::write(&global, rendered.stdout)?;
+        let settings = profiles::output(
+            fixture_git::command("git", &global)
+                .env("HOME", &home)
+                .args(["config", "--global", "--list"]),
+            "read global Git settings",
+        )?;
+        let listed = String::from_utf8(settings.stdout)?;
+        assert_eq!(
+            listed
+                .lines()
+                .find(|line| line.split('=').next() == Some("core.fsmonitor")),
+            None,
+            "{} sets a global file monitor",
+            profile.name()
+        );
+        assert!(
+            listed
+                .lines()
+                .any(|line| line == "core.untrackedcache=true")
+        );
+    }
+    let watched = format!("{mac}core.fsmonitor=true\n");
+    assert_ne!(profiles::policy(&watched), profiles::policy(mac));
+    Ok(())
 }
 
 /// chezmoi keys `run_onchange_` state by target name and contents, so moving a script into `.chezmoiscripts/` reruns it once.
