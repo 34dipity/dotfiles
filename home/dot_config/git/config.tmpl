@@ -1,4 +1,4 @@
-{{- /* One Git policy on every host: profiles differ only in the executables they declare and the file system watcher that Git ships for macOS and Windows. */ -}}
+{{- /* Each host selects its executables, and each repository can enable its own file monitor. */ -}}
 {{- $palette := .palette -}}
 [user]
 	name = {{ .git.name | quote }}
@@ -23,10 +23,6 @@
 	hooksPath = ~/.config/git/hooks
 	# The untracked cache lets `git status` skip directories whose contents haven't changed.
 	untrackedCache = true
-{{- if has .profile (list "mac" "windows") }}
-	# Git ships a file system watcher only for macOS and Windows, and it turns `git status` in a large worktree from a full scan into a daemon query.
-	fsmonitor = true
-{{- end }}
 
 [interactive]
 	diffFilter = delta --color-only
