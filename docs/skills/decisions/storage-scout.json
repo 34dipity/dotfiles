@@ -1,7 +1,7 @@
 {
-  "revision": "4844f257409e81b606d6456c432f0078abe3d1f5d0d30ebdb9f696b4a6e47364",
+  "revision": "80a220f5e73e0929c779794e63b75aa8702d197a1d73a030a6d0ca8ac0d15598",
   "outcome": "implemented",
-  "reason": "The estimated size of an artifact can differ from the change in free space.\nCheck the volume and the checkout release before continuing.",
+  "reason": "Cargo can store build artifacts outside the target directory.\nMeasure both locations and check the outcome of automatic cleanup before reporting a deletion.",
   "evidence": [
     "home/dot_agents/skills/storage-scout/SKILL.md",
     "home/dot_agents/skills/storage-scout/tools.toml",
