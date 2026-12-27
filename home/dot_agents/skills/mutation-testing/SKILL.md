@@ -56,6 +56,7 @@ A refactor can leave the script looking for an expression that no longer exists.
 Check which test ran and why it failed.
 For example, replacing `size <= limit` with `size < limit` should fail the assertion for equality.
 An empty test selection, a build error, or a failure in setup leaves the result inconclusive.
+If only a different test or assertion fails, the intended check remains inconclusive.
 
 For a real survivor, name the invariant and add the test or stronger representation that detects the broken behavior through the supported API.
 When no input distinguishes a survivor from the original, look for redundant code first, and rewrite it so that the mutation disappears or changes the behavior.
