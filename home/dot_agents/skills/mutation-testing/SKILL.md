@@ -48,6 +48,16 @@ On 2026-12-26, 203 of the 373 mutants of a Rust project failed to compile, and 2
 Defects planted by hand passed every Rust test in three of those functions.
 In that campaign, cargo-mutants recognized a result by the type name `Result`, so a function that returned one as `Checked<T>` got no mutant that compiles.
 
+Before planting a fault by hand, run the intended test on the original code and confirm that it passes.
+If a script replaces one expression, require exactly one match.
+Inspect the diff to confirm that only the intended expression changed.
+A refactor can leave the script looking for an expression that no longer exists.
+
+Check which test ran and why it failed.
+For example, replacing `size <= limit` with `size < limit` should fail the assertion for equality.
+An empty test selection, a build error, or a failure in setup leaves the result inconclusive.
+If only a different test or assertion fails, the intended check remains inconclusive.
+
 For a real survivor, name the invariant and add the test or stronger representation that detects the broken behavior through the supported API.
 When no input distinguishes a survivor from the original, look for redundant code first, and rewrite it so that the mutation disappears or changes the behavior.
 For independent validation conditions, test each rejection while the others hold.
