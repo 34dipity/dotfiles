@@ -1257,14 +1257,18 @@ fn validate_pr(
     let mut projected = platform::contribution::project(Some(&target.repo), &body)?;
     refuse_attribution("body", &projected, || recheck(target, Some(&title)))?;
     refuse_provenance("title", &title, || recheck(target, None))?;
-    if let Some((github, pr)) = published_pr
-        && let Some(notes) = release_notes(&projected)
-        && coderabbit_edited_body(github, &target.repo, pr, &body)?
-    {
+    let check_body = |text: &str| refuse_provenance("body", text, || recheck(target, Some(&title)));
+    if let Err(original) = check_body(&projected) {
+        let (Some((github, pr)), Some(notes)) = (published_pr, release_notes(&projected)) else {
+            return Err(original);
+        };
         let kept = provenance_fences(&projected[notes.clone()]);
         projected.to_mut().replace_range(notes, &kept);
+        check_body(&projected)?;
+        if !coderabbit_edited_body(github, &target.repo, pr, &body)? {
+            return Err(original);
+        }
     }
-    refuse_provenance("body", &projected, || recheck(target, Some(&title)))?;
     refuse_local_evidence(&body, || recheck(target, Some(&title)))?;
     let body_refusal = |cause: &str, evidence: String| {
         Refusal::new("pr.body", cause, recheck(target, Some(&title))).evidence(evidence)

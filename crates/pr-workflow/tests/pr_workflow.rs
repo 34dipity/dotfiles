@@ -4294,6 +4294,42 @@ fn external_destinations_and_forks_keep_their_own_writing_rules() -> Result<()> 
 }
 
 #[test]
+fn only_a_provenance_exemption_needs_the_live_editor() -> Result<()> {
+    let open = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->";
+    let close = "<!-- end of auto-generated comment: release notes by coderabbit.ai -->";
+    let clean = format!("{open}\n\nPreserve the edit.\n\n{close}");
+    let marked = format!("{open}\n\n<!-- coderabbit-ai-generated:v1 -->\n\n{close}");
+    for (text, accepted) in [
+        (clean, true),
+        (format!("{marked}\nAI-assisted."), false),
+        (format!("AI-assisted.\n{marked}"), false),
+    ] {
+        let fixture = Fixture::new(BODY)?;
+        let view = serde_json::json!({
+            "title":"fix: preserve edits","body":format!("{BODY}\n{text}\n"),
+            "state":"OPEN","isDraft":false
+        });
+        let check = fixture
+            .command("check")?
+            .args(["--pr", "17"])
+            .env("GH_FIXTURE_VIEW", view.to_string())
+            .env("GH_FIXTURE_FAILURE", "graphql")
+            .output()?;
+        assert_eq!(
+            check.status.success(),
+            accepted,
+            "{}",
+            String::from_utf8_lossy(&check.stderr)
+        );
+        if !accepted {
+            assert_eq!(refusal(&check)["rule"], "pr.provenance");
+        }
+        assert!(!fixture.log()?.contains("editor{"));
+    }
+    Ok(())
+}
+
+#[test]
 fn only_complete_release_notes_exempt_live_pr_text_from_the_provenance_check() -> Result<()> {
     const OPEN: &str = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->";
     const MARK: &str = "<!-- coderabbit-ai-generated:v1 -->";
