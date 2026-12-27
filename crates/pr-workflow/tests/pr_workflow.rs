@@ -4294,6 +4294,141 @@ fn external_destinations_and_forks_keep_their_own_writing_rules() -> Result<()> 
 }
 
 #[test]
+fn only_a_provenance_exemption_needs_the_live_editor() -> Result<()> {
+    let open = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->";
+    let close = "<!-- end of auto-generated comment: release notes by coderabbit.ai -->";
+    let clean = format!("{open}\n\nPreserve the edit.\n\n{close}");
+    let marked = format!("{open}\n\n<!-- coderabbit-ai-generated:v1 -->\n\n{close}");
+    for (text, accepted) in [
+        (clean, true),
+        (format!("{marked}\nAI-assisted."), false),
+        (format!("AI-assisted.\n{marked}"), false),
+    ] {
+        let fixture = Fixture::new(BODY)?;
+        let view = serde_json::json!({
+            "title":"fix: preserve edits","body":format!("{BODY}\n{text}\n"),
+            "state":"OPEN","isDraft":false
+        });
+        let check = fixture
+            .command("check")?
+            .args(["--pr", "17"])
+            .env("GH_FIXTURE_VIEW", view.to_string())
+            .env("GH_FIXTURE_FAILURE", "graphql")
+            .output()?;
+        assert_eq!(
+            check.status.success(),
+            accepted,
+            "{}",
+            String::from_utf8_lossy(&check.stderr)
+        );
+        if !accepted {
+            assert_eq!(refusal(&check)["rule"], "pr.provenance");
+        }
+        assert!(!fixture.log()?.contains("editor{"));
+    }
+    Ok(())
+}
+
+#[test]
+fn only_complete_release_notes_exempt_live_pr_text_from_the_provenance_check() -> Result<()> {
+    const OPEN: &str = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->";
+    const MARK: &str = "<!-- coderabbit-ai-generated:v1 -->";
+    const CLOSE: &str = "<!-- end of auto-generated comment: release notes by coderabbit.ai -->";
+    let bot = serde_json::json!({"__typename":"Bot","id":"BOT_kgDOCCSy2w"});
+    let edited = |head: &str, body: &str, editor: &serde_json::Value| {
+        serde_json::json!({"data":{"repository":{"pullRequest":{
+            "headRefOid":head, "body":body, "editor":editor,
+            "reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}
+        }}}})
+        .to_string()
+    };
+    let notes = format!("{OPEN}\n\n{MARK}\n\n## Changes\n\nPreserve the edit.\n\n{CLOSE}");
+    let body = format!("{BODY}\nCloses #23.\n\n{notes}\n");
+    let fixture = Fixture::new(BODY)?;
+    let views = [
+        (true, "DRAFT"),
+        (true, "DRAFT"),
+        (false, "CLEAN"),
+        (false, "CLEAN"),
+        (false, "MERGED"),
+    ]
+    .map(|(draft, state)| read(17, &fixture.head, draft, &body, PASSING, state))
+    .join("\n");
+    let output = fixture
+        .personal_command("merge")?
+        .args(["--pr", "17", "--interval", "0"])
+        .env("GH_FIXTURE_VIEWS", views)
+        .env("GH_FIXTURE_GRAPHQL", edited(&fixture.head, &body, &bot))
+        .output()?;
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(mutations(&fixture.log()?), ["ready", "merge"]);
+
+    let written = Fixture::new(&body)?.document("check", "fix: preserve edits")?;
+    assert_eq!(refusal(&written)["rule"], "pr.provenance");
+    let mixed = "```\n~~~\n```";
+    let mut unexpected = Vec::new();
+    let cases = [
+        (notes.replace('\n', "\r\n"), true),
+        (format!("AI-assisted.\n{notes}"), false),
+        (format!("{notes}\nAI-assisted."), false),
+        (format!("{OPEN}\n{MARK}"), false),
+        (format!("{notes}\n\n{notes}"), false),
+        (format!("{OPEN}\n{MARK}\n{notes}"), false),
+        (format!("> {OPEN}\n\nAI-assisted.\n\n{CLOSE}"), false),
+        (format!("{OPEN}\n\nAI-assisted.\n\n- {CLOSE}"), false),
+        (format!("```\n{OPEN}\n```\n{MARK}\n{CLOSE}"), false),
+        (
+            format!("<!-- Example:\n{OPEN}\nAI-assisted.\n{CLOSE}"),
+            false,
+        ),
+        (format!("{OPEN}\n{MARK}\n<!-- Example:\n{CLOSE}"), false),
+        (
+            format!("{mixed}\n\n{OPEN}\n{MARK}\n{mixed}\n{CLOSE}\n\nAI-assisted."),
+            false,
+        ),
+    ];
+    let edited_notes = cases
+        .into_iter()
+        .map(|(content, accepted)| (content, &bot, None, accepted));
+    let user = serde_json::json!({"__typename":"User","id":"person"});
+    let other = serde_json::json!({"__typename":"Bot","id":"another-bot"});
+    let missing = serde_json::Value::Null;
+    for (content, editor, saved, accepted) in edited_notes.chain([
+        (notes.clone(), &user, None, false),
+        (notes.clone(), &other, None, false),
+        (notes.clone(), &missing, None, false),
+        (notes, &bot, Some("Earlier description."), false),
+    ]) {
+        let fixture = Fixture::new(BODY)?;
+        let current = format!("{BODY}\n{content}\n");
+        let view = serde_json::json!({
+            "title":"fix: preserve edits","body":current,"state":"OPEN","isDraft":false
+        });
+        let check = fixture
+            .command("check")?
+            .args(["--pr", "17"])
+            .env("GH_FIXTURE_VIEW", view.to_string())
+            .env(
+                "GH_FIXTURE_GRAPHQL",
+                edited(&fixture.head, saved.unwrap_or(&current), editor),
+            )
+            .output()?;
+        if check.status.success() != accepted {
+            unexpected.push((content, editor, saved));
+        } else if !accepted {
+            assert_eq!(refusal(&check)["rule"], "pr.provenance");
+        }
+    }
+    assert_eq!(unexpected.len(), 0, "{unexpected:#?}");
+    Ok(())
+}
+
+#[test]
 fn provenance_phrases_are_refused_in_pr_and_issue_documents() -> Result<()> {
     for phrase in ["AI-assisted", "generated by AI", "on behalf of the owner"] {
         let fixture = Fixture::new(&format!("{BODY}\nThis summary came {phrase}.\n"))?;
