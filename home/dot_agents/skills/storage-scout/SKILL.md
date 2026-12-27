@@ -23,6 +23,18 @@ Never replace a refused operation with a recursive deletion, age threshold, forc
 The tool's ownership, lock, identity, and byte-equality checks decide reaping, pruning, and sharing.
 Distinguish a refusal or warning from an execution error.
 
+Before reporting a lost Cargo cache, check `cargo --version` and the original build command.
+[Cargo changed the build directory layout](https://doc.rust-lang.org/cargo/reference/build-cache.html) in 1.100.0.
+A populated cache can lack `debug/deps`.
+Run `cargo metadata --format-version 1 --no-deps --locked --offline` with the same working directory, environment, and `--config` options.
+Read [`target_directory`](https://doc.rust-lang.org/cargo/commands/cargo-metadata.html) and the optional `build_directory`.
+Check `--target-dir`, `build.target-dir`, `CARGO_TARGET_DIR`, and `CARGO_BUILD_TARGET_DIR` for overrides.
+If Cargo omits `build_directory`, check `build.build-dir` and `CARGO_BUILD_BUILD_DIR` before assuming both paths match.
+Measure each distinct directory with `storage-scout scan`.
+
+Before attributing a deletion to automatic cleanup, match the full path and the time of the loss to a `deleted` outcome in the [configured log](https://github.com/34dipity/storage-scout/blob/9900c84ef6e116c7a995313518c88fa43bc778e9/docs/usage.md).
+A candidate or a rejected operation leaves the cause open.
+
 Report logical size, allocated size, and estimated reclaimable space as distinct measurements.
 Check free space on the affected volume before and after cleanup.
 Concurrent writes can change the observed difference.
