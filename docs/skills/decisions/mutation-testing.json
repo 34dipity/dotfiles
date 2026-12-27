@@ -1,7 +1,7 @@
 {
-  "revision": "bf9ce41ff0586748fa90001f6311258726f6141ca74945fc5a65a3ebe114c6f1",
+  "revision": "eae39b350c551c3bded7ee099885db699c495c6121c676af751a35ddba43e01e",
   "outcome": "implemented",
-  "reason": "Removing a shared step made the end-to-end tests run out of time. A short test of the step can expose the missing behavior before the campaign times out.",
+  "reason": "A refactor can prevent a test from inserting the intended fault.\nCheck the diff and the failed assertion before counting the fault as detected.",
   "evidence": [
     "home/dot_agents/skills/mutation-testing/SKILL.md",
     "home/dot_agents/skills/mutation-testing/references/isolate-swift-package-inputs.md",
