@@ -349,13 +349,9 @@ pub const GIT_HOOKS: [&str; 7] = [
     "reference-transaction",
 ];
 
-/// Git settings that name a host's own executables or file watcher, the only settings in which hosts may differ.
-pub const DECLARED_GIT_SETTINGS: [&str; 4] = [
-    "core.sshcommand",
-    "core.fsmonitor",
-    "core.untrackedcache",
-    "gpg.ssh.program",
-];
+/// Hosts may differ in the executables and untracked cache settings they use.
+pub const DECLARED_GIT_SETTINGS: [&str; 3] =
+    ["core.sshcommand", "core.untrackedcache", "gpg.ssh.program"];
 
 /// The `git config --list` entries of one host without the declared per-host settings.
 #[must_use]

@@ -435,7 +435,7 @@
     {"mode":"0644","path":".config/gh/config.yml","sha256":"08646e5c48489749a1cc9b9df298c850a2d86da6a47de07b74f2520f926b513f","type":"file"},
     {"mode":"0755","path":".config/git","sha256":null,"type":"dir"},
     {"mode":"0644","path":".config/git/attributes","sha256":"c9066b7104dba3adf0a04fbbf208bc812467fb6a5ba922efb92706b594c0f7e3","type":"file"},
-    {"mode":"0644","path":".config/git/config","sha256":"620fcddd20f9f91746c4b164688222aa3f0ae430f75741cf29040cf004e3853f","type":"file"},
+    {"mode":"0644","path":".config/git/config","sha256":"bce7bfef083ce78a3f5e46b7a5b85f4a34beea682e2a12e906591e8bbf73839d","type":"file"},
     {"mode":"0755","path":".config/git/hooks","sha256":null,"type":"dir"},
     {"mode":"0755","path":".config/git/hooks/commit-msg","sha256":"abde5ea2591c59c3eabd4cb6b94749517f3707d4a30a6d197ae0bed21e857942","type":"file"},
     {"mode":"0755","path":".config/git/hooks/post-checkout","sha256":"f667ae19dc77d21f11727b6385e8cc9803a6845b31b4b19bb084c4e6a6942c40","type":"file"},
