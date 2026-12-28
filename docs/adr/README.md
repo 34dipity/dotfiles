@@ -166,3 +166,4 @@
 | [2026-12-21 Remove the spoken development notifications](remove-the-spoken-development-notifications.md) | accepted |  |
 | [2026-12-26 Use native shells and resolve SSH agents without Herdr](native-shells-and-ssh-agent-selection.md) | proposed |  |
 | [2026-12-26 Retire OpenCode from the managed profiles](retire-opencode.md) | proposed |  |
+| [2026-12-28 Mark issue registrations beyond the previous limit](mark-issue-registrations-beyond-the-previous-limit.md) | proposed |  |
