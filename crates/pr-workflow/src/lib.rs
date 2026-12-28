@@ -121,6 +121,15 @@ pub struct Cli {
 pub enum Commands {
     /// Plan or apply historical figure attachment migration and verified branch retirement.
     MigrateFigures(figure_migration::Action),
+    /// Preview a local review policy copy after a verified GitHub login change.
+    MigrateReviewPolicy {
+        /// The current canonical repository name, such as `current/project`.
+        #[arg(long)]
+        repo: String,
+        /// The former GitHub login.
+        #[arg(long)]
+        from: String,
+    },
     /// Report the verified route of the actual current PR assessment without requesting review.
     ReviewRoute {
         #[command(flatten)]
@@ -385,6 +394,7 @@ impl Commands {
     fn name(&self) -> &'static str {
         match self {
             Self::MigrateFigures(_) => "migrate-figures",
+            Self::MigrateReviewPolicy { .. } => "migrate-review-policy",
             Self::ReviewRoute { .. } => "review-route",
             Self::Assess { .. } => "assess",
             Self::Start { .. } => "start",
@@ -2219,6 +2229,9 @@ fn run(action: Commands, rerun: &str) -> Result<()> {
         }
         Commands::PruneMerged { target, dry_run } => prune_merged(&target, dry_run)?,
         Commands::MigrateFigures(action) => figure_migration::run(&action)?,
+        Commands::MigrateReviewPolicy { repo, from } => {
+            review_policy::migrate(&repo, &from)?;
+        }
         Commands::Stack { action } => stack(action, rerun)?,
         Commands::Issue { action } => issue(action)?,
         Commands::Diagram { repo, source, alt } => {

@@ -4765,6 +4765,26 @@ impl Fixture {
 }
 
 #[test]
+fn renamed_review_policy_requires_a_verified_copy_and_preserves_the_original() -> Result<()> {
+    let mut fixture = Fixture::new(BODY)?;
+    fixture.require_pr_review("Prior/project")?;
+    let preview = fixture
+        .personal_command_with_assessment("migrate-review-policy", false)?
+        .args(["--from", "Prior"])
+        .output()?;
+    assert_eq!(preview.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&preview.stdout).contains("34dipity/project"));
+    assert!(
+        !fixture
+            .directory
+            .path()
+            .join(".local/state/pr-workflow/review-policies/34dipity__project")
+            .exists()
+    );
+    Ok(())
+}
+
+#[test]
 fn repository_pr_policy_publishes_every_level_without_suppression() -> Result<()> {
     for level in ["low", "medium", "high", "critical"] {
         let mut fixture = Fixture::new(BODY)?;
