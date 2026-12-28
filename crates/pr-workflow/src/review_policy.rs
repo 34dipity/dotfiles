@@ -115,15 +115,12 @@ fn verify_rename(repo: &str, login: &str, former: &str) -> Result<()> {
     let current = github.repository(repo)?;
     let redirected = github.repository(former)?;
     ensure!(
-        target.personal
-            && github.user_id != 0
-            && target.owner_id == github.user_id
-            && redirected.owner.id == github.user_id
-            && redirected.id != 0
-            && target.repository_id == redirected.id
-            && !target.fork
-            && !redirected.fork
-            && github.login == login
+        rules::origin_rules::same_personal_repository(
+            (redirected.id, redirected.owner.id, redirected.fork),
+            (target.repository_id, target.owner_id, target.fork),
+            github.user_id,
+            target.personal,
+        ) && github.login == login
             && current.owner.login == login
             && redirected.owner.login == login
             && current.full_name == repo
