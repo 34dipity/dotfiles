@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 
 const STATE: &str = ".local/state/pr-workflow/contexts";
 const SCHEMA: u8 = 1;
-const MAX_CONTEXTS: usize = 64;
+const MAX_ISSUE_PATHS: usize = 64;
 const HEX_CHARACTERS_PER_BYTE: usize = 2;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -271,7 +271,7 @@ pub fn snapshot(
         .iter()
         .map(|scope| relative(scope))
         .collect::<Result<Vec<_>>>()?;
-    ensure!(scopes.len() <= MAX_CONTEXTS, "too many issue scopes");
+    ensure!(scopes.len() <= MAX_ISSUE_PATHS, "too many issue scopes");
     let head = git(root, &["rev-parse", "HEAD"], None)?.trim().to_owned();
     let tree = git(root, &["rev-parse", &format!("{head}^{{tree}}")], None)?
         .trim()
@@ -607,19 +607,11 @@ pub fn persist(root: &Path, receipt: Receipt, expected: &Binding) -> Result<()> 
     );
     local.checkout.clone_from(&expected.checkout);
     // Another worktree may have deleted the branch of an earlier context, which then authorizes nothing.
-    local.manifest.receipts.retain(|previous| {
-        git(
-            &root,
-            &[
-                "show-ref",
-                "--verify",
-                "--quiet",
-                &format!("refs/heads/{}", previous.context.branch),
-            ],
-            None,
-        )
-        .is_ok()
-    });
+    let format = "--format=%(refname:lstrip=2)";
+    let heads = git(&root, &["for-each-ref", format, "refs/heads/"], None)?;
+    let branches = heads.lines().collect::<BTreeSet<_>>();
+    let receipts = &mut local.manifest.receipts;
+    receipts.retain(|previous| branches.contains(previous.context.branch.as_str()));
     require_scope_retention(&local.manifest, &receipt.context)?;
     let history_id = if receipt.object.is_empty() {
         format!(
@@ -644,33 +636,8 @@ pub fn persist(root: &Path, receipt: Receipt, expected: &Binding) -> Result<()> 
             || previous.context.destination == receipt.context.destination
                 && previous.context.issue != receipt.context.issue
     });
-    let repository = receipt.context.destination.repository.clone();
     local.manifest.receipts.push(receipt);
-    if local.manifest.receipts.len() > MAX_CONTEXTS {
-        return Err(context_limit(local.manifest.receipts.len(), &repository).into());
-    }
     write(&state, &local)
-}
-
-/// The refusal at the context limit, whose next action lists the merged branches that hold contexts.
-fn context_limit(contexts: usize, repository: &str) -> crate::refusal::Refusal {
-    crate::refusal::Refusal::new(
-        "pr.issue-context-limit",
-        format!(
-            "too many active issue contexts: {contexts} local branches keep one, above the limit of {MAX_CONTEXTS}"
-        ),
-        crate::refusal::command(&[
-            "pr-workflow",
-            "prune-merged",
-            "--repo",
-            repository,
-            "--dry-run",
-        ]),
-    )
-    .evidence("a context stays active while its local branch exists")
-    .evidence(
-        "the dry run lists the branches whose pull request merged at their head, and the same command without --dry-run deletes them",
-    )
 }
 
 fn require_scope_retention(previous: &Manifest, requested: &Context) -> Result<()> {
@@ -1285,20 +1252,22 @@ mod tests {
     }
 
     fn capacity_contract(root: &Path) -> Result<()> {
+        const PREVIOUS_BRANCH_LIMIT: usize = 64;
+        const PATH_LIMIT: usize = 64;
         snapshot_lineage_contract(root)?;
         let head = git(root, &["rev-parse", "HEAD"], None)?.trim().to_owned();
         let home = crate::home::home().context("fixture home")?;
         let state = state_for(root, &home)?;
         let expected = binding(root)?;
         let mut receipts = Vec::new();
-        for index in 0..MAX_CONTEXTS {
+        for index in 0..PREVIOUS_BRANCH_LIMIT {
             let branch = format!("held-{index}");
             git(
                 root,
                 &["update-ref", &format!("refs/heads/{branch}"), &head],
                 None,
             )?;
-            let mut kept = context(FIRST_SOURCE, &["alpha"]);
+            let mut kept = context(&head, &["alpha"]);
             kept.branch = branch;
             receipts.push(receipt(kept, &format!("{index:040}")));
         }
@@ -1310,26 +1279,53 @@ mod tests {
                 origin: expected.origin.clone(),
                 manifest: Manifest {
                     schema: SCHEMA,
-                    receipts,
+                    receipts: receipts.clone(),
                 },
             },
         )?;
-        let before = fs::read(&state)?;
-        let error = persist(
-            root,
-            receipt(context(FIRST_SOURCE, &["alpha"]), OTHER_OBJECT),
-            &expected,
-        )
-        .unwrap_err();
-        let refusal = error
-            .downcast_ref::<crate::refusal::Refusal>()
-            .context("the context limit refuses with a route")?;
-        assert!(refusal.cause.contains("too many active issue contexts"));
-        assert_eq!(
-            refusal.next.as_deref(),
-            Some("pr-workflow prune-merged --repo fixture/context --dry-run")
-        );
-        assert_eq!(fs::read(&state)?, before);
+        let added = receipt(context(&head, &["alpha"]), OTHER_OBJECT);
+        let saved = persist(root, added.clone(), &expected);
+        assert_eq!(saved.err().map(|error| error.to_string()), None);
+        receipts.push(added);
+        assert_eq!(local_for(root, &home)?.receipts, receipts);
+
+        let mut next = context(&head, &["beta"]);
+        next.issue = Some(TEST_NEXT_ISSUE);
+        let second = receipt(next, UNION_OBJECT);
+        persist(root, second.clone(), &expected)?;
+        receipts.push(second);
+        assert_eq!(local_for(root, &home)?.receipts, receipts);
+        for index in [0, PREVIOUS_BRANCH_LIMIT / 2, PREVIOUS_BRANCH_LIMIT] {
+            let branch = &receipts[index].context.branch;
+            git(
+                root,
+                &["symbolic-ref", "HEAD", &format!("refs/heads/{branch}")],
+                None,
+            )?;
+            guard_for(root, &[PathBuf::from("alpha")], &home)?;
+            let error = guard_for(root, &[PathBuf::from("other")], &home).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("lacks a registered issue context")
+            );
+        }
+        guard_for(root, &[PathBuf::from("beta")], &home)?;
+        git(root, &["update-ref", "refs/tags/held-1", &head], None)?;
+        git(root, &["update-ref", "-d", "refs/heads/held-1"], None)?;
+        let renewed = receipts.remove(PREVIOUS_BRANCH_LIMIT);
+        persist(root, renewed.clone(), &expected)?;
+        receipts.push(renewed);
+        receipts.retain(|entry| entry.context.branch != "held-1");
+        assert_eq!(local_for(root, &home)?.receipts, receipts);
+        let destination = receipts[0].context.destination.clone();
+        let mut paths = (0..PATH_LIMIT)
+            .map(|index| PathBuf::from(format!("scope-{index}")))
+            .collect::<Vec<_>>();
+        snapshot(root, destination.clone(), Some(TEST_ISSUE), &paths)?;
+        paths.push(PathBuf::from("beta"));
+        let error = snapshot(root, destination, Some(TEST_ISSUE), &paths).unwrap_err();
+        assert!(error.to_string().contains("too many issue scopes"));
         Ok(())
     }
 
@@ -1361,7 +1357,7 @@ mod tests {
             .output()?;
         ensure!(
             output.status.success(),
-            "fixture persistence: status={} stdout={} stderr={}",
+            "fixture persistence: status={} stdout={:?} stderr={}",
             output.status,
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
@@ -1378,9 +1374,9 @@ mod tests {
     }
 
     #[test]
-    fn the_context_limit_names_a_dry_run_prune_without_changing_state() -> Result<()> {
+    fn registering_a_sixty_fifth_branch_preserves_every_context() -> Result<()> {
         fixture_test(
-            "issue_context::tests::the_context_limit_names_a_dry_run_prune_without_changing_state",
+            "issue_context::tests::registering_a_sixty_fifth_branch_preserves_every_context",
             capacity_contract,
         )
     }
