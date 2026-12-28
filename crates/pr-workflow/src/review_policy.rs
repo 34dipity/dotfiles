@@ -1410,18 +1410,38 @@ fn validate_pr_evidence(
     pr: u64,
     compare: impl FnMut(&SubmittedReview) -> Result<ComparedReview>,
 ) -> Result<()> {
-    let review = reviews
+    let mut bot_reviews: Vec<_> = reviews
         .iter()
         .filter(|review| review.user.login == REVIEW_BOT)
-        .max_by_key(|review| review.id)
-        .ok_or_else(|| {
-            missing_pr_review(
-                binding,
-                pr,
-                "PR has no submitted CodeRabbit review of its current head",
-            )
-        })?;
+        .collect();
+    bot_reviews.sort_unstable_by_key(|review| review.id);
+    let mut review = bot_reviews.pop().ok_or_else(|| {
+        missing_pr_review(
+            binding,
+            pr,
+            "PR has no submitted CodeRabbit review of its current head",
+        )
+    })?;
     let status = completed_pr_status(statuses, binding, pr)?;
+    if review.commit_id == binding.head && is_thread_reply(review) {
+        while is_thread_reply(review) {
+            let prior = bot_reviews
+                .pop()
+                .context("a CodeRabbit reply alone supplies no approval")?;
+            ensure!(
+                prior.id < review.id
+                    && prior.commit_id == binding.head
+                    && review_timestamp(prior.submitted_at.as_deref())?
+                        <= review_timestamp(review.submitted_at.as_deref())?,
+                "CodeRabbit reply does not follow a review of the same commit"
+            );
+            review = prior;
+        }
+        ensure!(
+            review.state == "APPROVED",
+            "a CodeRabbit reply did not follow an approval"
+        );
+    }
     if review.commit_id == binding.head && !review.body.trim().is_empty() {
         return validate_submitted_review(review, binding);
     }
@@ -1439,6 +1459,10 @@ fn validate_pr_evidence(
         return Ok(());
     }
     validate_carried_review(reviews, status, binding, assessment, pr, compare)
+}
+
+fn is_thread_reply(review: &SubmittedReview) -> bool {
+    review.state == "COMMENTED" && review.body.trim().is_empty()
 }
 
 fn validate_carried_review(
@@ -2963,6 +2987,72 @@ mod tests {
             17,
             |_| Ok(compared_review(&binding, &[], false)),
         )
+    }
+
+    #[test]
+    fn replies_after_an_approval_preserve_the_decision_on_the_same_commit() -> Result<()> {
+        let (binding, assessment, mut request) = review_fixture()?;
+        request.state = "CHANGES_REQUESTED".into();
+        let (_, _, mut approval) = review_fixture()?;
+        approval.id = 2;
+        approval.state = "APPROVED".into();
+        approval.body.clear();
+        let (_, _, mut reply) = review_fixture()?;
+        reply.id = 3;
+        reply.body.clear();
+        reply.submitted_at = Some("2026-10-14T00:00:25Z".into());
+        let mut reviews = [request, approval, reply];
+        for _ in 0..reviews.len() {
+            let result = validate_pr_evidence(
+                &reviews,
+                &[status(1, "success", "Review completed")],
+                &binding,
+                Some(&assessment),
+                17,
+                no_comparison,
+            );
+            assert_eq!(result.map_err(|error| error.to_string()), Ok(()));
+            reviews.rotate_left(1);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_comment_cannot_supply_or_restore_an_approval() -> Result<()> {
+        let (binding, _, _) = review_fixture()?;
+        let check = |reviews: &[SubmittedReview], state| {
+            validate_pr_evidence(
+                reviews,
+                &[status(1, state, "Review completed")],
+                &binding,
+                None,
+                17,
+                no_comparison,
+            )
+        };
+        let (_, _, mut reply) = review_fixture()?;
+        reply.id = 3;
+        reply.body.clear();
+        let mut reviews = [reply, review_fixture()?.2, review_fixture()?.2];
+        assert!(check(&reviews[..1], "success").is_err());
+        reviews[1].state = "APPROVED".into();
+        reviews[2].id = 2;
+        reviews[2].body.clear();
+        check(&reviews, "success")?;
+        assert!(check(&reviews, "failure").is_err());
+        for state in ["CHANGES_REQUESTED", "DISMISSED", "PENDING"] {
+            reviews[2].state = state.into();
+            assert!(check(&reviews, "success").is_err());
+        }
+        reviews[2].state = "COMMENTED".into();
+        reviews[2].commit_id = "c".repeat(40);
+        assert!(check(&reviews, "success").is_err());
+        reviews[2].commit_id.clone_from(&binding.head);
+        for date in [None, Some("invalid"), Some("2026-10-15T00:00:00Z")] {
+            reviews[2].submitted_at = date.map(String::from);
+            assert!(check(&reviews, "success").is_err());
+        }
+        Ok(())
     }
 
     #[test]
