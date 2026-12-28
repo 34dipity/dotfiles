@@ -653,12 +653,12 @@ mod proofs {
     }
 
     /// A declared standard wins, a foreign remote marks a fork, and only remotes that name no destination leave it undetermined.
-    pub fn spec_repository_standard(
+    pub fn spec_repository_decision(
         declared: Option<bool>,
         origin: Option<Owner>,
         personal: bool,
         foreign: bool,
-    ) {
+    ) -> (Standard, bool) {
         let standard = repository_standard(declared, origin, personal, foreign);
         if let Some(declared) = declared {
             assert_eq!(
@@ -681,6 +681,12 @@ mod proofs {
             );
             assert!(origin != Some(Owner::Foreign) || standard == Standard::Skips);
         }
+        let skipped = origin_explains_skip(declared, foreign, standard);
+        assert_eq!(
+            skipped,
+            declared.is_none() && !foreign && origin == Some(Owner::Foreign)
+        );
+        (standard, skipped)
     }
 
     pub fn spec_hook_group(before: usize, after: usize) {
@@ -727,13 +733,7 @@ mod proofs {
         let origin = ORIGINS[usize::from(kani::any::<u8>() % 4)];
         let personal: bool = kani::any();
         let foreign: bool = kani::any();
-        spec_repository_standard(declared, origin, personal, foreign);
-        let standard = repository_standard(declared, origin, personal, foreign);
-        let skipped = origin_explains_skip(declared, foreign, standard);
-        assert_eq!(
-            skipped,
-            declared.is_none() && !foreign && origin == Some(Owner::Foreign)
-        );
+        let (standard, skipped) = spec_repository_decision(declared, origin, personal, foreign);
         kani::cover!(skipped);
         kani::cover!(standard == Standard::Applies && origin.is_none());
         kani::cover!(standard == Standard::Skips && declared.is_none());
@@ -855,20 +855,19 @@ mod tests {
             }
         }
         let declarations = [None, Some(false), Some(true)];
+        let mut explained = 0;
         for [first, second] in flags() {
             proofs::spec_standard_applies(first, second);
             proofs::spec_exemption_valid(first, second);
             for declared in declarations {
                 for origin in proofs::ORIGINS {
-                    proofs::spec_repository_standard(declared, origin, first, second);
-                    let standard = super::repository_standard(declared, origin, first, second);
-                    assert_eq!(
-                        super::origin_explains_skip(declared, second, standard),
-                        declared.is_none() && !second && origin == Some(super::Owner::Foreign)
-                    );
+                    let (_, skipped) =
+                        proofs::spec_repository_decision(declared, origin, first, second);
+                    explained += usize::from(skipped);
                 }
             }
         }
+        assert_eq!(explained, 2);
         for before in [0, 1, usize::MAX] {
             for after in [0, 1, usize::MAX] {
                 proofs::spec_hook_group(before, after);
