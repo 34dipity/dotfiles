@@ -1,7 +1,7 @@
 {
-  "revision": "4263a7a1a02e1783301717cf398390d2b0065a1081a147e57b6a0ebbf33f53a6",
-  "outcome": "keep",
-  "reason": "Prose cut to the minimum without changing the skill's instructions.",
+  "revision": "dc328cb5bcd456907d2b8d295ade5141cf9f911c9ce10bb49bc83ad7af9b286d",
+  "outcome": "implemented",
+  "reason": "A task that embeds its build path can check the wrong worktree.\nCheck the working directory of the child before relying on a result from a shared build.",
   "evidence": [
     "home/dot_agents/skills/xtask/SKILL.md"
   ],
