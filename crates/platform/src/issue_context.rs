@@ -11,6 +11,8 @@ use std::path::{Component, Path, PathBuf};
 
 const STATE: &str = ".local/state/pr-workflow/contexts";
 const SCHEMA: u8 = 1;
+const EXPANDED_MANIFEST: u8 = 2;
+const PREVIOUS_RECEIPT_LIMIT: usize = 64;
 const MAX_ISSUE_PATHS: usize = 64;
 const HEX_CHARACTERS_PER_BYTE: usize = 2;
 
@@ -552,6 +554,31 @@ pub(crate) fn write(path: &Path, value: &impl Serialize) -> Result<()> {
     Ok(())
 }
 
+fn retain_local_branches(root: &Path, receipts: &mut Vec<Receipt>) -> Result<()> {
+    let output = crate::tool::Tool::Git
+        .command()
+        .current_dir(root)
+        .args([
+            "--no-replace-objects",
+            "for-each-ref",
+            "--format=%(refname:lstrip=2)",
+            "refs/heads/",
+        ])
+        .output()?;
+    ensure!(
+        output.status.success(),
+        "cannot list local branches: {}",
+        String::from_utf8_lossy(&output.stderr).trim()
+    );
+    let branches = output
+        .stdout
+        .split(|&byte| byte == b'\n')
+        .filter(|name| !name.is_empty())
+        .collect::<BTreeSet<_>>();
+    receipts.retain(|entry| branches.contains(entry.context.branch.as_bytes()));
+    Ok(())
+}
+
 /// # Errors
 /// Returns an error if saving owner state fails.
 pub fn persist(root: &Path, receipt: Receipt, expected: &Binding) -> Result<()> {
@@ -602,16 +629,11 @@ pub fn persist(root: &Path, receipt: Receipt, expected: &Binding) -> Result<()> 
     ensure!(
         local.common_git == expected.common_git
             && rules::origin_rules::same_origin(&local.origin, &expected.origin)
-            && local.manifest.schema == SCHEMA,
+            && matches!(local.manifest.schema, SCHEMA | EXPANDED_MANIFEST),
         "owner-local issue-context identity differs"
     );
     local.checkout.clone_from(&expected.checkout);
-    // Another worktree may have deleted the branch of an earlier context, which then authorizes nothing.
-    let format = "--format=%(refname:lstrip=2)";
-    let heads = git(&root, &["for-each-ref", format, "refs/heads/"], None)?;
-    let branches = heads.lines().collect::<BTreeSet<_>>();
-    let receipts = &mut local.manifest.receipts;
-    receipts.retain(|previous| branches.contains(previous.context.branch.as_str()));
+    retain_local_branches(&root, &mut local.manifest.receipts)?;
     require_scope_retention(&local.manifest, &receipt.context)?;
     let history_id = if receipt.object.is_empty() {
         format!(
@@ -637,6 +659,11 @@ pub fn persist(root: &Path, receipt: Receipt, expected: &Binding) -> Result<()> 
                 && previous.context.issue != receipt.context.issue
     });
     local.manifest.receipts.push(receipt);
+    local.manifest.schema = if local.manifest.receipts.len() > PREVIOUS_RECEIPT_LIMIT {
+        EXPANDED_MANIFEST
+    } else {
+        SCHEMA
+    };
     write(&state, &local)
 }
 
@@ -703,7 +730,7 @@ pub fn local_for(root: &Path, home: &Path) -> Result<Manifest> {
                 &local.origin,
                 &git(&root, &["remote", "get-url", "origin"], None)?,
             )
-            && local.manifest.schema == SCHEMA,
+            && matches!(local.manifest.schema, SCHEMA | EXPANDED_MANIFEST),
         "owner-local issue-context identity differs"
     );
     Ok(local.manifest)
@@ -1251,6 +1278,16 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(unix)]
+    fn add_unrelated_branch(root: &Path, head: &str) -> Result<()> {
+        let raw = b" refs/heads/unrelated-\xff\n";
+        fs::File::create_new(root.join(".git/packed-refs"))?
+            .write_all(&[head.as_bytes(), raw].concat())?;
+        let listed = git(root, &["for-each-ref", "refs/heads/unrelated-*"], None);
+        assert!(listed.unwrap_err().to_string().contains("non-UTF-8"));
+        Ok(())
+    }
+
     fn capacity_contract(root: &Path) -> Result<()> {
         const PREVIOUS_BRANCH_LIMIT: usize = 64;
         const PATH_LIMIT: usize = 64;
@@ -1283,10 +1320,16 @@ mod tests {
                 },
             },
         )?;
+        let initial = local_for(root, &home)?;
+        assert_eq!(initial.schema, 1);
+        assert_eq!(initial.receipts, receipts);
+        #[cfg(unix)]
+        add_unrelated_branch(root, &head)?;
         let added = receipt(context(&head, &["alpha"]), OTHER_OBJECT);
         let saved = persist(root, added.clone(), &expected);
         assert_eq!(saved.err().map(|error| error.to_string()), None);
         receipts.push(added);
+        assert_eq!(local_for(root, &home)?.schema, 2);
         assert_eq!(local_for(root, &home)?.receipts, receipts);
 
         let mut next = context(&head, &["beta"]);
@@ -1318,6 +1361,21 @@ mod tests {
         receipts.push(renewed);
         receipts.retain(|entry| entry.context.branch != "held-1");
         assert_eq!(local_for(root, &home)?.receipts, receipts);
+        assert_eq!(local_for(root, &home)?.schema, 2);
+        git(root, &["update-ref", "-d", "refs/heads/held-2"], None)?;
+        let refresh = receipts.pop().context("missing registration")?;
+        persist(root, refresh.clone(), &expected)?;
+        receipts.push(refresh);
+        receipts.retain(|entry| entry.context.branch != "held-2");
+        let compact = local_for(root, &home)?;
+        assert_eq!(compact.schema, 1);
+        assert_eq!(compact.receipts, receipts);
+        let mut unsupported: Local = serde_json::from_slice(&fs::read(&state)?)?;
+        unsupported.manifest.schema = u8::MAX;
+        write(&state, &unsupported)?;
+        assert!(local_for(root, &home).is_err());
+        assert!(persist(root, receipts[0].clone(), &expected).is_err());
+
         let destination = receipts[0].context.destination.clone();
         let mut paths = (0..PATH_LIMIT)
             .map(|index| PathBuf::from(format!("scope-{index}")))
@@ -1374,9 +1432,9 @@ mod tests {
     }
 
     #[test]
-    fn registering_a_sixty_fifth_branch_preserves_every_context() -> Result<()> {
+    fn a_sixty_fifth_branch_changes_only_the_manifest_version_and_adds_one_receipt() -> Result<()> {
         fixture_test(
-            "issue_context::tests::registering_a_sixty_fifth_branch_preserves_every_context",
+            "issue_context::tests::a_sixty_fifth_branch_changes_only_the_manifest_version_and_adds_one_receipt",
             capacity_contract,
         )
     }
