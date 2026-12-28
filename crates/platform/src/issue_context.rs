@@ -11,7 +11,9 @@ use std::path::{Component, Path, PathBuf};
 
 const STATE: &str = ".local/state/pr-workflow/contexts";
 const SCHEMA: u8 = 1;
-const MAX_CONTEXTS: usize = 64;
+const EXPANDED_MANIFEST: u8 = 2;
+const PREVIOUS_RECEIPT_LIMIT: usize = 64;
+const MAX_ISSUE_PATHS: usize = 64;
 const HEX_CHARACTERS_PER_BYTE: usize = 2;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -271,7 +273,7 @@ pub fn snapshot(
         .iter()
         .map(|scope| relative(scope))
         .collect::<Result<Vec<_>>>()?;
-    ensure!(scopes.len() <= MAX_CONTEXTS, "too many issue scopes");
+    ensure!(scopes.len() <= MAX_ISSUE_PATHS, "too many issue scopes");
     let head = git(root, &["rev-parse", "HEAD"], None)?.trim().to_owned();
     let tree = git(root, &["rev-parse", &format!("{head}^{{tree}}")], None)?
         .trim()
@@ -552,6 +554,31 @@ pub(crate) fn write(path: &Path, value: &impl Serialize) -> Result<()> {
     Ok(())
 }
 
+fn retain_local_branches(root: &Path, receipts: &mut Vec<Receipt>) -> Result<()> {
+    let output = crate::tool::Tool::Git
+        .command()
+        .current_dir(root)
+        .args([
+            "--no-replace-objects",
+            "for-each-ref",
+            "--format=%(refname:lstrip=2)",
+            "refs/heads/",
+        ])
+        .output()?;
+    ensure!(
+        output.status.success(),
+        "cannot list local branches: {}",
+        String::from_utf8_lossy(&output.stderr).trim()
+    );
+    let branches = output
+        .stdout
+        .split(|&byte| byte == b'\n')
+        .filter(|name| !name.is_empty())
+        .collect::<BTreeSet<_>>();
+    receipts.retain(|entry| branches.contains(entry.context.branch.as_bytes()));
+    Ok(())
+}
+
 /// # Errors
 /// Returns an error if saving owner state fails.
 pub fn persist(root: &Path, receipt: Receipt, expected: &Binding) -> Result<()> {
@@ -602,24 +629,11 @@ pub fn persist(root: &Path, receipt: Receipt, expected: &Binding) -> Result<()> 
     ensure!(
         local.common_git == expected.common_git
             && rules::origin_rules::same_origin(&local.origin, &expected.origin)
-            && local.manifest.schema == SCHEMA,
+            && matches!(local.manifest.schema, SCHEMA | EXPANDED_MANIFEST),
         "owner-local issue-context identity differs"
     );
     local.checkout.clone_from(&expected.checkout);
-    // Another worktree may have deleted the branch of an earlier context, which then authorizes nothing.
-    local.manifest.receipts.retain(|previous| {
-        git(
-            &root,
-            &[
-                "show-ref",
-                "--verify",
-                "--quiet",
-                &format!("refs/heads/{}", previous.context.branch),
-            ],
-            None,
-        )
-        .is_ok()
-    });
+    retain_local_branches(&root, &mut local.manifest.receipts)?;
     require_scope_retention(&local.manifest, &receipt.context)?;
     let history_id = if receipt.object.is_empty() {
         format!(
@@ -644,33 +658,13 @@ pub fn persist(root: &Path, receipt: Receipt, expected: &Binding) -> Result<()> 
             || previous.context.destination == receipt.context.destination
                 && previous.context.issue != receipt.context.issue
     });
-    let repository = receipt.context.destination.repository.clone();
     local.manifest.receipts.push(receipt);
-    if local.manifest.receipts.len() > MAX_CONTEXTS {
-        return Err(context_limit(local.manifest.receipts.len(), &repository).into());
-    }
+    local.manifest.schema = if local.manifest.receipts.len() > PREVIOUS_RECEIPT_LIMIT {
+        EXPANDED_MANIFEST
+    } else {
+        SCHEMA
+    };
     write(&state, &local)
-}
-
-/// The refusal at the context limit, whose next action lists the merged branches that hold contexts.
-fn context_limit(contexts: usize, repository: &str) -> crate::refusal::Refusal {
-    crate::refusal::Refusal::new(
-        "pr.issue-context-limit",
-        format!(
-            "too many active issue contexts: {contexts} local branches keep one, above the limit of {MAX_CONTEXTS}"
-        ),
-        crate::refusal::command(&[
-            "pr-workflow",
-            "prune-merged",
-            "--repo",
-            repository,
-            "--dry-run",
-        ]),
-    )
-    .evidence("a context stays active while its local branch exists")
-    .evidence(
-        "the dry run lists the branches whose pull request merged at their head, and the same command without --dry-run deletes them",
-    )
 }
 
 fn require_scope_retention(previous: &Manifest, requested: &Context) -> Result<()> {
@@ -736,7 +730,7 @@ pub fn local_for(root: &Path, home: &Path) -> Result<Manifest> {
                 &local.origin,
                 &git(&root, &["remote", "get-url", "origin"], None)?,
             )
-            && local.manifest.schema == SCHEMA,
+            && matches!(local.manifest.schema, SCHEMA | EXPANDED_MANIFEST),
         "owner-local issue-context identity differs"
     );
     Ok(local.manifest)
@@ -1284,21 +1278,33 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(unix)]
+    fn add_unrelated_branch(root: &Path, head: &str) -> Result<()> {
+        let raw = b" refs/heads/unrelated-\xff\n";
+        fs::File::create_new(root.join(".git/packed-refs"))?
+            .write_all(&[head.as_bytes(), raw].concat())?;
+        let listed = git(root, &["for-each-ref", "refs/heads/unrelated-*"], None);
+        assert!(listed.unwrap_err().to_string().contains("non-UTF-8"));
+        Ok(())
+    }
+
     fn capacity_contract(root: &Path) -> Result<()> {
+        const PREVIOUS_BRANCH_LIMIT: usize = 64;
+        const PATH_LIMIT: usize = 64;
         snapshot_lineage_contract(root)?;
         let head = git(root, &["rev-parse", "HEAD"], None)?.trim().to_owned();
         let home = crate::home::home().context("fixture home")?;
         let state = state_for(root, &home)?;
         let expected = binding(root)?;
         let mut receipts = Vec::new();
-        for index in 0..MAX_CONTEXTS {
+        for index in 0..PREVIOUS_BRANCH_LIMIT {
             let branch = format!("held-{index}");
             git(
                 root,
                 &["update-ref", &format!("refs/heads/{branch}"), &head],
                 None,
             )?;
-            let mut kept = context(FIRST_SOURCE, &["alpha"]);
+            let mut kept = context(&head, &["alpha"]);
             kept.branch = branch;
             receipts.push(receipt(kept, &format!("{index:040}")));
         }
@@ -1310,26 +1316,74 @@ mod tests {
                 origin: expected.origin.clone(),
                 manifest: Manifest {
                     schema: SCHEMA,
-                    receipts,
+                    receipts: receipts.clone(),
                 },
             },
         )?;
-        let before = fs::read(&state)?;
-        let error = persist(
-            root,
-            receipt(context(FIRST_SOURCE, &["alpha"]), OTHER_OBJECT),
-            &expected,
-        )
-        .unwrap_err();
-        let refusal = error
-            .downcast_ref::<crate::refusal::Refusal>()
-            .context("the context limit refuses with a route")?;
-        assert!(refusal.cause.contains("too many active issue contexts"));
-        assert_eq!(
-            refusal.next.as_deref(),
-            Some("pr-workflow prune-merged --repo fixture/context --dry-run")
-        );
-        assert_eq!(fs::read(&state)?, before);
+        let initial = local_for(root, &home)?;
+        assert_eq!(initial.schema, 1);
+        assert_eq!(initial.receipts, receipts);
+        #[cfg(unix)]
+        add_unrelated_branch(root, &head)?;
+        let added = receipt(context(&head, &["alpha"]), OTHER_OBJECT);
+        let saved = persist(root, added.clone(), &expected);
+        assert_eq!(saved.err().map(|error| error.to_string()), None);
+        receipts.push(added);
+        assert_eq!(local_for(root, &home)?.schema, 2);
+        assert_eq!(local_for(root, &home)?.receipts, receipts);
+
+        let mut next = context(&head, &["beta"]);
+        next.issue = Some(TEST_NEXT_ISSUE);
+        let second = receipt(next, UNION_OBJECT);
+        persist(root, second.clone(), &expected)?;
+        receipts.push(second);
+        assert_eq!(local_for(root, &home)?.receipts, receipts);
+        for index in [0, PREVIOUS_BRANCH_LIMIT / 2, PREVIOUS_BRANCH_LIMIT] {
+            let branch = &receipts[index].context.branch;
+            git(
+                root,
+                &["symbolic-ref", "HEAD", &format!("refs/heads/{branch}")],
+                None,
+            )?;
+            guard_for(root, &[PathBuf::from("alpha")], &home)?;
+            let error = guard_for(root, &[PathBuf::from("other")], &home).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("lacks a registered issue context")
+            );
+        }
+        guard_for(root, &[PathBuf::from("beta")], &home)?;
+        git(root, &["update-ref", "refs/tags/held-1", &head], None)?;
+        git(root, &["update-ref", "-d", "refs/heads/held-1"], None)?;
+        let renewed = receipts.remove(PREVIOUS_BRANCH_LIMIT);
+        persist(root, renewed.clone(), &expected)?;
+        receipts.push(renewed);
+        receipts.retain(|entry| entry.context.branch != "held-1");
+        assert_eq!(local_for(root, &home)?.receipts, receipts);
+        assert_eq!(local_for(root, &home)?.schema, 2);
+        git(root, &["update-ref", "-d", "refs/heads/held-2"], None)?;
+        let refresh = receipts.pop().context("missing registration")?;
+        persist(root, refresh.clone(), &expected)?;
+        receipts.push(refresh);
+        receipts.retain(|entry| entry.context.branch != "held-2");
+        let compact = local_for(root, &home)?;
+        assert_eq!(compact.schema, 1);
+        assert_eq!(compact.receipts, receipts);
+        let mut unsupported: Local = serde_json::from_slice(&fs::read(&state)?)?;
+        unsupported.manifest.schema = u8::MAX;
+        write(&state, &unsupported)?;
+        assert!(local_for(root, &home).is_err());
+        assert!(persist(root, receipts[0].clone(), &expected).is_err());
+
+        let destination = receipts[0].context.destination.clone();
+        let mut paths = (0..PATH_LIMIT)
+            .map(|index| PathBuf::from(format!("scope-{index}")))
+            .collect::<Vec<_>>();
+        snapshot(root, destination.clone(), Some(TEST_ISSUE), &paths)?;
+        paths.push(PathBuf::from("beta"));
+        let error = snapshot(root, destination, Some(TEST_ISSUE), &paths).unwrap_err();
+        assert!(error.to_string().contains("too many issue scopes"));
         Ok(())
     }
 
@@ -1361,7 +1415,7 @@ mod tests {
             .output()?;
         ensure!(
             output.status.success(),
-            "fixture persistence: status={} stdout={} stderr={}",
+            "fixture persistence: status={} stdout={:?} stderr={}",
             output.status,
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
@@ -1378,9 +1432,9 @@ mod tests {
     }
 
     #[test]
-    fn the_context_limit_names_a_dry_run_prune_without_changing_state() -> Result<()> {
+    fn a_sixty_fifth_branch_changes_only_the_manifest_version_and_adds_one_receipt() -> Result<()> {
         fixture_test(
-            "issue_context::tests::the_context_limit_names_a_dry_run_prune_without_changing_state",
+            "issue_context::tests::a_sixty_fifth_branch_changes_only_the_manifest_version_and_adds_one_receipt",
             capacity_contract,
         )
     }
