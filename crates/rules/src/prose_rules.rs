@@ -376,6 +376,12 @@ pub fn repository_standard(
     }
 }
 
+/// Whether the hook skipped the standard because of `origin`.
+#[must_use]
+pub fn origin_explains_skip(declared: Option<bool>, fork: bool, standard: Standard) -> bool {
+    matches!((declared, fork, standard), (None, false, Standard::Skips))
+}
+
 pub const HOOK_PREFIX: &[u8] = b"prose reply --client ";
 
 /// The command prefix that the retired prose installer registered.
@@ -723,6 +729,12 @@ mod proofs {
         let foreign: bool = kani::any();
         spec_repository_standard(declared, origin, personal, foreign);
         let standard = repository_standard(declared, origin, personal, foreign);
+        let skipped = origin_explains_skip(declared, foreign, standard);
+        assert_eq!(
+            skipped,
+            declared.is_none() && !foreign && origin == Some(Owner::Foreign)
+        );
+        kani::cover!(skipped);
         kani::cover!(standard == Standard::Applies && origin.is_none());
         kani::cover!(standard == Standard::Skips && declared.is_none());
         kani::cover!(standard == Standard::Undetermined);
@@ -849,6 +861,11 @@ mod tests {
             for declared in declarations {
                 for origin in proofs::ORIGINS {
                     proofs::spec_repository_standard(declared, origin, first, second);
+                    let standard = super::repository_standard(declared, origin, first, second);
+                    assert_eq!(
+                        super::origin_explains_skip(declared, second, standard),
+                        declared.is_none() && !second && origin == Some(super::Owner::Foreign)
+                    );
                 }
             }
         }

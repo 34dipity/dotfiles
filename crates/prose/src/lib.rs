@@ -1731,16 +1731,32 @@ pub fn remotes_standard(
     personal: &[String],
     resolve: impl Fn(&str) -> Option<String>,
 ) -> Standard {
+    remote_decision(declared, remotes, personal, resolve).0
+}
+
+fn remote_decision(
+    declared: Option<bool>,
+    remotes: &[(String, String)],
+    personal: &[String],
+    resolve: impl Fn(&str) -> Option<String>,
+) -> (Standard, Option<&'static str>) {
+    const FORMER_LOGINS: &[&str] = &["P4suta"];
     let owner = |url: &str| match github_owner(url, &resolve) {
         Some(owner)
             if personal
                 .iter()
                 .any(|login| login.eq_ignore_ascii_case(&owner)) =>
         {
-            Owner::Personal
+            (Owner::Personal, None)
         }
-        Some(_) => Owner::Foreign,
-        None => Owner::Unresolved,
+        Some(owner) => (
+            Owner::Foreign,
+            FORMER_LOGINS
+                .iter()
+                .copied()
+                .find(|login| login.eq_ignore_ascii_case(&owner)),
+        ),
+        None => (Owner::Unresolved, None),
     };
     let origin = remotes
         .iter()
@@ -1749,14 +1765,19 @@ pub fn remotes_standard(
     let others: Vec<Owner> = remotes
         .iter()
         .filter(|(name, _)| name != "origin")
-        .map(|(_, url)| owner(url))
+        .map(|(_, url)| owner(url).0)
         .collect();
-    repository_standard(
+    let fork = others.contains(&Owner::Foreign);
+    let standard = repository_standard(
         declared,
-        origin,
+        origin.map(|(kind, _)| kind),
         others.contains(&Owner::Personal),
-        others.contains(&Owner::Foreign),
-    )
+        fork,
+    );
+    let former = origin
+        .and_then(|(_, login)| login)
+        .filter(|_| prose_rules::origin_explains_skip(declared, fork, standard));
+    (standard, former)
 }
 
 /// The host name that OpenSSH connects to for `host`, as the SSH configuration resolves it.
@@ -1841,7 +1862,13 @@ fn repository_context(repository: &Path) -> Result<RepositoryContext> {
             String::from_utf8_lossy(&setting.stderr).trim()
         ),
     };
-    let standard = remotes_standard(declared, &remotes, &personal_owners()?, ssh_host_name);
+    let (standard, former) =
+        remote_decision(declared, &remotes, &personal_owners()?, ssh_host_name);
+    if let Some(login) = former {
+        eprintln!(
+            "Skipping the personal writing standard because origin names the former GitHub login {login}.\nCheck the destination with `git remote get-url origin`.\nRun `git config prose.standard true` to apply the standard or `git config prose.standard false` to keep the repository's rules."
+        );
+    }
     Ok(RepositoryContext { standard, remotes })
 }
 

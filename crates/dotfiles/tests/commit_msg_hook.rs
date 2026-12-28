@@ -217,3 +217,59 @@ fn the_global_commit_msg_hook_checks_personal_repositories() -> Result<()> {
     assert!(accepted, "a fork keeps its upstream rules: {stderr}");
     Ok(())
 }
+
+#[test]
+fn a_former_login_explains_the_skip_without_selecting_the_personal_standard() -> Result<()> {
+    const FORMER: &str = "P4suta";
+    const OTHER: &str = "https://github.com/other/project.git";
+    let hook = CommitMsgHook::new()?;
+    assert!(
+        prose::personal_owners()?
+            .iter()
+            .all(|login| !login.eq_ignore_ascii_case(FORMER))
+    );
+    let https = format!("https://reader@github.com/{FORMER}/project.git");
+    let ssh = format!("git@github.com:{}/project.git", FORMER.to_ascii_uppercase());
+    let ssh_url = format!("ssh://git@github.com:22/{FORMER}/project.git");
+    for remote in [&https, &ssh, &ssh_url] {
+        let (accepted, stderr) = hook.origin(remote, None, &attributed())?;
+        assert!(accepted, "{stderr}");
+        assert_eq!(stderr.matches("former GitHub login").count(), 1);
+        assert!(stderr.contains("git remote get-url origin"), "{stderr}");
+        assert!(
+            stderr.contains("git config prose.standard false"),
+            "{stderr}"
+        );
+        assert!(stderr.contains(FORMER), "{stderr}");
+        assert!(
+            stderr.contains("git config prose.standard true"),
+            "{stderr}"
+        );
+        assert!(!stderr.contains("project.git"), "{stderr}");
+        assert!(!stderr.contains("reader@"), "{stderr}");
+    }
+    let similar = format!("https://github.com/{FORMER}-other/project.git");
+    let elsewhere = format!("https://example.org/{FORMER}/project.git");
+    for (remote, upstream, setting) in [
+        (OTHER, None, None),
+        (&similar, None, None),
+        (&elsewhere, None, None),
+        (&ssh, None, Some("false")),
+        (&ssh, Some(OTHER), None),
+    ] {
+        let mut remotes = vec![("origin", remote)];
+        remotes.extend(upstream.map(|url| ("upstream", url)));
+        let (accepted, stderr) = hook.commit(&remotes, setting, &attributed())?;
+        assert!(
+            accepted && !stderr.contains("former GitHub login"),
+            "{stderr}"
+        );
+    }
+    let (accepted, stderr) = hook.commit(&[("origin", &ssh)], Some("true"), &attributed())?;
+    assert!(
+        !accepted && stderr.contains("Dotfiles.Attribution"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("former GitHub login"), "{stderr}");
+    Ok(())
+}
