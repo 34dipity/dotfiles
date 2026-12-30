@@ -1740,7 +1740,6 @@ fn remote_decision(
     personal: &[String],
     resolve: impl Fn(&str) -> Option<String>,
 ) -> (Standard, Option<&'static str>) {
-    const FORMER_LOGINS: &[&str] = &["P4suta"];
     let owner = |url: &str| match github_owner(url, &resolve) {
         Some(owner)
             if personal
@@ -1751,9 +1750,9 @@ fn remote_decision(
         }
         Some(owner) => (
             Owner::Foreign,
-            FORMER_LOGINS
+            rules::origin_rules::FORMER_LOGINS
                 .iter()
-                .copied()
+                .map(|&(login, _)| login)
                 .find(|login| login.eq_ignore_ascii_case(&owner)),
         ),
         None => (Owner::Unresolved, None),

@@ -109,8 +109,14 @@ fn policy_directory(home: &Path, repo: &str) -> Result<PathBuf> {
     Ok(directory)
 }
 
-fn verify_rename(repo: &str, login: &str, former: &str) -> Result<()> {
+fn verify_rename(repo: &str, login: &str, from: &str, former: &str) -> Result<()> {
     let github = Github::connect()?;
+    ensure!(
+        rules::origin_rules::FORMER_LOGINS
+            .iter()
+            .any(|&(previous, id)| id == github.user_id && previous.eq_ignore_ascii_case(from)),
+        "the former login must belong to the authenticated account in the policy history"
+    );
     let target = super::destination(&github, repo)?;
     let current = github.repository(repo)?;
     let redirected = github.repository(former)?;
@@ -142,7 +148,7 @@ pub(super) fn migrate(repo: &str, from: &str, apply: bool) -> Result<()> {
     let home = evidence::home()?;
     let directory = policy_directory(&home, repo)?;
     policy_directory(&home, &former)?;
-    verify_rename(repo, login, &former)?;
+    verify_rename(repo, login, from, &former)?;
     let mut policy =
         read_policy(&home, &former)?.context("missing review policy for former login")?;
     repo.clone_into(&mut policy.repository);

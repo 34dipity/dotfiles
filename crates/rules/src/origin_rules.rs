@@ -1,3 +1,6 @@
+/// The former login and account ID from the workflow policy before PR #888.
+pub const FORMER_LOGINS: &[(&str, u64)] = &[("P4suta", 42_543_015)];
+
 const GITHUB_REMOTE_PREFIXES: [&[u8]; 3] = [
     b"https://github.com/",
     b"git@github.com:",
