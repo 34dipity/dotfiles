@@ -4764,23 +4764,53 @@ impl Fixture {
     }
 }
 
+const RENAMED: &str = "34dipity/project";
+
+fn rename_command(fixture: &Fixture) -> Result<Command> {
+    let mut command = fixture.personal_command_with_assessment("migrate-review-policy", false)?;
+    command.args(["--from", "Prior"]);
+    Ok(command)
+}
+
 #[test]
 fn renamed_review_policy_requires_a_verified_copy_and_preserves_the_original() -> Result<()> {
     let mut fixture = Fixture::new(BODY)?;
     fixture.require_pr_review("Prior/project")?;
-    let preview = fixture
-        .personal_command_with_assessment("migrate-review-policy", false)?
-        .args(["--from", "Prior"])
-        .output()?;
+    let policies = fixture
+        .directory
+        .path()
+        .join(".local/state/pr-workflow/review-policies");
+    let source = policies.join("prior__project/policy.json");
+    let destination = policies.join("34dipity__project/policy.json");
+    let original = fs::read(&source)?;
+    let mut expected: serde_json::Value = serde_json::from_slice(&original)?;
+    expected["repository"] = RENAMED.into();
+    let mut command = rename_command(&fixture)?;
+    let preview = command.output()?;
     assert_eq!(preview.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&preview.stdout).contains("34dipity/project"));
+    assert!(String::from_utf8_lossy(&preview.stdout).contains("--apply"));
+    assert!(!destination.parent().unwrap().exists());
+    command.arg("--apply");
+    let copy = command.output()?;
     assert!(
-        !fixture
-            .directory
-            .path()
-            .join(".local/state/pr-workflow/review-policies/34dipity__project")
-            .exists()
+        copy.status.success(),
+        "{}",
+        String::from_utf8_lossy(&copy.stderr)
     );
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&fs::read(&destination)?)?,
+        expected
+    );
+    let equivalent = serde_json::to_vec_pretty(&expected)?;
+    fs::write(&destination, &equivalent)?;
+    assert!(command.output()?.status.success());
+    assert_eq!(fs::read(&destination)?, equivalent);
+    expected["reason"] = "A different policy.".into();
+    let conflict = serde_json::to_vec(&expected)?;
+    fs::write(&destination, &conflict)?;
+    assert!(!command.output()?.status.success());
+    assert_eq!(fs::read(&destination)?, conflict);
+    assert_eq!(fs::read(source)?, original);
     Ok(())
 }
 

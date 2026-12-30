@@ -130,7 +130,9 @@ fn verify_rename(repo: &str, login: &str, former: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn migrate(repo: &str, from: &str) -> Result<()> {
+pub(super) fn migrate(repo: &str, from: &str, apply: bool) -> Result<()> {
+    use std::io::Write as _;
+
     let (login, name) = repo.split_once('/').context("expected OWNER/REPO")?;
     ensure!(
         !from.eq_ignore_ascii_case(login),
@@ -138,7 +140,7 @@ pub(super) fn migrate(repo: &str, from: &str) -> Result<()> {
     );
     let former = format!("{from}/{name}");
     let home = evidence::home()?;
-    policy_directory(&home, repo)?;
+    let directory = policy_directory(&home, repo)?;
     policy_directory(&home, &former)?;
     verify_rename(repo, login, &former)?;
     let mut policy =
@@ -157,7 +159,22 @@ pub(super) fn migrate(repo: &str, from: &str) -> Result<()> {
         u64::try_from(bytes.len())? <= MAX_REVIEW_POLICY_BYTES,
         "the copy exceeds the review policy byte bound"
     );
-    println!("The review policy for {former} can apply to {repo}.");
+    if !apply {
+        println!("Copy the review policy from {former} to {repo} with --apply.");
+        return Ok(());
+    }
+    if !directory.try_exists()? {
+        fs::create_dir(&directory)?;
+    }
+    let mut file = tempfile::NamedTempFile::new_in(&directory)?;
+    file.as_file_mut().write_all(&bytes)?;
+    file.as_file().sync_all()?;
+    file.persist_noclobber(directory.join(REVIEW_POLICY_FILE))?;
+    ensure!(
+        read_policy(&home, repo)? == Some(policy),
+        "review policy copy differs"
+    );
+    println!("Copied the review policy from {former} to {repo}.");
     Ok(())
 }
 

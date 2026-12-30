@@ -129,6 +129,9 @@ pub enum Commands {
         /// The former GitHub login.
         #[arg(long)]
         from: String,
+        /// Install the copy without replacing an existing policy.
+        #[arg(long)]
+        apply: bool,
     },
     /// Report the verified route of the actual current PR assessment without requesting review.
     ReviewRoute {
@@ -2229,8 +2232,8 @@ fn run(action: Commands, rerun: &str) -> Result<()> {
         }
         Commands::PruneMerged { target, dry_run } => prune_merged(&target, dry_run)?,
         Commands::MigrateFigures(action) => figure_migration::run(&action)?,
-        Commands::MigrateReviewPolicy { repo, from } => {
-            review_policy::migrate(&repo, &from)?;
+        Commands::MigrateReviewPolicy { repo, from, apply } => {
+            review_policy::migrate(&repo, &from, apply)?;
         }
         Commands::Stack { action } => stack(action, rerun)?,
         Commands::Issue { action } => issue(action)?,
