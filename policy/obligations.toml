@@ -923,6 +923,19 @@ verifier = "kani"
 source = "crates/rules/src/origin_rules.rs"
 probes = '''
 #[kani::proof]
+fn reject_copying_to_a_different_repository() {
+    assert!(production::same_personal_repository((1, 5, false), (2, 5, false), 5, true));
+}
+#[kani::proof]
+fn reject_copying_a_policy_after_a_transfer() {
+    assert!(production::same_personal_repository((1, 5, false), (1, 6, false), 6, true));
+}
+#[kani::proof]
+fn reject_refusing_a_verified_login_change() {
+    let current = (1, 5, false);
+    assert!(!production::same_personal_repository(current, current, 5, true));
+}
+#[kani::proof]
 #[kani::unwind(64)]
 fn reject_refusing_a_github_transport_change() {
     assert!(!production::same_origin("git@github.com:Owner/Repo.git", "https://github.com/owner/repo"));

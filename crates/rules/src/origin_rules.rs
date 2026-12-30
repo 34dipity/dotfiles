@@ -1,3 +1,6 @@
+/// The former login and account ID from the workflow policy before PR #888.
+pub const FORMER_LOGINS: &[(&str, u64)] = &[("P4suta", 42_543_015)];
+
 const GITHUB_REMOTE_PREFIXES: [&[u8]; 3] = [
     b"https://github.com/",
     b"git@github.com:",
@@ -114,9 +117,54 @@ pub fn same_origin(stored: &str, current: &str) -> bool {
     }
 }
 
+/// Each lookup supplies the repository ID, account ID, and fork flag in that order.
+#[must_use]
+pub const fn same_personal_repository(
+    (former_id, former_owner, former_fork): (u64, u64, bool),
+    (current_id, current_owner, current_fork): (u64, u64, bool),
+    authenticated: u64,
+    personal: bool,
+) -> bool {
+    personal
+        && authenticated != 0
+        && current_owner == authenticated
+        && former_owner == authenticated
+        && current_id != 0
+        && former_id == current_id
+        && !current_fork
+        && !former_fork
+}
+
 #[cfg(any(test, kani))]
 mod proofs {
     use super::*;
+
+    pub fn spec_personal_repository(
+        former: (u64, u64, bool),
+        current: (u64, u64, bool),
+        user: u64,
+        personal: bool,
+    ) -> bool {
+        let accepted = same_personal_repository(former, current, user, personal);
+        let owned = personal && user != 0 && former.1 == user;
+        assert_eq!(
+            accepted,
+            owned && former.0 != 0 && !former.2 && former == current
+        );
+        accepted
+    }
+
+    #[cfg(kani)]
+    #[kani::proof]
+    fn a_login_change_preserves_the_personal_repository() {
+        let former: (u64, u64, bool) = kani::any();
+        let current = kani::any();
+        let user = kani::any();
+        let personal = kani::any();
+        let accepted = spec_personal_repository(former, current, user, personal);
+        kani::cover!(accepted);
+        kani::cover!(!accepted);
+    }
 
     pub const ORIGINS: [(&str, u8); 10] = [
         ("https://github.com/Owner/Repo.git\n", 0),
@@ -212,6 +260,30 @@ mod proofs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn login_changes_keep_only_the_same_personal_repository() {
+        const IDS: [u64; 4] = [0, 1, 2, u64::MAX];
+        let lookups = || {
+            IDS.into_iter().flat_map(|id| {
+                IDS.into_iter()
+                    .flat_map(move |owner| [false, true].map(|fork| (id, owner, fork)))
+            })
+        };
+        let mut accepted = 0;
+        for former in lookups() {
+            for current in lookups() {
+                for user in IDS {
+                    for personal in [false, true] {
+                        if proofs::spec_personal_repository(former, current, user, personal) {
+                            accepted += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(accepted, 9);
+    }
 
     #[test]
     fn every_bounded_origin_pair_meets_the_identity_specification() {

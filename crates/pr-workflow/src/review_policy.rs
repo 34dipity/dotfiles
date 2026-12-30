@@ -39,7 +39,7 @@ const REVIEW_RANGE: &str = "Reviewing files that changed from the base of the PR
 const RECENT_REVIEW: &str = "<!-- recent_review_start -->";
 const SUMMARY_PREFIX: &str = "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct RepositoryReviewPolicy {
     repository: String,
@@ -47,18 +47,27 @@ struct RepositoryReviewPolicy {
     reason: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum RepositoryReview {
     AlwaysPr,
 }
 
 fn repository_policy(home: &Path, repository: &str) -> Result<ReviewPolicy> {
+    let Some(policy) = read_policy(home, repository)? else {
+        return Ok(ReviewPolicy::Importance);
+    };
+    Ok(match policy.review {
+        RepositoryReview::AlwaysPr => ReviewPolicy::AlwaysPr,
+    })
+}
+
+fn read_policy(home: &Path, repository: &str) -> Result<Option<RepositoryReviewPolicy>> {
     let path = evidence::directory(home, REVIEW_POLICIES, repository)?.join(REVIEW_POLICY_FILE);
     let metadata = match fs::symlink_metadata(&path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(ReviewPolicy::Importance);
+            return Ok(None);
         }
         Err(error) => return Err(error).context("can't inspect repository review policy"),
     };
@@ -84,9 +93,96 @@ fn repository_policy(home: &Path, repository: &str) -> Result<ReviewPolicy> {
         super::single_line(&policy.reason),
         "repository review policy needs a one-line reason"
     );
-    Ok(match policy.review {
-        RepositoryReview::AlwaysPr => ReviewPolicy::AlwaysPr,
-    })
+    Ok(Some(policy))
+}
+
+/// Refuse a link even when the directory at the other end contains a valid policy.
+fn policy_directory(home: &Path, repo: &str) -> Result<PathBuf> {
+    let directory = evidence::directory(home, REVIEW_POLICIES, repo)?;
+    for path in directory.ancestors().take_while(|path| *path != home) {
+        match fs::symlink_metadata(path) {
+            Ok(info) => ensure!(info.is_dir(), "review policy needs a real directory"),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error).context("can't inspect review policy directory"),
+        }
+    }
+    Ok(directory)
+}
+
+fn verify_rename(repo: &str, login: &str, from: &str, former: &str) -> Result<()> {
+    let github = Github::connect()?;
+    ensure!(
+        rules::origin_rules::FORMER_LOGINS
+            .iter()
+            .any(|&(previous, id)| id == github.user_id && previous.eq_ignore_ascii_case(from)),
+        "the former login must belong to the authenticated account in the policy history"
+    );
+    let target = super::destination(&github, repo)?;
+    let current = github.repository(repo)?;
+    let redirected = github.repository(former)?;
+    ensure!(
+        rules::origin_rules::same_personal_repository(
+            (redirected.id, redirected.owner.id, redirected.fork),
+            (target.repository_id, target.owner_id, target.fork),
+            github.user_id,
+            target.personal,
+        ) && github.login == login
+            && current.owner.login == login
+            && redirected.owner.login == login
+            && current.full_name == repo
+            && redirected.full_name == repo,
+        "both names must resolve to the same personal repository under the authenticated login"
+    );
+    Ok(())
+}
+
+pub(super) fn migrate(repo: &str, from: &str, apply: bool) -> Result<()> {
+    use std::io::Write as _;
+
+    let (login, name) = repo.split_once('/').context("expected OWNER/REPO")?;
+    ensure!(
+        !from.eq_ignore_ascii_case(login),
+        "expected a different former login"
+    );
+    let former = format!("{from}/{name}");
+    let home = evidence::home()?;
+    let directory = policy_directory(&home, repo)?;
+    policy_directory(&home, &former)?;
+    verify_rename(repo, login, from, &former)?;
+    let mut policy =
+        read_policy(&home, &former)?.context("missing review policy for former login")?;
+    repo.clone_into(&mut policy.repository);
+    if let Some(mut existing) = read_policy(&home, repo)? {
+        repo.clone_into(&mut existing.repository);
+        ensure!(
+            existing == policy,
+            "current review policy differs from the proposed copy"
+        );
+        println!("The review policy for {repo} already matches.");
+        return Ok(());
+    }
+    let bytes = serde_json::to_vec(&policy)?;
+    ensure!(
+        u64::try_from(bytes.len())? <= MAX_REVIEW_POLICY_BYTES,
+        "the copy exceeds the review policy byte bound"
+    );
+    if !apply {
+        println!("Copy the review policy from {former} to {repo} with --apply.");
+        return Ok(());
+    }
+    if !directory.try_exists()? {
+        fs::create_dir(&directory)?;
+    }
+    let mut file = tempfile::NamedTempFile::new_in(&directory)?;
+    file.as_file_mut().write_all(&bytes)?;
+    file.as_file().sync_all()?;
+    file.persist_noclobber(directory.join(REVIEW_POLICY_FILE))?;
+    ensure!(
+        read_policy(&home, repo)? == Some(policy),
+        "review policy copy differs"
+    );
+    println!("Copied the review policy from {former} to {repo}.");
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]

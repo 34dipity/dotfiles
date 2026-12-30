@@ -4764,6 +4764,197 @@ impl Fixture {
     }
 }
 
+const RENAMED: &str = "34dipity/project";
+const PRIOR_LOGIN: &str = "P4suta";
+
+fn original_policy(policies: &std::path::Path) -> PathBuf {
+    policies.join(format!(
+        "{}__project/policy.json",
+        PRIOR_LOGIN.to_ascii_lowercase()
+    ))
+}
+
+fn review_policies(fixture: &Fixture) -> PathBuf {
+    fixture
+        .directory
+        .path()
+        .join(".local/state/pr-workflow/review-policies")
+}
+
+fn rename_command(fixture: &Fixture) -> Result<Command> {
+    let mut command = fixture.personal_command_with_assessment("migrate-review-policy", false)?;
+    command.args(["--from", PRIOR_LOGIN]);
+    Ok(command)
+}
+
+#[test]
+fn renamed_review_policy_requires_a_verified_copy_and_preserves_the_original() -> Result<()> {
+    let mut fixture = Fixture::new(BODY)?;
+    fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+    let policies = review_policies(&fixture);
+    let source = original_policy(&policies);
+    let destination = policies.join("34dipity__project/policy.json");
+    let original = fs::read(&source)?;
+    let mut expected: serde_json::Value = serde_json::from_slice(&original)?;
+    expected["repository"] = RENAMED.into();
+    let mut command = rename_command(&fixture)?;
+    let preview = command.output()?;
+    assert_eq!(preview.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&preview.stdout).contains("--apply"));
+    assert!(!destination.parent().unwrap().exists());
+    command.arg("--apply");
+    let copy = command.output()?;
+    assert!(
+        copy.status.success(),
+        "{}",
+        String::from_utf8_lossy(&copy.stderr)
+    );
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&fs::read(&destination)?)?,
+        expected
+    );
+    let equivalent = serde_json::to_vec_pretty(&expected)?;
+    fs::write(&destination, &equivalent)?;
+    assert!(command.output()?.status.success());
+    assert_eq!(fs::read(&destination)?, equivalent);
+    expected["repository"] = "34dipity/PROJECT".into();
+    let mixed_case = serde_json::to_vec(&expected)?;
+    fs::write(&destination, &mixed_case)?;
+    assert!(command.output()?.status.success());
+    assert_eq!(fs::read(&destination)?, mixed_case);
+    expected["repository"] = RENAMED.into();
+    expected["reason"] = "A different policy.".into();
+    let conflict = serde_json::to_vec(&expected)?;
+    fs::write(&destination, &conflict)?;
+    assert!(!command.output()?.status.success());
+    assert_eq!(fs::read(&destination)?, conflict);
+    assert_eq!(fs::read(source)?, original);
+    Ok(())
+}
+
+#[test]
+fn renamed_review_policy_rejects_a_transfer_even_when_both_routes_match() -> Result<()> {
+    let mut fixture = Fixture::new(BODY)?;
+    fixture.require_pr_review("Prior/project")?;
+    let policies = review_policies(&fixture);
+    let source = policies.join("prior__project/policy.json");
+    let before = fs::read(&source)?;
+    let mut command = fixture.personal_command_with_assessment("migrate-review-policy", false)?;
+    command.args(["--from", "Prior"]);
+    for apply in [false, true] {
+        if apply {
+            command.arg("--apply");
+        }
+        let output = command.output()?;
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("former login"));
+        assert!(!policies.join("34dipity__project").exists());
+        assert_eq!(fs::read(&source)?, before);
+    }
+    Ok(())
+}
+
+#[test]
+fn renamed_review_policy_rejects_a_different_identity_on_the_former_route() -> Result<()> {
+    let mut fixture = Fixture::new(BODY)?;
+    fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+    let policies = review_policies(&fixture);
+    let source = original_policy(&policies);
+    let original = fs::read(&source)?;
+    let current = serde_json::json!({
+        "id":37,"full_name":RENAMED,"owner":{"login":"34dipity","id":42_543_015},
+        "fork":false,"default_branch":"main"
+    });
+    for (id, account, fork, name, login) in [
+        (38, 42_543_015, false, RENAMED, "34dipity"),
+        (37, 9, false, RENAMED, "34dipity"),
+        (37, 42_543_015, true, RENAMED, "34dipity"),
+        (37, 42_543_015, false, "34dipity/other", "34dipity"),
+        (37, 42_543_015, false, RENAMED, PRIOR_LOGIN),
+    ] {
+        let former = serde_json::json!({
+            "id":id,"full_name":name,"owner":{"login":login,"id":account},
+            "fork":fork,"default_branch":"main"
+        });
+        let output = rename_command(&fixture)?
+            .env(
+                "GH_FIXTURE_REPOSITORIES",
+                format!("repos/{RENAMED}={current}\nrepos/{PRIOR_LOGIN}/project={former}"),
+            )
+            .arg("--apply")
+            .output()?;
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{former}");
+        assert!(error.contains("same personal repository"), "{error}");
+        assert!(!policies.join("34dipity__project").exists());
+        assert_eq!(fs::read(&source)?, original);
+    }
+    Ok(())
+}
+
+#[test]
+fn renamed_review_policy_refuses_missing_and_malformed_input() -> Result<()> {
+    let mut fixture = Fixture::new(BODY)?;
+    let policies = review_policies(&fixture);
+    let mut copy = rename_command(&fixture)?;
+    copy.arg("--apply");
+    let missing = copy.output()?;
+    assert!(!missing.status.success());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("missing review policy"));
+    assert!(!policies.join("34dipity__project").exists());
+    fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+    let source = original_policy(&policies);
+    fs::write(&source, b"{")?;
+    let malformed = copy.output()?;
+    assert!(!malformed.status.success());
+    assert!(String::from_utf8_lossy(&malformed.stderr).contains("needs repository"));
+    assert_eq!(fs::read(&source)?, b"{");
+    assert!(!policies.join("34dipity__project").exists());
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn renamed_review_policy_refuses_links_to_either_directory_or_file() -> Result<()> {
+    use std::os::unix::fs::symlink;
+
+    for (login, file) in [
+        (PRIOR_LOGIN, false),
+        (PRIOR_LOGIN, true),
+        ("34dipity", false),
+        ("34dipity", true),
+    ] {
+        let mut fixture = Fixture::new(BODY)?;
+        fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+        fixture.require_pr_review(RENAMED)?;
+        let root = fixture.directory.path();
+        let policies = review_policies(&fixture);
+        let directory = policies.join(format!("{}__project", login.to_ascii_lowercase()));
+        let path = if file {
+            directory.join("policy.json")
+        } else {
+            directory
+        };
+        let outside = root.join("other");
+        fs::rename(&path, &outside)?;
+        symlink(&outside, &path)?;
+        let source = original_policy(&policies);
+        let destination = policies.join("34dipity__project/policy.json");
+        let before = (fs::read(&source)?, fs::read(&destination)?);
+        let output = rename_command(&fixture)?.arg("--apply").output()?;
+        let reason = if file {
+            "regular file"
+        } else {
+            "real directory"
+        };
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains(reason));
+        assert!(path.is_symlink());
+        assert_eq!((fs::read(source)?, fs::read(destination)?), before);
+    }
+    Ok(())
+}
+
 #[test]
 fn repository_pr_policy_publishes_every_level_without_suppression() -> Result<()> {
     for level in ["low", "medium", "high", "critical"] {
