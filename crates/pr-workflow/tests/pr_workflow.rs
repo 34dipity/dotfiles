@@ -4817,6 +4817,12 @@ fn renamed_review_policy_requires_a_verified_copy_and_preserves_the_original() -
     fs::write(&destination, &equivalent)?;
     assert!(command.output()?.status.success());
     assert_eq!(fs::read(&destination)?, equivalent);
+    expected["repository"] = "34dipity/PROJECT".into();
+    let mixed_case = serde_json::to_vec(&expected)?;
+    fs::write(&destination, &mixed_case)?;
+    assert!(command.output()?.status.success());
+    assert_eq!(fs::read(&destination)?, mixed_case);
+    expected["repository"] = RENAMED.into();
     expected["reason"] = "A different policy.".into();
     let conflict = serde_json::to_vec(&expected)?;
     fs::write(&destination, &conflict)?;

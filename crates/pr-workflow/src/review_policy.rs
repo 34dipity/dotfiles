@@ -152,7 +152,8 @@ pub(super) fn migrate(repo: &str, from: &str, apply: bool) -> Result<()> {
     let mut policy =
         read_policy(&home, &former)?.context("missing review policy for former login")?;
     repo.clone_into(&mut policy.repository);
-    if let Some(existing) = read_policy(&home, repo)? {
+    if let Some(mut existing) = read_policy(&home, repo)? {
+        repo.clone_into(&mut existing.repository);
         ensure!(
             existing == policy,
             "current review policy differs from the proposed copy"
