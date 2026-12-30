@@ -127,6 +127,8 @@ The optional catalog checks account for inherited code, as [the change-provenanc
 ### Copy a review policy after a login change
 
 Preview a copy of the [review policy](adr/require-pr-review-by-repository-policy.md) with `pr-workflow migrate-review-policy --repo CURRENT/PROJECT --from FORMER`.
+The [policy history](../crates/rules/src/origin_rules.rs) must pair the former login with the authenticated account ID.
+A repository transfer can produce the same redirect as a login change.
 Both names must resolve to the same personal repository under the authenticated account.
 Add `--apply` to copy only the policy and its reason while keeping the original.
 A matching copy stays unchanged, and a conflicting policy stops the command.
