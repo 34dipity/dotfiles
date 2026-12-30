@@ -4781,6 +4781,46 @@ fn review_policies(fixture: &Fixture) -> PathBuf {
         .join(".local/state/pr-workflow/review-policies")
 }
 
+fn checkout_command(fixture: &Fixture) -> Result<Command> {
+    let mut command = fixture.personal_command_with_assessment("migrate-checkout", false)?;
+    fixture.prepare_context_signer(&mut command)?;
+    command.args(["--from", PRIOR_LOGIN]);
+    Ok(command)
+}
+
+#[test]
+fn checkout_preview_requires_one_local_github_origin() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let root = fixture.directory.path();
+    let mut command = checkout_command(&fixture)?;
+    let former = format!("git@github.com:{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &former])?;
+    let transport = "url.https://github.com/.insteadOf";
+    git(root, &["config", "--local", transport, "git@github.com:"])?;
+    let preview = command.output()?;
+    assert_eq!(preview.status.code(), Some(0));
+    let message = String::from_utf8_lossy(&preview.stdout);
+    assert!(message.contains("git@github.com:34dipity/project.git"));
+    assert_eq!(
+        git(root, &["config", "--local", "remote.origin.url"])?,
+        former
+    );
+    let redirect = "url.https://github.com/34dipity/elsewhere.git.insteadOf";
+    git(root, &["config", "--local", redirect, &former])?;
+    assert!(!command.output()?.status.success());
+    git(root, &["config", "--local", "--unset", redirect])?;
+    let other = "https://github.com/34dipity/elsewhere.git";
+    for key in ["remote.origin.pushurl", "remote.origin.url"] {
+        git(root, &["config", "--add", key, other])?;
+        assert!(!command.output()?.status.success());
+        git(root, &["config", "--fixed-value", "--unset", key, other])?;
+    }
+    git(root, &["remote", "set-url", "origin", other])?;
+    assert!(!command.output()?.status.success());
+    assert_eq!(git(root, &["remote", "get-url", "origin"])?, other);
+    Ok(())
+}
+
 fn rename_command(fixture: &Fixture) -> Result<Command> {
     let mut command = fixture.personal_command_with_assessment("migrate-review-policy", false)?;
     command.args(["--from", PRIOR_LOGIN]);
