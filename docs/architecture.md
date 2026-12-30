@@ -124,6 +124,13 @@ Project-owned hooks, required checks, reviews, signatures, and user authorizatio
 Reply, commit, push, and PR readiness gates check changed personal ADR content without an optional catalog or execution plan.
 The optional catalog checks account for inherited code, as [the change-provenance decision](adr/assurance-follows-change-provenance.md) describes.
 
+### Copy a review policy after a login change
+
+Preview a copy of the [review policy](adr/require-pr-review-by-repository-policy.md) with `pr-workflow migrate-review-policy --repo CURRENT/PROJECT --from FORMER`.
+Both names must resolve to the same personal repository under the authenticated account.
+Add `--apply` to copy only the policy and its reason while keeping the original.
+A matching copy stays unchanged, and a conflicting policy stops the command.
+
 ## Gate map
 
 | Command | Runs |
