@@ -109,7 +109,19 @@ fn policy_directory(home: &Path, repo: &str) -> Result<PathBuf> {
     Ok(directory)
 }
 
-fn verify_rename(repo: &str, login: &str, from: &str, former: &str) -> Result<()> {
+pub(super) fn verify_rename(
+    repo: &str,
+    from: &str,
+) -> Result<(Github, super::Destination, String)> {
+    let (login, name) = repo.split_once('/').context("expected OWNER/REPO")?;
+    ensure!(
+        !from.eq_ignore_ascii_case(login),
+        "expected a different former login"
+    );
+    let former = format!("{from}/{name}");
+    let home = evidence::home()?;
+    policy_directory(&home, repo)?;
+    policy_directory(&home, &former)?;
     let github = Github::connect()?;
     ensure!(
         rules::origin_rules::FORMER_LOGINS
@@ -119,7 +131,7 @@ fn verify_rename(repo: &str, login: &str, from: &str, former: &str) -> Result<()
     );
     let target = super::destination(&github, repo)?;
     let current = github.repository(repo)?;
-    let redirected = github.repository(former)?;
+    let redirected = github.repository(&former)?;
     ensure!(
         rules::origin_rules::same_personal_repository(
             (redirected.id, redirected.owner.id, redirected.fork),
@@ -133,33 +145,36 @@ fn verify_rename(repo: &str, login: &str, from: &str, former: &str) -> Result<()
             && redirected.full_name == repo,
         "both names must resolve to the same personal repository under the authenticated login"
     );
-    Ok(())
+    Ok((github, target, former))
 }
 
 pub(super) fn migrate(repo: &str, from: &str, apply: bool) -> Result<()> {
+    let (_, _, former) = verify_rename(repo, from)?;
+    ensure!(
+        copy_policy(&evidence::home()?, repo, &former, apply)?,
+        "missing review policy for former login"
+    );
+    Ok(())
+}
+
+/// Returns whether the former login had a policy to preserve.
+pub(super) fn copy_policy(home: &Path, repo: &str, former: &str, apply: bool) -> Result<bool> {
     use std::io::Write as _;
 
-    let (login, name) = repo.split_once('/').context("expected OWNER/REPO")?;
-    ensure!(
-        !from.eq_ignore_ascii_case(login),
-        "expected a different former login"
-    );
-    let former = format!("{from}/{name}");
-    let home = evidence::home()?;
-    let directory = policy_directory(&home, repo)?;
-    policy_directory(&home, &former)?;
-    verify_rename(repo, login, from, &former)?;
-    let mut policy =
-        read_policy(&home, &former)?.context("missing review policy for former login")?;
+    let directory = policy_directory(home, repo)?;
+    policy_directory(home, former)?;
+    let Some(mut policy) = read_policy(home, former)? else {
+        return Ok(false);
+    };
     repo.clone_into(&mut policy.repository);
-    if let Some(mut existing) = read_policy(&home, repo)? {
+    if let Some(mut existing) = read_policy(home, repo)? {
         repo.clone_into(&mut existing.repository);
         ensure!(
             existing == policy,
             "current review policy differs from the proposed copy"
         );
         println!("The review policy for {repo} already matches.");
-        return Ok(());
+        return Ok(true);
     }
     let bytes = serde_json::to_vec(&policy)?;
     ensure!(
@@ -168,7 +183,7 @@ pub(super) fn migrate(repo: &str, from: &str, apply: bool) -> Result<()> {
     );
     if !apply {
         println!("Copy the review policy from {former} to {repo} with --apply.");
-        return Ok(());
+        return Ok(true);
     }
     if !directory.try_exists()? {
         fs::create_dir(&directory)?;
@@ -178,11 +193,11 @@ pub(super) fn migrate(repo: &str, from: &str, apply: bool) -> Result<()> {
     file.as_file().sync_all()?;
     file.persist_noclobber(directory.join(REVIEW_POLICY_FILE))?;
     ensure!(
-        read_policy(&home, repo)? == Some(policy),
+        read_policy(home, repo)? == Some(policy),
         "review policy copy differs"
     );
     println!("Copied the review policy from {former} to {repo}.");
-    Ok(())
+    Ok(true)
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -2544,6 +2559,21 @@ pub(super) fn remember(checked: &Checked, target: &Target, github: &Github, pr: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checkout_migration_leaves_the_default_policy_alone() -> Result<()> {
+        let home = tempfile::tempdir()?;
+        for apply in [false, true] {
+            assert!(!copy_policy(
+                home.path(),
+                "current/project",
+                "prior/project",
+                apply
+            )?);
+            assert_eq!(fs::read_dir(home.path())?.count(), 0);
+        }
+        Ok(())
+    }
 
     #[test]
     fn repository_policy_defaults_and_selects_only_the_named_repository() -> Result<()> {
