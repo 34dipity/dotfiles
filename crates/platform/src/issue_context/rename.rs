@@ -41,7 +41,7 @@ impl Snapshot {
     }
 }
 
-fn history(state: &Path, receipt: &super::Receipt) -> Result<()> {
+fn history(state: &Path, receipt: &super::Receipt) -> Result<bool> {
     let path = state.with_file_name(&receipt.object);
     match fs::symlink_metadata(&path) {
         Ok(info) => {
@@ -49,8 +49,24 @@ fn history(state: &Path, receipt: &super::Receipt) -> Result<()> {
             let saved: super::Receipt = serde_json::from_slice(&fs::read(path)?)?;
             ensure!(saved == *receipt, "signed issue-context history differs");
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.into()),
+    }
+    Ok(true)
+}
+
+fn retain_history(state: &Path, receipt: &super::Receipt) -> Result<()> {
+    use std::io::Write as _;
+
+    if !history(state, receipt)? {
+        let mut file = tempfile::NamedTempFile::new_in(
+            state.parent().context("missing issue-context directory")?,
+        )?;
+        serde_json::to_writer(file.as_file_mut(), receipt)?;
+        file.as_file_mut().write_all(b"\n")?;
+        file.as_file().sync_all()?;
+        file.persist_noclobber(state.with_file_name(&receipt.object))?;
+        ensure!(history(state, receipt)?, "missing signed history");
     }
     Ok(())
 }
@@ -100,7 +116,7 @@ impl Rename<'_> {
     /// Hold the repository lock while changing its local origin.
     ///
     /// # Errors
-    /// Rejects a registered checkout or an unsuccessful change.
+    /// Rejects a registration, signature, or checkout that fails validation.
     pub fn apply(
         &self,
         root: &Path,
@@ -115,12 +131,46 @@ impl Rename<'_> {
             .write(true)
             .open(state.with_extension("lock"))?;
         lock.lock()?;
+        let Some(mut snapshot) = Snapshot::read(root, home)? else {
+            return move_origin();
+        };
+        self.validate(root, &snapshot)?;
+        let mut changed = false;
+        for receipt in &mut snapshot.local.manifest.receipts {
+            retain_history(&snapshot.path, receipt)?;
+            if receipt.context.destination != self.current {
+                let mut context = receipt.context.clone();
+                context
+                    .destination
+                    .repository
+                    .clone_from(&self.current.repository);
+                let replacement = super::signed(root, context)?;
+                authenticate(root, &replacement, self.signers)?;
+                retain_history(&snapshot.path, &replacement)?;
+                *receipt = replacement;
+                changed = true;
+            }
+        }
+        snapshot.unchanged(root, home)?;
+        move_origin()?;
+        let binding = super::binding(root)?;
+        let local = &snapshot.local;
         ensure!(
-            Snapshot::read(root, home)?.is_none(),
-            "{} has registered contexts that need new signatures",
-            self.current.repository
+            binding.common_git == local.common_git
+                && rules::origin_rules::github_slug(binding.origin().trim())
+                    .is_some_and(|name| name.eq_ignore_ascii_case(&self.current.repository)),
+            "the migrated checkout differs from its registered destination"
         );
-        move_origin()
+        snapshot.unchanged(root, home)?;
+        if changed || local.origin != binding.origin() {
+            snapshot.local.origin = binding.origin;
+            super::write(&snapshot.path, &snapshot.local)?;
+            ensure!(
+                super::local_for(root, home)?.receipts == snapshot.local.manifest.receipts,
+                "the migrated issue contexts differ"
+            );
+        }
+        Ok(())
     }
 
     /// Check every registered branch before changing any of them.

@@ -4782,6 +4782,53 @@ fn review_policies(fixture: &Fixture) -> PathBuf {
 }
 
 #[test]
+fn checkout_migration_signs_only_the_former_destination_and_preserves_both_histories() -> Result<()>
+{
+    use platform::issue_context::{Receipt, signed};
+    let fixture = Fixture::new(BODY)?;
+    let root = fixture.directory.path();
+    let (mut apply, state) = registered_checkout(&fixture)?;
+    let mut local: serde_json::Value = serde_json::from_slice(&fs::read(&state)?)?;
+    let current: Receipt = serde_json::from_value(local["manifest"]["receipts"][0].clone())?;
+    let mut context = current.context.clone();
+    context.destination.repository = format!("{PRIOR_LOGIN}/project");
+    context.branch = "topic".into();
+    context.issue = Some(24);
+    let former = signed(root, context.clone())?;
+    let url = format!("https://github.com/{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &url])?;
+    local["origin"] = format!("{url}\n").into();
+    local["manifest"]["receipts"] = serde_json::json!([former, current]);
+    fs::write(&state, serde_json::to_vec(&local)?)?;
+
+    apply.arg("--apply");
+    let result = apply.output()?;
+    assert_eq!(
+        result.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let updated = fs::read(&state)?;
+    let manifest = platform::issue_context::local_for(root, fixture.context_home.path())?;
+    let [replacement, retained] = manifest.receipts.as_slice() else {
+        anyhow::bail!("expected two registrations");
+    };
+    RENAMED.clone_into(&mut context.destination.repository);
+    assert_eq!(replacement.context, context);
+    assert_ne!(replacement.object, former.object);
+    assert_eq!(retained, &current);
+    for receipt in [&former, replacement, retained] {
+        let saved = fs::read(state.with_file_name(&receipt.object))?;
+        assert_eq!(saved.last(), Some(&b'\n'));
+        assert_eq!(serde_json::from_slice::<Receipt>(&saved)?, *receipt);
+    }
+    assert!(apply.output()?.status.success());
+    assert_eq!(fs::read(&state)?, updated);
+    Ok(())
+}
+
+#[test]
 fn checkout_migration_moves_an_unregistered_checkout_with_its_policy_once() -> Result<()> {
     let mut fixture = Fixture::new(BODY)?;
     fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
