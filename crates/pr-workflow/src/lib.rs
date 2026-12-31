@@ -130,7 +130,7 @@ pub enum Commands {
         /// The previous GitHub login.
         #[arg(long)]
         from: String,
-        /// Copy the review policy and move the origin.
+        /// Copy any review policy, move the origin, and sign the updated issue contexts.
         #[arg(long)]
         apply: bool,
     },

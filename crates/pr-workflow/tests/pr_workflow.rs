@@ -4888,6 +4888,53 @@ fn checkout_migration_refuses_an_authenticated_registration_for_other_ids() -> R
 }
 
 #[test]
+fn checkout_migration_help_explains_what_apply_changes() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let output = checkout_command(&fixture)?.arg("--help").output()?;
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout)?;
+    let flag = text.split_once("--apply").context("missing apply flag")?.1;
+    let details = flag.split_whitespace().collect::<Vec<_>>().join(" ");
+    for expected in ["review policy", "origin", "sign the updated issue contexts"] {
+        assert!(details.contains(expected));
+    }
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_rejects_conflicting_policies_before_moving_the_origin() -> Result<()> {
+    let mut fixture = Fixture::new(BODY)?;
+    fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+    let root = fixture.directory.path();
+    let (mut apply, state) = registered_checkout(&fixture)?;
+    let old = format!("https://github.com/{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &old])?;
+    let policies = fixture
+        .context_home
+        .path()
+        .join(".local/state/pr-workflow/review-policies");
+    fs::rename(review_policies(&fixture), &policies)?;
+    let source = original_policy(&policies);
+    let destination = policies.join("34dipity__project/policy.json");
+    fs::create_dir_all(destination.parent().context("missing directory")?)?;
+    let original = fs::read(&source)?;
+    let mut other: serde_json::Value = serde_json::from_slice(&original)?;
+    other["repository"] = RENAMED.into();
+    other["reason"] = "A different policy.".into();
+    let conflict = serde_json::to_vec(&other)?;
+    fs::write(&destination, &conflict)?;
+    let before = fs::read(&state)?;
+    let output = apply.arg("--apply").output()?;
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("review policy differs"));
+    assert_eq!(fs::read(&destination)?, conflict);
+    assert_eq!(fs::read(&source)?, original);
+    assert_eq!(fs::read(&state)?, before);
+    assert_eq!(git(root, &["remote", "get-url", "origin"])?, old);
+    Ok(())
+}
+
+#[test]
 fn checkout_migration_signs_only_the_former_destination_and_preserves_both_histories() -> Result<()>
 {
     use platform::issue_context::{Receipt, signed};
