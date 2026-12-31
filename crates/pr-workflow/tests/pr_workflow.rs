@@ -4948,10 +4948,15 @@ fn checkout_migration_signs_only_the_former_destination_and_preserves_both_histo
     context.branch = "topic".into();
     context.issue = Some(24);
     let former = signed(root, context.clone())?;
+    let mut uppercase = current.context.clone();
+    uppercase.destination.repository.make_ascii_uppercase();
+    uppercase.branch = "docs".into();
+    uppercase.issue = Some(25);
+    let alternate = signed(root, uppercase)?;
     let url = format!("https://github.com/{PRIOR_LOGIN}/project.git");
     git(root, &["remote", "set-url", "origin", &url])?;
     local["origin"] = format!("{url}\n").into();
-    local["manifest"]["receipts"] = serde_json::json!([former, current]);
+    local["manifest"]["receipts"] = serde_json::json!([former, current, alternate]);
     fs::write(&state, serde_json::to_vec(&local)?)?;
 
     apply.arg("--apply");
@@ -4964,14 +4969,15 @@ fn checkout_migration_signs_only_the_former_destination_and_preserves_both_histo
     );
     let updated = fs::read(&state)?;
     let manifest = platform::issue_context::local_for(root, fixture.context_home.path())?;
-    let [replacement, retained] = manifest.receipts.as_slice() else {
-        anyhow::bail!("expected two registrations");
+    let [replacement, retained, preserved] = manifest.receipts.as_slice() else {
+        anyhow::bail!("expected three registrations");
     };
     RENAMED.clone_into(&mut context.destination.repository);
     assert_eq!(replacement.context, context);
     assert_ne!(replacement.object, former.object);
     assert_eq!(retained, &current);
-    for receipt in [&former, replacement, retained] {
+    assert_eq!(preserved, &alternate);
+    for receipt in [&former, replacement, retained, preserved] {
         let saved = fs::read(state.with_file_name(&receipt.object))?;
         assert_eq!(saved.last(), Some(&b'\n'));
         assert_eq!(serde_json::from_slice::<Receipt>(&saved)?, *receipt);

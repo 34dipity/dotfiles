@@ -138,7 +138,8 @@ impl Rename<'_> {
         let mut changed = false;
         for receipt in &mut snapshot.local.manifest.receipts {
             retain_history(&snapshot.path, receipt)?;
-            if receipt.context.destination != self.current {
+            let repository = &receipt.context.destination.repository;
+            if !repository.eq_ignore_ascii_case(&self.current.repository) {
                 let mut context = receipt.context.clone();
                 context
                     .destination
