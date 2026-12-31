@@ -1,5 +1,7 @@
 //! Checked issue contexts, kept only in owner-local state that every worktree of a repository shares.
 
+pub mod rename;
+
 pub use crate::signed_git::{git, is_ancestor};
 use anyhow::{Context as _, Result, ensure};
 use serde::{Deserialize, Serialize};

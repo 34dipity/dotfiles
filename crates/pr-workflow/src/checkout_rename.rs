@@ -39,10 +39,23 @@ fn replacement(root: &Path, former: &str, current: &str) -> Result<String> {
 }
 
 pub(super) fn preview(repo: &str, from: &str) -> Result<()> {
-    let (_, _, former) = review_policy::verify_rename(repo, from)?;
+    let (github, target, former) = review_policy::verify_rename(repo, from)?;
     let root = state::checkout(&std::env::current_dir()?)?;
     let origin = replacement(&root, &former, repo)?;
-    review_policy::copy_policy(&super::evidence::home()?, repo, &former, false)?;
+    let signers = super::context::signers_for_login(&github, &github.login)?;
+    let rename = state::rename::Rename {
+        former: &former,
+        current: state::Destination {
+            repository: repo.to_owned(),
+            repository_id: target.repository_id,
+            owner_id: target.owner_id,
+            required: true,
+        },
+        signers: signers.path(),
+    };
+    let home = super::evidence::home()?;
+    rename.check(&root, &home)?;
+    review_policy::copy_policy(&home, repo, &former, false)?;
     println!("The proposed origin for {repo} is {origin}.");
     Ok(())
 }

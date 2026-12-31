@@ -4781,6 +4781,40 @@ fn review_policies(fixture: &Fixture) -> PathBuf {
         .join(".local/state/pr-workflow/review-policies")
 }
 
+fn registered_checkout(fixture: &Fixture) -> Result<(Command, PathBuf)> {
+    let mut start = fixture.personal_command("start")?;
+    assert!(start.args(["--issue", "23"]).output()?.status.success());
+    let home = fixture.context_home.path();
+    for item in fs::read_dir(home.join(".local/state/pr-workflow/contexts"))? {
+        let path = item?.path();
+        if path.extension().is_some_and(|suffix| suffix == "json") {
+            return Ok((checkout_command(fixture)?, path));
+        }
+    }
+    anyhow::bail!("missing issue contexts")
+}
+
+#[test]
+fn checkout_preview_authenticates_every_registration() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let (mut preview, state) = registered_checkout(&fixture)?;
+    let bytes = fs::read(&state)?;
+    assert!(preview.output()?.status.success());
+    assert_eq!(fs::read(&state)?, bytes);
+    let mut local: serde_json::Value = serde_json::from_slice(&bytes)?;
+    let first = &local["manifest"]["receipts"][0];
+    let mut other = first.clone();
+    other["context"]["branch"] = "topic".into();
+    other["context"]["issue"] = 24.into();
+    local["manifest"]["receipts"] = serde_json::json!([first, other]);
+    fs::write(&state, serde_json::to_vec(&local)?)?;
+    let rejected = preview.output()?;
+    assert!(!rejected.status.success());
+    let error = String::from_utf8(rejected.stderr)?;
+    assert!(error.contains("signed issue-context payload differs"));
+    Ok(())
+}
+
 fn checkout_command(fixture: &Fixture) -> Result<Command> {
     let mut command = fixture.personal_command_with_assessment("migrate-checkout", false)?;
     fixture.prepare_context_signer(&mut command)?;
