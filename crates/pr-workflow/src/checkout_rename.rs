@@ -23,19 +23,24 @@ fn replacement(root: &Path, former: &str, current: &str) -> Result<String> {
         &["config", "--get-regexp", r"^remote\.origin\.(url|pushurl)$"],
         None,
     )?;
-    let same =
-        |urls: &str| urls.lines().count() == 1 && rules::origin_rules::same_origin(url, urls);
+    let proposed = url.replacen(slug, current, 1);
+    let option = format!("remote.origin.url={proposed}");
+    let routes_match = |arguments: &[&str]| -> Result<bool> {
+        let command = ["-c", &option, "remote", "get-url"];
+        let routes = git(root, &[command.as_slice(), arguments].concat(), None)?;
+        let mut urls = routes.lines();
+        Ok([url, proposed.as_str()].into_iter().all(|expected| {
+            urls.next()
+                .is_some_and(|actual| rules::origin_rules::same_origin(expected, actual))
+        }) && urls.next().is_none())
+    };
     ensure!(
         entries.lines().eq([format!("remote.origin.url {url}")])
-            && same(&git(root, &["remote", "get-url", "--all", "origin"], None)?)
-            && same(&git(
-                root,
-                &["remote", "get-url", "--push", "--all", "origin"],
-                None
-            )?),
+            && routes_match(&["--all", "origin"])?
+            && routes_match(&["--push", "--all", "origin"])?,
         "migration needs one local origin for fetching and pushing"
     );
-    Ok(url.replacen(slug, current, 1))
+    Ok(proposed)
 }
 
 pub(super) fn preview(repo: &str, from: &str) -> Result<()> {

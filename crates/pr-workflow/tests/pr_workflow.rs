@@ -4781,6 +4781,28 @@ fn review_policies(fixture: &Fixture) -> PathBuf {
         .join(".local/state/pr-workflow/review-policies")
 }
 
+#[test]
+fn checkout_preview_checks_the_destination_of_future_fetches_and_pushes() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let mut preview = checkout_command(&fixture)?;
+    let root = fixture.directory.path();
+    let former = format!("git@github.com:{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &former])?;
+    let proposed = "git@github.com:34dipity/project.git";
+    for mode in ["insteadOf", "pushInsteadOf"] {
+        let rule = format!("url.git@github.com:34dipity/elsewhere.git.{mode}");
+        git(root, &["config", "--local", &rule, proposed])?;
+        assert!(!preview.output()?.status.success());
+        assert_eq!(
+            git(root, &["config", "--local", "remote.origin.url"])?,
+            former
+        );
+        git(root, &["config", "--local", "--unset", &rule])?;
+        assert!(preview.output()?.status.success());
+    }
+    Ok(())
+}
+
 fn registered_checkout(fixture: &Fixture) -> Result<(Command, PathBuf)> {
     let mut start = fixture.personal_command("start")?;
     assert!(start.args(["--issue", "23"]).output()?.status.success());
