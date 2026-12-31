@@ -4988,6 +4988,54 @@ fn checkout_migration_signs_only_the_former_destination_and_preserves_both_histo
 }
 
 #[test]
+fn checkout_migration_preserves_a_consumed_adoption_before_the_first_registration() -> Result<()> {
+    use platform::issue_context::{self, AdoptionApproval, Destination, adoption_request};
+
+    let fixture = Fixture::new(BODY)?;
+    let root = issue_context::checkout(fixture.directory.path())?;
+    let home = fixture.context_home.path();
+    let mut start = fixture.personal_command("start")?;
+    start.args(["--issue", "23"]);
+    let mut apply = checkout_command(&fixture)?;
+    let prior = root.join("prior.rs");
+    fs::write(&prior, "fn prior() {}\n")?;
+    let former = format!("{PRIOR_LOGIN}/project");
+    let url = format!("https://github.com/{former}.git");
+    git(&root, &["remote", "set-url", "origin", &url])?;
+    let destination = Destination {
+        repository: former,
+        repository_id: 37,
+        owner_id: 42_543_015,
+        required: true,
+    };
+    let scopes = [PathBuf::from("body.md")];
+    let mut baseline = issue_context::snapshot(&root, destination, Some(23), &scopes)?;
+    let (approval, original) = adoption_request(&root, home, &baseline)?;
+    let marker = approval.with_extension("").with_extension("adopted.json");
+    let bytes = serde_json::to_vec(&original)?;
+    fs::write(&marker, &bytes)?;
+    assert!(apply.output()?.status.success());
+    assert_eq!(fs::read(&marker)?, bytes);
+    assert!(apply.arg("--apply").output()?.status.success());
+    let result = start.output()?;
+    let error = String::from_utf8(result.stderr)?;
+    assert_eq!(result.status.code(), Some(0), "{error}");
+    RENAMED.clone_into(&mut baseline.destination.repository);
+    let (_, expected) = adoption_request(&root, home, &baseline)?;
+    let saved: AdoptionApproval = serde_json::from_slice(&fs::read(&marker)?)?;
+    assert_eq!(saved, expected);
+    assert!(!approval.exists());
+    fs::write(&prior, "fn prior() { }\n")?;
+    let altered = start.output()?;
+    assert!(!altered.status.success());
+    assert!(String::from_utf8(altered.stderr)?.contains("prior.rs"));
+    let replay = start.arg("--adopt-existing").output()?;
+    assert!(!replay.status.success());
+    assert!(String::from_utf8(replay.stderr)?.contains("already consumed"));
+    Ok(())
+}
+
+#[test]
 fn checkout_migration_moves_an_unregistered_checkout_with_its_policy_once() -> Result<()> {
     let mut fixture = Fixture::new(BODY)?;
     fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
