@@ -4782,6 +4782,55 @@ fn review_policies(fixture: &Fixture) -> PathBuf {
 }
 
 #[test]
+fn checkout_migration_moves_an_unregistered_checkout_with_its_policy_once() -> Result<()> {
+    let mut fixture = Fixture::new(BODY)?;
+    fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+    let root = fixture.directory.path();
+    let mut command = checkout_command(&fixture)?;
+    let former = format!("git@github.com:{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &former])?;
+    let transport = "url.https://github.com/.insteadOf";
+    git(root, &["config", "--local", transport, "git@github.com:"])?;
+    let origin = || git(root, &["config", "--get-all", "remote.origin.url"]);
+    let policies = fixture
+        .context_home
+        .path()
+        .join(".local/state/pr-workflow/review-policies");
+    fs::create_dir_all(policies.parent().context("missing state directory")?)?;
+    fs::rename(review_policies(&fixture), &policies)?;
+    let source = original_policy(&policies);
+    let destination = policies.join("34dipity__project/policy.json");
+    let original = fs::read(&source)?;
+    let mut expected: serde_json::Value = serde_json::from_slice(&original)?;
+    expected["repository"] = RENAMED.into();
+
+    assert!(command.output()?.status.success());
+    assert_eq!(origin()?, former);
+    assert!(!destination.exists());
+    command.arg("--apply");
+    for _ in 0..2 {
+        let output = command.output()?;
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(origin()?, "git@github.com:34dipity/project.git");
+        assert_eq!(
+            git(root, &["remote", "get-url", "--push", "--all", "origin"])?,
+            "https://github.com/34dipity/project.git"
+        );
+        assert_eq!(fs::read(&source)?, original);
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&fs::read(&destination)?)?,
+            expected
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn checkout_preview_checks_the_destination_of_future_fetches_and_pushes() -> Result<()> {
     let fixture = Fixture::new(BODY)?;
     let mut preview = checkout_command(&fixture)?;

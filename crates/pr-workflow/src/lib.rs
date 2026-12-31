@@ -122,7 +122,7 @@ pub struct Cli {
 pub enum Commands {
     /// Plan or apply historical figure attachment migration and verified branch retirement.
     MigrateFigures(figure_migration::Action),
-    /// Preview a checkout migration after a verified GitHub login change.
+    /// Preview or apply a checkout migration after a verified GitHub login change.
     MigrateCheckout {
         /// The current canonical repository name.
         #[arg(long)]
@@ -130,6 +130,9 @@ pub enum Commands {
         /// The previous GitHub login.
         #[arg(long)]
         from: String,
+        /// Copy the review policy and move the origin.
+        #[arg(long)]
+        apply: bool,
     },
     /// Preview a local review policy copy after a verified GitHub login change.
     MigrateReviewPolicy {
@@ -2243,7 +2246,9 @@ fn run(action: Commands, rerun: &str) -> Result<()> {
         }
         Commands::PruneMerged { target, dry_run } => prune_merged(&target, dry_run)?,
         Commands::MigrateFigures(action) => figure_migration::run(&action)?,
-        Commands::MigrateCheckout { repo, from } => checkout_rename::preview(&repo, &from)?,
+        Commands::MigrateCheckout { repo, from, apply } => {
+            checkout_rename::migrate(&repo, &from, apply)?;
+        }
         Commands::MigrateReviewPolicy { repo, from, apply } => {
             review_policy::migrate(&repo, &from, apply)?;
         }

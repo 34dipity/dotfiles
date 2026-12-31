@@ -97,6 +97,32 @@ impl Rename<'_> {
         Ok(())
     }
 
+    /// Hold the repository lock while changing its local origin.
+    ///
+    /// # Errors
+    /// Rejects a registered checkout or an unsuccessful change.
+    pub fn apply(
+        &self,
+        root: &Path,
+        home: &Path,
+        move_origin: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        let state = super::state_for(root, home)?;
+        let lock = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(state.with_extension("lock"))?;
+        lock.lock()?;
+        ensure!(
+            Snapshot::read(root, home)?.is_none(),
+            "{} has registered contexts that need new signatures",
+            self.current.repository
+        );
+        move_origin()
+    }
+
     /// Check every registered branch before changing any of them.
     ///
     /// # Errors
