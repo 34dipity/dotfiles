@@ -4782,6 +4782,112 @@ fn review_policies(fixture: &Fixture) -> PathBuf {
 }
 
 #[test]
+fn checkout_migration_keeps_existing_edits_in_scope_after_the_origin_moves() -> Result<()> {
+    use platform::issue_context::{Receipt, signed};
+
+    let mut fixture = Fixture::new(BODY)?;
+    let root = platform::issue_context::checkout(fixture.directory.path())?;
+    let (mut apply, state) = registered_checkout(&fixture)?;
+    fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+    let policies = fixture
+        .context_home
+        .path()
+        .join(".local/state/pr-workflow/review-policies");
+    fs::rename(review_policies(&fixture), &policies)?;
+    let previous = fs::read(original_policy(&policies))?;
+    let policy = policies.join("34dipity__project/policy.json");
+    assert!(!policy.exists());
+    let mut local: serde_json::Value = serde_json::from_slice(&fs::read(&state)?)?;
+    let current: Receipt = serde_json::from_value(local["manifest"]["receipts"][0].clone())?;
+    let mut context = current.context;
+    context.destination.repository = format!("{PRIOR_LOGIN}/project");
+    let former = signed(&root, context)?;
+    local["origin"] = format!("https://github.com/{PRIOR_LOGIN}/project.git\n").into();
+    local["manifest"]["receipts"] = serde_json::json!([former]);
+    fs::write(&state, serde_json::to_vec(&local)?)?;
+    let body = root.join("body.md");
+    let change = "Preserve this edit.\n";
+    fs::write(&body, change)?;
+    git(&root, &["add", "body.md"])?;
+    let index = git(&root, &["write-tree"])?;
+    let worktree = "Preserve the unstaged edit too.\n";
+    fs::write(&body, worktree)?;
+    let check = |settings: &Command| -> Result<Output> {
+        let variables = settings
+            .get_envs()
+            .filter_map(|(name, value)| value.map(|value| (name, value)));
+        Ok(
+            fixture_process::command(env!("CARGO_BIN_EXE_pr-workflow"), &root)
+                .current_dir(&root)
+                .envs(variables)
+                .arg("change-check")
+                .output()?,
+        )
+    };
+    assert!(!check(&apply)?.status.success());
+    let moved = apply.arg("--apply").output()?;
+    assert_eq!(
+        moved.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&moved.stderr)
+    );
+    let mut expected: serde_json::Value = serde_json::from_slice(&previous)?;
+    expected["repository"] = RENAMED.into();
+    assert_eq!(fs::read(original_policy(&policies))?, previous);
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&fs::read(policy)?)?,
+        expected
+    );
+    assert_eq!(fs::read_to_string(&body)?, worktree);
+    assert_eq!(git(&root, &["write-tree"])?, index);
+    let checked = check(&apply)?;
+    assert!(
+        checked.status.success(),
+        "{}",
+        String::from_utf8_lossy(&checked.stderr)
+    );
+    fs::write(root.join("outside.rs"), "fn unrelated() {}\n")?;
+    let other = check(&apply)?;
+    assert!(!other.status.success());
+    assert!(String::from_utf8_lossy(&other.stderr).contains("outside.rs"));
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_refuses_an_authenticated_registration_for_other_ids() -> Result<()> {
+    use platform::issue_context::{Receipt, signed};
+
+    let fixture = Fixture::new(BODY)?;
+    let root = fixture.directory.path();
+    let (mut apply, state) = registered_checkout(&fixture)?;
+    let mut local: serde_json::Value = serde_json::from_slice(&fs::read(&state)?)?;
+    let first: Receipt = serde_json::from_value(local["manifest"]["receipts"][0].clone())?;
+    let former = format!("https://github.com/{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &former])?;
+    local["origin"] = format!("{former}\n").into();
+    apply.arg("--apply");
+    for (project, account) in [(38, 42_543_015), (37, 99)] {
+        let mut other = first.context.clone();
+        other.branch = "topic".into();
+        other.destination.repository = format!("{PRIOR_LOGIN}/project");
+        other.destination.repository_id = project;
+        other.destination.owner_id = account;
+        let second = signed(root, other)?;
+        local["manifest"]["receipts"] = serde_json::json!([first, second]);
+        let before = serde_json::to_vec(&local)?;
+        fs::write(&state, &before)?;
+        let refused = apply.output()?;
+        assert!(!refused.status.success());
+        assert!(String::from_utf8_lossy(&refused.stderr).contains("different destination"));
+        assert_eq!(fs::read(&state)?, before);
+        assert_eq!(git(root, &["remote", "get-url", "origin"])?, former);
+        assert!(!state.with_file_name(&second.object).exists());
+    }
+    Ok(())
+}
+
+#[test]
 fn checkout_migration_signs_only_the_former_destination_and_preserves_both_histories() -> Result<()>
 {
     use platform::issue_context::{Receipt, signed};
