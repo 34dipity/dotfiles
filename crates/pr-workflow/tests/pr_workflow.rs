@@ -4803,6 +4803,31 @@ fn checkout_preview_checks_the_destination_of_future_fetches_and_pushes() -> Res
     Ok(())
 }
 
+#[test]
+fn checkout_preview_protects_the_signed_history() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let (mut preview, state) = registered_checkout(&fixture)?;
+    let local: serde_json::Value = serde_json::from_slice(&fs::read(&state)?)?;
+    let receipt = &local["manifest"]["receipts"][0];
+    let history = state.with_file_name(
+        receipt["object"]
+            .as_str()
+            .context("expected a signed object")?,
+    );
+    let saved = fs::read(&history)?;
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&saved)?,
+        *receipt
+    );
+    fs::write(&history, b"{}")?;
+    let rejected = preview.output()?;
+    assert!(!rejected.status.success());
+    assert_eq!(fs::read(&history)?, b"{}");
+    fs::write(&history, saved)?;
+    assert!(preview.output()?.status.success());
+    Ok(())
+}
+
 fn registered_checkout(fixture: &Fixture) -> Result<(Command, PathBuf)> {
     let mut start = fixture.personal_command("start")?;
     assert!(start.args(["--issue", "23"]).output()?.status.success());
