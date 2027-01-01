@@ -5069,15 +5069,21 @@ fn checkout_migration_keeps_adopted_edits_in_scope_when_only_the_case_changes() 
     adopt.args(["--issue", "23", "--adopt-existing"]);
     let current = "34dipity/Project";
     let mut apply = fixture.command_at_repo("migrate-checkout", current, false)?;
-    fixture.prepare_context_signer(&mut apply)?;
-    apply.env(
-        "GH_FIXTURE_REPOSITORY",
-        serde_json::json!({
-            "id": 37, "full_name": current, "owner": {"login": "34dipity", "id": 42_543_015},
-            "fork": false, "default_branch": "main"
-        })
-        .to_string(),
-    );
+    let mut second = fixture.command_at_repo("start", current, false)?;
+    let repository = serde_json::json!({
+        "id": 37, "full_name": current, "owner": {"login": "34dipity", "id": 42_543_015},
+        "fork": false, "default_branch": "main"
+    });
+    for command in [&mut apply, &mut second] {
+        fixture.prepare_context_signer(command)?;
+        command.env("GH_FIXTURE_REPOSITORY", repository.to_string());
+    }
+    let issue = serde_json::json!({
+        "number": 24, "title": "Keep the second input", "body": "Preserve the second path.",
+        "state": "open", "html_url": format!("https://github.com/{current}/issues/24")
+    });
+    second.env("GH_FIXTURE_ISSUE", issue.to_string());
+    second.args(["--issue", "24", "--path", "other.rs"]);
     apply.args(["--from", PRIOR_LOGIN, "--apply"]);
     let local = issue_context::local_for(&root, home)?;
     let receipt = local.receipts.first().context("missing registration")?;
@@ -5095,6 +5101,14 @@ fn checkout_migration_keeps_adopted_edits_in_scope_when_only_the_case_changes() 
     let resumed = start.output()?;
     let error = String::from_utf8(resumed.stderr)?;
     assert_eq!(resumed.status.code(), Some(0), "{error}");
+    fs::write(root.join("body.md"), "A registered edit.\n")?;
+    let added = second.output()?;
+    let error = String::from_utf8(added.stderr)?;
+    assert_eq!(added.status.code(), Some(0), "{error}");
+    let paths = [PathBuf::from("body.md"), PathBuf::from("other.rs")];
+    issue_context::guard_for(&root, &paths, home)?;
+    assert!(start.output()?.status.success());
+    issue_context::guard_for(&root, &paths, home)?;
     assert!(!adopt.output()?.status.success());
     Ok(())
 }
