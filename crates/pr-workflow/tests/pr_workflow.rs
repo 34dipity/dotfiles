@@ -5056,6 +5056,50 @@ fn checkout_migration_checks_the_consumed_adoption_before_moving_the_origin() ->
 }
 
 #[test]
+fn checkout_migration_keeps_adopted_edits_in_scope_when_only_the_case_changes() -> Result<()> {
+    use platform::issue_context::{self, adoption_request};
+
+    let fixture = Fixture::new(BODY)?;
+    let root = issue_context::checkout(fixture.directory.path())?;
+    let home = fixture.context_home.path();
+    registered_checkout(&fixture)?;
+    let mut start = fixture.personal_command("start")?;
+    start.args(["--issue", "23"]);
+    let mut adopt = fixture.personal_command("start")?;
+    adopt.args(["--issue", "23", "--adopt-existing"]);
+    let current = "34dipity/Project";
+    let mut apply = fixture.command_at_repo("migrate-checkout", current, false)?;
+    fixture.prepare_context_signer(&mut apply)?;
+    apply.env(
+        "GH_FIXTURE_REPOSITORY",
+        serde_json::json!({
+            "id": 37, "full_name": current, "owner": {"login": "34dipity", "id": 42_543_015},
+            "fork": false, "default_branch": "main"
+        })
+        .to_string(),
+    );
+    apply.args(["--from", PRIOR_LOGIN, "--apply"]);
+    let local = issue_context::local_for(&root, home)?;
+    let receipt = local.receipts.first().context("missing registration")?;
+    fs::write(root.join("prior.rs"), "fn original() {}\n")?;
+    let target = receipt.context.destination.clone();
+    let scopes = [PathBuf::from("body.md")];
+    let baseline = issue_context::snapshot(&root, target, Some(23), &scopes)?;
+    let (approval, record) = adoption_request(&root, home, &baseline)?;
+    fs::write(approval, serde_json::to_vec(&record)?)?;
+    assert!(adopt.output()?.status.success());
+    assert!(start.output()?.status.success());
+    let migrated = apply.output()?;
+    let error = String::from_utf8(migrated.stderr)?;
+    assert_eq!(migrated.status.code(), Some(0), "{error}");
+    let resumed = start.output()?;
+    let error = String::from_utf8(resumed.stderr)?;
+    assert_eq!(resumed.status.code(), Some(0), "{error}");
+    assert!(!adopt.output()?.status.success());
+    Ok(())
+}
+
+#[test]
 fn checkout_migration_preserves_a_consumed_adoption_before_the_first_registration() -> Result<()> {
     use platform::issue_context::{self, AdoptionApproval, Destination, adoption_request};
 

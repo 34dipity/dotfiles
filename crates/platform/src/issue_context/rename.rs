@@ -193,10 +193,13 @@ impl Rename<'_> {
                 name.is_some_and(|slug| slug.eq_ignore_ascii_case(&self.current.repository)),
                 "the migrated adoption origin differs"
             );
-            let target = &mut saved.record.baseline.destination;
-            if saved.record.origin != origin || target.repository != self.current.repository {
+            let repository = &mut saved.record.baseline.destination.repository;
+            let renamed = !repository.eq_ignore_ascii_case(&self.current.repository);
+            if renamed {
+                repository.clone_from(&self.current.repository);
+            }
+            if renamed || saved.record.origin != origin {
                 saved.record.origin = origin;
-                target.repository.clone_from(&self.current.repository);
                 super::write(&saved.path, &saved.record)?;
             }
             Ok(())
