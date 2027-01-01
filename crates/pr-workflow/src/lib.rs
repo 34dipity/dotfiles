@@ -1,5 +1,6 @@
 //! The pull request workflow: issue-scoped preparation, creation, document edits, ready transitions, and stacked branches.
 
+mod checkout_rename;
 mod context;
 mod current_checks;
 mod diagram;
@@ -121,6 +122,18 @@ pub struct Cli {
 pub enum Commands {
     /// Plan or apply historical figure attachment migration and verified branch retirement.
     MigrateFigures(figure_migration::Action),
+    /// Preview or apply a checkout migration after a verified GitHub login change.
+    MigrateCheckout {
+        /// The current canonical repository name.
+        #[arg(long)]
+        repo: String,
+        /// The previous GitHub login.
+        #[arg(long)]
+        from: String,
+        /// Copy any review policy, move the origin, and sign the updated issue contexts.
+        #[arg(long)]
+        apply: bool,
+    },
     /// Preview a local review policy copy after a verified GitHub login change.
     MigrateReviewPolicy {
         /// The current canonical repository name, such as `current/project`.
@@ -397,6 +410,7 @@ impl Commands {
     fn name(&self) -> &'static str {
         match self {
             Self::MigrateFigures(_) => "migrate-figures",
+            Self::MigrateCheckout { .. } => "migrate-checkout",
             Self::MigrateReviewPolicy { .. } => "migrate-review-policy",
             Self::ReviewRoute { .. } => "review-route",
             Self::Assess { .. } => "assess",
@@ -2232,6 +2246,9 @@ fn run(action: Commands, rerun: &str) -> Result<()> {
         }
         Commands::PruneMerged { target, dry_run } => prune_merged(&target, dry_run)?,
         Commands::MigrateFigures(action) => figure_migration::run(&action)?,
+        Commands::MigrateCheckout { repo, from, apply } => {
+            checkout_rename::migrate(&repo, &from, apply)?;
+        }
         Commands::MigrateReviewPolicy { repo, from, apply } => {
             review_policy::migrate(&repo, &from, apply)?;
         }

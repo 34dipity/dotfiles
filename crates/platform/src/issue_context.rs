@@ -1,5 +1,7 @@
 //! Checked issue contexts, kept only in owner-local state that every worktree of a repository shares.
 
+pub mod rename;
+
 pub use crate::signed_git::{git, is_ancestor};
 use anyhow::{Context as _, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -23,6 +25,15 @@ pub struct Destination {
     pub repository_id: u64,
     pub owner_id: u64,
     pub required: bool,
+}
+
+impl Destination {
+    fn same_binding(&self, other: &Self) -> bool {
+        self.repository_id == other.repository_id
+            && self.owner_id == other.owner_id
+            && self.required == other.required
+            && self.repository.eq_ignore_ascii_case(&other.repository)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -507,14 +518,16 @@ fn authorize_registered(
     if context.initial_dirty.is_empty() {
         return Ok(());
     }
+    let applies = |old: &&Context| {
+        old.branch == context.branch && old.destination.same_binding(&context.destination)
+    };
     let eligible: Vec<_> = previous
         .into_iter()
         .flat_map(|manifest| &manifest.receipts)
         .map(|receipt| &receipt.context)
-        .filter(|old| old.branch == context.branch && old.destination == context.destination)
+        .filter(applies)
         .collect();
-    let baseline = baseline
-        .filter(|old| old.branch == context.branch && old.destination == context.destination);
+    let baseline = baseline.filter(applies);
     for old in &eligible {
         validate_current(old)?;
     }
@@ -654,9 +667,10 @@ pub fn persist(root: &Path, receipt: Receipt, expected: &Binding) -> Result<()> 
         fs::rename(approval, checkout_state.with_extension("adopted.json"))?;
     }
     local.manifest.receipts.retain(|previous| {
-        previous.context.branch != receipt.context.branch
-            || previous.context.destination == receipt.context.destination
-                && previous.context.issue != receipt.context.issue
+        let old = &previous.context;
+        old.branch != receipt.context.branch
+            || old.destination.same_binding(&receipt.context.destination)
+                && old.issue != receipt.context.issue
     });
     local.manifest.receipts.push(receipt);
     local.manifest.schema = if local.manifest.receipts.len() > PREVIOUS_RECEIPT_LIMIT {
@@ -674,7 +688,7 @@ fn require_scope_retention(previous: &Manifest, requested: &Context) -> Result<(
         .map(|receipt| &receipt.context)
         .filter(|old| {
             old.branch == requested.branch
-                && old.destination == requested.destination
+                && old.destination.same_binding(&requested.destination)
                 && old.issue == requested.issue
         })
         .flat_map(|old| &old.scopes)
@@ -796,7 +810,7 @@ pub fn guard_for(root: &Path, paths: &[PathBuf], home: &Path) -> Result<()> {
         current(&root, context, &context.destination.repository, &branch)?;
         if let Some(previous) = &classification {
             ensure!(
-                *previous == context.destination,
+                context.destination.same_binding(previous),
                 "mixed owner-local destination classifications"
             );
         }

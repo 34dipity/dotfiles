@@ -4781,6 +4781,556 @@ fn review_policies(fixture: &Fixture) -> PathBuf {
         .join(".local/state/pr-workflow/review-policies")
 }
 
+#[test]
+fn checkout_migration_keeps_existing_edits_in_scope_after_the_origin_moves() -> Result<()> {
+    use platform::issue_context::{Receipt, signed};
+
+    let mut fixture = Fixture::new(BODY)?;
+    let root = platform::issue_context::checkout(fixture.directory.path())?;
+    let (mut apply, state) = registered_checkout(&fixture)?;
+    fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+    let policies = fixture
+        .context_home
+        .path()
+        .join(".local/state/pr-workflow/review-policies");
+    fs::rename(review_policies(&fixture), &policies)?;
+    let previous = fs::read(original_policy(&policies))?;
+    let policy = policies.join("34dipity__project/policy.json");
+    assert!(!policy.exists());
+    let mut local: serde_json::Value = serde_json::from_slice(&fs::read(&state)?)?;
+    let current: Receipt = serde_json::from_value(local["manifest"]["receipts"][0].clone())?;
+    let mut context = current.context;
+    context.destination.repository = format!("{PRIOR_LOGIN}/project");
+    let former = signed(&root, context)?;
+    local["origin"] = format!("https://github.com/{PRIOR_LOGIN}/project.git\n").into();
+    local["manifest"]["receipts"] = serde_json::json!([former]);
+    fs::write(&state, serde_json::to_vec(&local)?)?;
+    let body = root.join("body.md");
+    let change = "Preserve this edit.\n";
+    fs::write(&body, change)?;
+    git(&root, &["add", "body.md"])?;
+    let index = git(&root, &["write-tree"])?;
+    let worktree = "Preserve the unstaged edit too.\n";
+    fs::write(&body, worktree)?;
+    let check = |settings: &Command| -> Result<Output> {
+        let variables = settings
+            .get_envs()
+            .filter_map(|(name, value)| value.map(|value| (name, value)));
+        Ok(
+            fixture_process::command(env!("CARGO_BIN_EXE_pr-workflow"), &root)
+                .current_dir(&root)
+                .envs(variables)
+                .arg("change-check")
+                .output()?,
+        )
+    };
+    assert!(!check(&apply)?.status.success());
+    let moved = apply.arg("--apply").output()?;
+    assert_eq!(
+        moved.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&moved.stderr)
+    );
+    let mut expected: serde_json::Value = serde_json::from_slice(&previous)?;
+    expected["repository"] = RENAMED.into();
+    assert_eq!(fs::read(original_policy(&policies))?, previous);
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&fs::read(policy)?)?,
+        expected
+    );
+    assert_eq!(fs::read_to_string(&body)?, worktree);
+    assert_eq!(git(&root, &["write-tree"])?, index);
+    let checked = check(&apply)?;
+    assert!(
+        checked.status.success(),
+        "{}",
+        String::from_utf8_lossy(&checked.stderr)
+    );
+    fs::write(root.join("outside.rs"), "fn unrelated() {}\n")?;
+    let other = check(&apply)?;
+    assert!(!other.status.success());
+    assert!(String::from_utf8_lossy(&other.stderr).contains("outside.rs"));
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_refuses_an_authenticated_registration_for_other_ids() -> Result<()> {
+    use platform::issue_context::{Receipt, signed};
+
+    let fixture = Fixture::new(BODY)?;
+    let root = fixture.directory.path();
+    let (mut apply, state) = registered_checkout(&fixture)?;
+    let mut local: serde_json::Value = serde_json::from_slice(&fs::read(&state)?)?;
+    let first: Receipt = serde_json::from_value(local["manifest"]["receipts"][0].clone())?;
+    let former = format!("https://github.com/{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &former])?;
+    local["origin"] = format!("{former}\n").into();
+    apply.arg("--apply");
+    for (project, account) in [(38, 42_543_015), (37, 99)] {
+        let mut other = first.context.clone();
+        other.branch = "topic".into();
+        other.destination.repository = format!("{PRIOR_LOGIN}/project");
+        other.destination.repository_id = project;
+        other.destination.owner_id = account;
+        let second = signed(root, other)?;
+        local["manifest"]["receipts"] = serde_json::json!([first, second]);
+        let before = serde_json::to_vec(&local)?;
+        fs::write(&state, &before)?;
+        let refused = apply.output()?;
+        assert!(!refused.status.success());
+        assert!(String::from_utf8_lossy(&refused.stderr).contains("different destination"));
+        assert_eq!(fs::read(&state)?, before);
+        assert_eq!(git(root, &["remote", "get-url", "origin"])?, former);
+        assert!(!state.with_file_name(&second.object).exists());
+    }
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_help_explains_what_apply_changes() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let output = checkout_command(&fixture)?.arg("--help").output()?;
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout)?;
+    let flag = text.split_once("--apply").context("missing apply flag")?.1;
+    let details = flag.split_whitespace().collect::<Vec<_>>().join(" ");
+    for expected in ["review policy", "origin", "sign the updated issue contexts"] {
+        assert!(details.contains(expected));
+    }
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_rejects_conflicting_policies_before_moving_the_origin() -> Result<()> {
+    let mut fixture = Fixture::new(BODY)?;
+    fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+    let root = fixture.directory.path();
+    let (mut apply, state) = registered_checkout(&fixture)?;
+    let old = format!("https://github.com/{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &old])?;
+    let policies = fixture
+        .context_home
+        .path()
+        .join(".local/state/pr-workflow/review-policies");
+    fs::rename(review_policies(&fixture), &policies)?;
+    let source = original_policy(&policies);
+    let destination = policies.join("34dipity__project/policy.json");
+    fs::create_dir_all(destination.parent().context("missing directory")?)?;
+    let original = fs::read(&source)?;
+    let mut other: serde_json::Value = serde_json::from_slice(&original)?;
+    other["repository"] = RENAMED.into();
+    other["reason"] = "A different policy.".into();
+    let conflict = serde_json::to_vec(&other)?;
+    fs::write(&destination, &conflict)?;
+    let before = fs::read(&state)?;
+    let output = apply.arg("--apply").output()?;
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("review policy differs"));
+    assert_eq!(fs::read(&destination)?, conflict);
+    assert_eq!(fs::read(&source)?, original);
+    assert_eq!(fs::read(&state)?, before);
+    assert_eq!(git(root, &["remote", "get-url", "origin"])?, old);
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_signs_only_the_former_destination_and_preserves_both_histories() -> Result<()>
+{
+    use platform::issue_context::{Receipt, signed};
+    let fixture = Fixture::new(BODY)?;
+    let root = fixture.directory.path();
+    let (mut apply, state) = registered_checkout(&fixture)?;
+    let mut local: serde_json::Value = serde_json::from_slice(&fs::read(&state)?)?;
+    let current: Receipt = serde_json::from_value(local["manifest"]["receipts"][0].clone())?;
+    let mut context = current.context.clone();
+    context.destination.repository = format!("{PRIOR_LOGIN}/project");
+    context.branch = "topic".into();
+    context.issue = Some(24);
+    let former = signed(root, context.clone())?;
+    let mut uppercase = current.context.clone();
+    uppercase.destination.repository.make_ascii_uppercase();
+    uppercase.branch = "docs".into();
+    uppercase.issue = Some(25);
+    let alternate = signed(root, uppercase)?;
+    let url = format!("https://github.com/{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &url])?;
+    local["origin"] = format!("{url}\n").into();
+    local["manifest"]["receipts"] = serde_json::json!([former, current, alternate]);
+    fs::write(&state, serde_json::to_vec(&local)?)?;
+
+    apply.arg("--apply");
+    let result = apply.output()?;
+    assert_eq!(
+        result.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let updated = fs::read(&state)?;
+    let manifest = platform::issue_context::local_for(root, fixture.context_home.path())?;
+    let [replacement, retained, preserved] = manifest.receipts.as_slice() else {
+        anyhow::bail!("expected three registrations");
+    };
+    RENAMED.clone_into(&mut context.destination.repository);
+    assert_eq!(replacement.context, context);
+    assert_ne!(replacement.object, former.object);
+    assert_eq!(retained, &current);
+    assert_eq!(preserved, &alternate);
+    for receipt in [&former, replacement, retained, preserved] {
+        let saved = fs::read(state.with_file_name(&receipt.object))?;
+        assert_eq!(saved.last(), Some(&b'\n'));
+        assert_eq!(serde_json::from_slice::<Receipt>(&saved)?, *receipt);
+    }
+    assert!(apply.output()?.status.success());
+    assert_eq!(fs::read(&state)?, updated);
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_checks_the_consumed_adoption_before_moving_the_origin() -> Result<()> {
+    use platform::issue_context::{self, adoption_request};
+
+    let fixture = Fixture::new(BODY)?;
+    let root = issue_context::checkout(fixture.directory.path())?;
+    let home = fixture.context_home.path();
+    let (mut preview, manifest) = registered_checkout(&fixture)?;
+    let mut apply = checkout_command(&fixture)?;
+    apply.arg("--apply");
+    let mut start = fixture.personal_command("start")?;
+    start.args(["--issue", "23"]);
+    let mut adopt = fixture.personal_command("start")?;
+    adopt.args(["--issue", "23", "--adopt-existing"]);
+    let local = issue_context::local_for(&root, home)?;
+    let current = local.receipts.first().context("missing registration")?;
+    fs::write(root.join("prior.rs"), "fn original() {}\n")?;
+    let target = current.context.destination.clone();
+    let scope = [PathBuf::from("body.md")];
+    let mut baseline = issue_context::snapshot(&root, target, Some(23), &scope)?;
+    let (approval, record) = adoption_request(&root, home, &baseline)?;
+    fs::write(&approval, serde_json::to_vec(&record)?)?;
+    let adopted = adopt.output()?;
+    let error = String::from_utf8(adopted.stderr)?;
+    assert_eq!(adopted.status.code(), Some(0), "{error}");
+    let marker = approval.with_extension("").with_extension("adopted.json");
+    let expected: serde_json::Value = serde_json::from_slice(&fs::read(&marker)?)?;
+    assert_eq!(expected, serde_json::to_value(record)?);
+    let registered = fs::read(&manifest)?;
+    let former = format!("{PRIOR_LOGIN}/project");
+    let url = format!("https://github.com/{former}.git");
+    git(&root, &["remote", "set-url", "origin", &url])?;
+    baseline.destination.repository = former;
+    let (_, previous) = adoption_request(&root, home, &baseline)?;
+    let original = serde_json::to_value(previous)?;
+    for key in ["owner_id", "repository_id"] {
+        let mut other = original.clone();
+        other["baseline"]["destination"][key] = 1.into();
+        let bytes = serde_json::to_vec(&other)?;
+        fs::write(&marker, &bytes)?;
+        for command in [&mut preview, &mut apply] {
+            let refused = command.output()?;
+            assert!(!refused.status.success());
+            assert!(String::from_utf8(refused.stderr)?.contains("consumed adoption"));
+            assert_eq!(fs::read(&marker)?, bytes);
+            assert_eq!(fs::read(&manifest)?, registered);
+            assert_eq!(git(&root, &["remote", "get-url", "origin"])?, url);
+        }
+    }
+    let prior = serde_json::to_vec(&original)?;
+    fs::write(&marker, &prior)?;
+    assert!(preview.output()?.status.success());
+    assert_eq!(fs::read(&marker)?, prior);
+    for _ in 0..2 {
+        assert!(apply.output()?.status.success());
+        assert_eq!(fs::read(&manifest)?, registered);
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(&marker)?)?;
+        assert_eq!(saved, expected);
+    }
+    fs::write(&marker, &prior)?;
+    assert!(apply.output()?.status.success());
+    let repaired: serde_json::Value = serde_json::from_slice(&fs::read(&marker)?)?;
+    assert_eq!(repaired, expected);
+    assert!(start.output()?.status.success());
+    assert!(!adopt.output()?.status.success());
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_keeps_adopted_edits_in_scope_when_only_the_case_changes() -> Result<()> {
+    use platform::issue_context::{self, adoption_request};
+
+    let fixture = Fixture::new(BODY)?;
+    let root = issue_context::checkout(fixture.directory.path())?;
+    let home = fixture.context_home.path();
+    registered_checkout(&fixture)?;
+    let mut start = fixture.personal_command("start")?;
+    start.args(["--issue", "23"]);
+    let mut adopt = fixture.personal_command("start")?;
+    adopt.args(["--issue", "23", "--adopt-existing"]);
+    let current = "34dipity/Project";
+    let mut apply = fixture.command_at_repo("migrate-checkout", current, false)?;
+    let mut second = fixture.command_at_repo("start", current, false)?;
+    let repository = serde_json::json!({
+        "id": 37, "full_name": current, "owner": {"login": "34dipity", "id": 42_543_015},
+        "fork": false, "default_branch": "main"
+    });
+    for command in [&mut apply, &mut second] {
+        fixture.prepare_context_signer(command)?;
+        command.env("GH_FIXTURE_REPOSITORY", repository.to_string());
+    }
+    let issue = serde_json::json!({
+        "number": 24, "title": "Keep the second input", "body": "Preserve the second path.",
+        "state": "open", "html_url": format!("https://github.com/{current}/issues/24")
+    });
+    second.env("GH_FIXTURE_ISSUE", issue.to_string());
+    second.args(["--issue", "24", "--path", "other.rs"]);
+    apply.args(["--from", PRIOR_LOGIN, "--apply"]);
+    let local = issue_context::local_for(&root, home)?;
+    let receipt = local.receipts.first().context("missing registration")?;
+    fs::write(root.join("prior.rs"), "fn original() {}\n")?;
+    let target = receipt.context.destination.clone();
+    let scopes = [PathBuf::from("body.md")];
+    let baseline = issue_context::snapshot(&root, target, Some(23), &scopes)?;
+    let (approval, record) = adoption_request(&root, home, &baseline)?;
+    fs::write(approval, serde_json::to_vec(&record)?)?;
+    assert!(adopt.output()?.status.success());
+    assert!(start.output()?.status.success());
+    let migrated = apply.output()?;
+    let error = String::from_utf8(migrated.stderr)?;
+    assert_eq!(migrated.status.code(), Some(0), "{error}");
+    let resumed = start.output()?;
+    let error = String::from_utf8(resumed.stderr)?;
+    assert_eq!(resumed.status.code(), Some(0), "{error}");
+    fs::write(root.join("body.md"), "A registered edit.\n")?;
+    let added = second.output()?;
+    let error = String::from_utf8(added.stderr)?;
+    assert_eq!(added.status.code(), Some(0), "{error}");
+    let paths = [PathBuf::from("body.md"), PathBuf::from("other.rs")];
+    issue_context::guard_for(&root, &paths, home)?;
+    assert!(start.output()?.status.success());
+    issue_context::guard_for(&root, &paths, home)?;
+    assert!(!adopt.output()?.status.success());
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_preserves_a_consumed_adoption_before_the_first_registration() -> Result<()> {
+    use platform::issue_context::{self, AdoptionApproval, Destination, adoption_request};
+
+    let fixture = Fixture::new(BODY)?;
+    let root = issue_context::checkout(fixture.directory.path())?;
+    let home = fixture.context_home.path();
+    let mut start = fixture.personal_command("start")?;
+    start.args(["--issue", "23"]);
+    let mut apply = checkout_command(&fixture)?;
+    let prior = root.join("prior.rs");
+    fs::write(&prior, "fn prior() {}\n")?;
+    let former = format!("{PRIOR_LOGIN}/project");
+    let url = format!("https://github.com/{former}.git");
+    git(&root, &["remote", "set-url", "origin", &url])?;
+    let destination = Destination {
+        repository: former,
+        repository_id: 37,
+        owner_id: 42_543_015,
+        required: true,
+    };
+    let scopes = [PathBuf::from("body.md")];
+    let mut baseline = issue_context::snapshot(&root, destination, Some(23), &scopes)?;
+    let (approval, original) = adoption_request(&root, home, &baseline)?;
+    let marker = approval.with_extension("").with_extension("adopted.json");
+    let bytes = serde_json::to_vec(&original)?;
+    fs::write(&marker, &bytes)?;
+    assert!(apply.output()?.status.success());
+    assert_eq!(fs::read(&marker)?, bytes);
+    assert!(apply.arg("--apply").output()?.status.success());
+    let result = start.output()?;
+    let error = String::from_utf8(result.stderr)?;
+    assert_eq!(result.status.code(), Some(0), "{error}");
+    RENAMED.clone_into(&mut baseline.destination.repository);
+    let (_, expected) = adoption_request(&root, home, &baseline)?;
+    let saved: AdoptionApproval = serde_json::from_slice(&fs::read(&marker)?)?;
+    assert_eq!(saved, expected);
+    assert!(!approval.exists());
+    fs::write(&prior, "fn prior() { }\n")?;
+    let altered = start.output()?;
+    assert!(!altered.status.success());
+    assert!(String::from_utf8(altered.stderr)?.contains("prior.rs"));
+    let replay = start.arg("--adopt-existing").output()?;
+    assert!(!replay.status.success());
+    assert!(String::from_utf8(replay.stderr)?.contains("already consumed"));
+    Ok(())
+}
+
+#[test]
+fn checkout_migration_moves_an_unregistered_checkout_with_its_policy_once() -> Result<()> {
+    let mut fixture = Fixture::new(BODY)?;
+    fixture.require_pr_review(&format!("{PRIOR_LOGIN}/project"))?;
+    let root = fixture.directory.path();
+    let mut command = checkout_command(&fixture)?;
+    let former = format!("git@github.com:{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &former])?;
+    let transport = "url.https://github.com/.insteadOf";
+    git(root, &["config", "--local", transport, "git@github.com:"])?;
+    let origin = || git(root, &["config", "--get-all", "remote.origin.url"]);
+    let policies = fixture
+        .context_home
+        .path()
+        .join(".local/state/pr-workflow/review-policies");
+    fs::create_dir_all(policies.parent().context("missing state directory")?)?;
+    fs::rename(review_policies(&fixture), &policies)?;
+    let source = original_policy(&policies);
+    let destination = policies.join("34dipity__project/policy.json");
+    let original = fs::read(&source)?;
+    let mut expected: serde_json::Value = serde_json::from_slice(&original)?;
+    expected["repository"] = RENAMED.into();
+
+    assert!(command.output()?.status.success());
+    assert_eq!(origin()?, former);
+    assert!(!destination.exists());
+    command.arg("--apply");
+    for _ in 0..2 {
+        let output = command.output()?;
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(origin()?, "git@github.com:34dipity/project.git");
+        assert_eq!(
+            git(root, &["remote", "get-url", "--push", "--all", "origin"])?,
+            "https://github.com/34dipity/project.git"
+        );
+        assert_eq!(fs::read(&source)?, original);
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&fs::read(&destination)?)?,
+            expected
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn checkout_preview_checks_the_destination_of_future_fetches_and_pushes() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let mut preview = checkout_command(&fixture)?;
+    let root = fixture.directory.path();
+    let former = format!("git@github.com:{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &former])?;
+    let proposed = "git@github.com:34dipity/project.git";
+    for mode in ["insteadOf", "pushInsteadOf"] {
+        let rule = format!("url.git@github.com:34dipity/elsewhere.git.{mode}");
+        git(root, &["config", "--local", &rule, proposed])?;
+        assert!(!preview.output()?.status.success());
+        assert_eq!(
+            git(root, &["config", "--local", "remote.origin.url"])?,
+            former
+        );
+        git(root, &["config", "--local", "--unset", &rule])?;
+        assert!(preview.output()?.status.success());
+    }
+    Ok(())
+}
+
+#[test]
+fn checkout_preview_protects_the_signed_history() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let (mut preview, state) = registered_checkout(&fixture)?;
+    let local: serde_json::Value = serde_json::from_slice(&fs::read(&state)?)?;
+    let receipt = &local["manifest"]["receipts"][0];
+    let history = state.with_file_name(
+        receipt["object"]
+            .as_str()
+            .context("expected a signed object")?,
+    );
+    let saved = fs::read(&history)?;
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&saved)?,
+        *receipt
+    );
+    fs::write(&history, b"{}")?;
+    let rejected = preview.output()?;
+    assert!(!rejected.status.success());
+    assert_eq!(fs::read(&history)?, b"{}");
+    fs::write(&history, saved)?;
+    assert!(preview.output()?.status.success());
+    Ok(())
+}
+
+fn registered_checkout(fixture: &Fixture) -> Result<(Command, PathBuf)> {
+    let mut start = fixture.personal_command("start")?;
+    assert!(start.args(["--issue", "23"]).output()?.status.success());
+    let home = fixture.context_home.path();
+    for item in fs::read_dir(home.join(".local/state/pr-workflow/contexts"))? {
+        let path = item?.path();
+        if path.extension().is_some_and(|suffix| suffix == "json") {
+            return Ok((checkout_command(fixture)?, path));
+        }
+    }
+    anyhow::bail!("missing issue contexts")
+}
+
+#[test]
+fn checkout_preview_authenticates_every_registration() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let (mut preview, state) = registered_checkout(&fixture)?;
+    let bytes = fs::read(&state)?;
+    assert!(preview.output()?.status.success());
+    assert_eq!(fs::read(&state)?, bytes);
+    let mut local: serde_json::Value = serde_json::from_slice(&bytes)?;
+    let first = &local["manifest"]["receipts"][0];
+    let mut other = first.clone();
+    other["context"]["branch"] = "topic".into();
+    other["context"]["issue"] = 24.into();
+    local["manifest"]["receipts"] = serde_json::json!([first, other]);
+    fs::write(&state, serde_json::to_vec(&local)?)?;
+    let rejected = preview.output()?;
+    assert!(!rejected.status.success());
+    let error = String::from_utf8(rejected.stderr)?;
+    assert!(error.contains("signed issue-context payload differs"));
+    Ok(())
+}
+
+fn checkout_command(fixture: &Fixture) -> Result<Command> {
+    let mut command = fixture.personal_command_with_assessment("migrate-checkout", false)?;
+    fixture.prepare_context_signer(&mut command)?;
+    command.args(["--from", PRIOR_LOGIN]);
+    Ok(command)
+}
+
+#[test]
+fn checkout_preview_requires_one_local_github_origin() -> Result<()> {
+    let fixture = Fixture::new(BODY)?;
+    let root = fixture.directory.path();
+    let mut command = checkout_command(&fixture)?;
+    let former = format!("git@github.com:{PRIOR_LOGIN}/project.git");
+    git(root, &["remote", "set-url", "origin", &former])?;
+    let transport = "url.https://github.com/.insteadOf";
+    git(root, &["config", "--local", transport, "git@github.com:"])?;
+    let preview = command.output()?;
+    assert_eq!(preview.status.code(), Some(0));
+    let message = String::from_utf8_lossy(&preview.stdout);
+    assert!(message.contains("git@github.com:34dipity/project.git"));
+    assert_eq!(
+        git(root, &["config", "--local", "remote.origin.url"])?,
+        former
+    );
+    let redirect = "url.https://github.com/34dipity/elsewhere.git.insteadOf";
+    git(root, &["config", "--local", redirect, &former])?;
+    assert!(!command.output()?.status.success());
+    git(root, &["config", "--local", "--unset", redirect])?;
+    let other = "https://github.com/34dipity/elsewhere.git";
+    for key in ["remote.origin.pushurl", "remote.origin.url"] {
+        git(root, &["config", "--add", key, other])?;
+        assert!(!command.output()?.status.success());
+        git(root, &["config", "--fixed-value", "--unset", key, other])?;
+    }
+    git(root, &["remote", "set-url", "origin", other])?;
+    assert!(!command.output()?.status.success());
+    assert_eq!(git(root, &["remote", "get-url", "origin"])?, other);
+    Ok(())
+}
+
 fn rename_command(fixture: &Fixture) -> Result<Command> {
     let mut command = fixture.personal_command_with_assessment("migrate-review-policy", false)?;
     command.args(["--from", PRIOR_LOGIN]);

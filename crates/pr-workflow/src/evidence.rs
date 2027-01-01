@@ -40,7 +40,7 @@ fn plain(part: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
 }
 
-/// The directory of `repository` for the evidence `kind`, such as `assessments/p4suta__dotfiles`.
+/// Return the directory for `repository` and `kind`, such as `assessments/34dipity__dotfiles`.
 pub(super) fn directory(home: &Path, kind: &str, repository: &str) -> Result<PathBuf> {
     let (owner, name) = repository
         .split_once('/')

@@ -168,3 +168,4 @@
 | [2026-12-26 Retire OpenCode from the managed profiles](retire-opencode.md) | proposed |  |
 | [2026-12-27 Bind wiki publication to the parent issue](bind-wiki-publication-to-the-parent-issue.md) | proposed |  |
 | [2026-12-28 Mark issue registrations beyond the previous limit](mark-issue-registrations-beyond-the-previous-limit.md) | proposed |  |
+| [2026-12-31 Carry issue contexts through account renames](carry-issue-contexts-through-account-renames.md) | proposed |  |
