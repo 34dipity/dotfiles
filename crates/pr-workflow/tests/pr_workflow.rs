@@ -4988,6 +4988,74 @@ fn checkout_migration_signs_only_the_former_destination_and_preserves_both_histo
 }
 
 #[test]
+fn checkout_migration_checks_the_consumed_adoption_before_moving_the_origin() -> Result<()> {
+    use platform::issue_context::{self, adoption_request};
+
+    let fixture = Fixture::new(BODY)?;
+    let root = issue_context::checkout(fixture.directory.path())?;
+    let home = fixture.context_home.path();
+    let (mut preview, manifest) = registered_checkout(&fixture)?;
+    let mut apply = checkout_command(&fixture)?;
+    apply.arg("--apply");
+    let mut start = fixture.personal_command("start")?;
+    start.args(["--issue", "23"]);
+    let mut adopt = fixture.personal_command("start")?;
+    adopt.args(["--issue", "23", "--adopt-existing"]);
+    let local = issue_context::local_for(&root, home)?;
+    let current = local.receipts.first().context("missing registration")?;
+    fs::write(root.join("prior.rs"), "fn original() {}\n")?;
+    let target = current.context.destination.clone();
+    let scope = [PathBuf::from("body.md")];
+    let mut baseline = issue_context::snapshot(&root, target, Some(23), &scope)?;
+    let (approval, record) = adoption_request(&root, home, &baseline)?;
+    fs::write(&approval, serde_json::to_vec(&record)?)?;
+    let adopted = adopt.output()?;
+    let error = String::from_utf8(adopted.stderr)?;
+    assert_eq!(adopted.status.code(), Some(0), "{error}");
+    let marker = approval.with_extension("").with_extension("adopted.json");
+    let expected: serde_json::Value = serde_json::from_slice(&fs::read(&marker)?)?;
+    assert_eq!(expected, serde_json::to_value(record)?);
+    let registered = fs::read(&manifest)?;
+    let former = format!("{PRIOR_LOGIN}/project");
+    let url = format!("https://github.com/{former}.git");
+    git(&root, &["remote", "set-url", "origin", &url])?;
+    baseline.destination.repository = former;
+    let (_, previous) = adoption_request(&root, home, &baseline)?;
+    let original = serde_json::to_value(previous)?;
+    for key in ["owner_id", "repository_id"] {
+        let mut other = original.clone();
+        other["baseline"]["destination"][key] = 1.into();
+        let bytes = serde_json::to_vec(&other)?;
+        fs::write(&marker, &bytes)?;
+        for command in [&mut preview, &mut apply] {
+            let refused = command.output()?;
+            assert!(!refused.status.success());
+            assert!(String::from_utf8(refused.stderr)?.contains("consumed adoption"));
+            assert_eq!(fs::read(&marker)?, bytes);
+            assert_eq!(fs::read(&manifest)?, registered);
+            assert_eq!(git(&root, &["remote", "get-url", "origin"])?, url);
+        }
+    }
+    let prior = serde_json::to_vec(&original)?;
+    fs::write(&marker, &prior)?;
+    assert!(preview.output()?.status.success());
+    assert_eq!(fs::read(&marker)?, prior);
+    for _ in 0..2 {
+        assert!(apply.output()?.status.success());
+        assert_eq!(fs::read(&manifest)?, registered);
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(&marker)?)?;
+        assert_eq!(saved, expected);
+    }
+    fs::write(&marker, &prior)?;
+    assert!(apply.output()?.status.success());
+    let repaired: serde_json::Value = serde_json::from_slice(&fs::read(&marker)?)?;
+    assert_eq!(repaired, expected);
+    assert!(start.output()?.status.success());
+    assert!(!adopt.output()?.status.success());
+    Ok(())
+}
+
+#[test]
 fn checkout_migration_preserves_a_consumed_adoption_before_the_first_registration() -> Result<()> {
     use platform::issue_context::{self, AdoptionApproval, Destination, adoption_request};
 
