@@ -156,6 +156,7 @@
 | [2026-11-09 Use CodeRabbit without importance opt-outs](use-coderabbit-without-importance-opt-outs.md) | accepted |  |
 | [2026-11-10 Bind official tarballs to npm workspace lockfiles](bind-official-tarballs-to-npm-workspace-lockfiles.md) | proposed |  |
 | [2026-11-10 Honor explicit merges during optional review pauses](honor-explicit-merges-during-optional-review-pauses.md) | amended | [2026-11-13](merge-after-coderabbit-review-limits.md) |
+| [2026-11-12 Verify declared `java` versions](verify-mise-java-sdk-pins.md) | proposed |  |
 | [2026-11-13 Merge after CodeRabbit review limits](merge-after-coderabbit-review-limits.md) | accepted |  |
 | [2026-11-15 Use Alacritty for the Windows terminal](alacritty-for-windows-terminal.md) | accepted |  |
 | [2026-11-16 Bound repository-relative upstream archives](bound-repository-relative-upstream-archives.md) | proposed |  |
