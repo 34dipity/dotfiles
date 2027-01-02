@@ -7,7 +7,7 @@
 # A version update takes every checksum from the release's SHASUMS256.txt.
 [mise]
 # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+)$
-version = "2026.12.7"
+version = "2026.12.21"
 
 [mise.sha256]
 linux-arm64 = "c62afb6a98df20fb9c874c69df6deea0e22390a47e3f5360c1a8977741307740"
@@ -48,4 +48,4 @@ ghc = "9.14.2"
 # renovate: datasource=github-releases depName=haskell/haskell-language-server
 haskell-language-server = "2.15.0.0"
 # renovate: datasource=github-tags depName=racket/racket extractVersion=^v(?<version>.+)$
-racket = "9.3"
+racket = "9.4"
